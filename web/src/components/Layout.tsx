@@ -23,7 +23,7 @@ const grupos: { titulo: string; items: Entrada[] }[] = [
   { titulo: 'Operación', items: [
     { to: '/', icono: LayoutDashboard, texto: 'Tablero', fin: true },
     { to: '/equipos', icono: UsersRound, texto: 'Equipos de trabajo' },
-    { to: '/mis-equipos', icono: UserRound, texto: 'Mis equipos' },
+    { to: '/mis-equipos', icono: UserRound, texto: 'Mis activos' },
     { to: '/reservas', icono: CalendarClock, texto: 'Reservas de equipo' },
     { to: '/preguntar', icono: Sparkles, texto: 'Pregúntale' },
     { to: '/empresas', icono: Building2, texto: 'Empresas' },

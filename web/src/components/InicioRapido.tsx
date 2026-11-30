@@ -29,7 +29,7 @@ const ACCESOS: Acceso[] = [
   { to: '/solicitudes', texto: 'Solicitudes', icono: Inbox },
   { to: '/almacen', texto: 'Almacén', icono: Warehouse },
   { to: '/vales', texto: 'Vales de salida', icono: Truck },
-  { to: '/mis-equipos', texto: 'Mis equipos', icono: UserRound },
+  { to: '/mis-equipos', texto: 'Mis activos', icono: UserRound },
   { to: '/reservas', texto: 'Reservar equipo', icono: Agenda },
   { to: '/checklist-vehicular', texto: 'Checklist vehicular', icono: Car },
   { to: '/licencias', texto: 'Licencias y cuentas', icono: KeyRound },

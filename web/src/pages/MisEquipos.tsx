@@ -48,7 +48,7 @@ export default function MisEquipos() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="mb-2 inline-flex items-center gap-2 rounded-full border border-marca/30 bg-marca/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[.16em] text-marca"><UserRound size={12} />Mi espacio</p>
-          <h1 className="text-2xl font-semibold sm:text-3xl">Mis equipos</h1>
+          <h1 className="text-2xl font-semibold sm:text-3xl">Mis activos</h1>
           <p className="mt-1 text-sm text-stone-500">Lo que tienes a tu cargo, lo que te falta firmar y tus licencias.</p>
         </div>
         <div className="flex flex-wrap gap-2">
