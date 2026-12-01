@@ -66,9 +66,12 @@ export default function Perfil() {
     await recargarPerfil()
   }
 
-  async function elegirAcento(hex: string | null) {
+  // El color se ve al instante; se guarda una sola vez cuando la persona deja de moverlo
+  const guardarAcento = useRef<number>(0)
+  function elegirAcento(hex: string | null) {
     setAcento(hex); aplicarApariencia({ ...apariencia, acento: hex ?? apariencia.acento })
-    await supabase.from('perfiles').update({ preferencias: { ...(perfil!.preferencias ?? {}), acento: hex } }).eq('id', perfil!.id)
+    window.clearTimeout(guardarAcento.current)
+    guardarAcento.current = window.setTimeout(() => { void supabase.from('perfiles').update({ preferencias: { ...(perfil!.preferencias ?? {}), acento: hex } }).eq('id', perfil!.id) }, 700)
   }
 
   async function elegirTema(t: Tema) {

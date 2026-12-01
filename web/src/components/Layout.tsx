@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, Link } from 'react-router-dom'
 import {
   LayoutDashboard, Boxes, ClipboardSignature, MapPin, Users, Tags, Building2, Truck, UserCog, ScanLine, LogOut,
-  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound,
+  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw,
 } from 'lucide-react'
 import { useAuth, fotoPerfil } from '../lib/auth'
 import { aplicarTema, temaActual, type Tema } from '../lib/tema'
@@ -14,6 +14,7 @@ import Comandos, { type Destino } from './Comandos'
 import { avisosAlmacen } from '../lib/almacen'
 import { SugerenciaInstalar } from './Instalar'
 import { rastreador } from '../lib/viaje'
+import { useVersionNueva, useRefresco } from '../lib/frescura'
 import { PieLegal } from '../pages/Legal'
 import ErrorBoundary from './ErrorBoundary'
 import { escuchar, pendientes, sincronizar, estaMandando } from '../lib/sinSenal'
@@ -151,6 +152,9 @@ export default function Layout() {
   const [buscar, setBuscar] = useState(false)
   const loc = useLocation()
   useReflejo()
+  const versionNueva = useVersionNueva()
+  const { n: fresco, refrescar } = useRefresco()
+  const [girando, setGirando] = useState(false)
   const [alertas, setAlertas] = useState({ prestamos: 0, reportes: 0, vigencias: 0, mantenimiento: 0, solicitudes: 0, almacen: 0, servicios: 0 })
   useEffect(() => {
     const hoy = new Date(); const iso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`
@@ -274,12 +278,15 @@ export default function Layout() {
             <span className="hidden truncate sm:inline">Buscar activo, empleado…</span>
             <kbd className="ml-auto hidden rounded-md border border-stone-300 px-1.5 font-mono text-[10px] sm:inline">Ctrl K</kbd>
           </button>
+          <button onClick={() => { refrescar(); setGirando(true); setTimeout(() => setGirando(false), 700) }} title="Actualizar datos" aria-label="Actualizar datos"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-stone-300 text-stone-500 transition hover:border-marca/60 hover:text-tinta"><RotateCw size={16} className={girando ? 'animate-spin' : ''} /></button>
           <Conexion />
           <Reloj />
         </header>
+        {versionNueva && <button onClick={() => location.reload()} className="no-print flex items-center justify-center gap-2 bg-marca px-4 py-1.5 text-sm font-medium text-[#120D04]"><RotateCw size={14} />Hay una versión nueva del sistema · toca aquí para actualizar</button>}
 
         <main className="flex-1 overflow-y-auto pb-24 lg:pb-0">
-          <div key={loc.pathname} className="mx-auto max-w-7xl animate-entrar p-4 sm:p-6 lg:p-8"><SugerenciaInstalar />{loc.pathname !== '/viajes' && <ViajeActivo />}<ErrorBoundary key={loc.pathname}><Outlet /></ErrorBoundary><PieLegal className="mt-12 pb-24 lg:pb-2" /></div>
+          <div key={loc.pathname} className="mx-auto max-w-7xl animate-entrar p-4 sm:p-6 lg:p-8"><SugerenciaInstalar />{loc.pathname !== '/viajes' && <ViajeActivo />}<ErrorBoundary key={loc.pathname + ':' + fresco}><Outlet /></ErrorBoundary><PieLegal className="mt-12 pb-24 lg:pb-2" /></div>
         </main>
 
         {/* Barra inferior en móvil con botón central de escaneo */}
