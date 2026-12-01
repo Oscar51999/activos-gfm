@@ -81,8 +81,15 @@ export default function MapaMexico({ empresaId }: { empresaId?: string }) {
       const ubs = (u.data as unknown as Ubi[]) ?? []
       // Los centros de costo de obra también son lugares del mapa (salvo los que ya tienen una ubicación propia con coordenadas)
       const conUbi = new Set(ubs.filter(x => x.cc_id && x.latitud != null).map(x => x.cc_id))
-      const ccs = separar(((c.data as unknown as CC[]) ?? []).filter(x => !conUbi.has(x.id))).map<Ubi>(x => ({
-        id: 'cc:' + x.id, nombre: x.nombre, tipo: 'obra', codigo: x.clave, empresa_id: x.empresa_id, latitud: x.latitud, longitud: x.longitud,
+      // Solo la obra principal: los frentes (127-1, 127-2…) se juntan en su CC base (127)
+      const base = (clave: string) => clave.trim().match(/^(\d+)\s*[-./]\s*\w+/)?.[1] ?? clave.trim()
+      const principales = new Map<string, CC>()
+      for (const x of (c.data as unknown as CC[]) ?? []) {
+        const k = x.empresa_id + '|' + base(x.clave), prev = principales.get(k)
+        if (!prev || (x.clave.trim() === base(x.clave) && prev.clave.trim() !== base(prev.clave)) || (prev.clave.trim() !== base(prev.clave) && x.clave.length < prev.clave.length)) principales.set(k, x)
+      }
+      const ccs = separar([...principales.values()].filter(x => !conUbi.has(x.id))).map<Ubi>(x => ({
+        id: 'cc:' + x.id, nombre: x.nombre, tipo: 'obra', codigo: base(x.clave), empresa_id: x.empresa_id, latitud: x.latitud, longitud: x.longitud,
         empresas: x.empresas, empleados: null, cc: { lugar: x.lugar, aprox: x.ubicacion_aprox, ccId: x.id },
       }))
       const inms = ((im.data as unknown as { id: string; codigo: string; nombre: string; empresa_id: string; latitud: number; longitud: number; empresas: Ubi['empresas'] }[]) ?? []).map<Ubi>(x => ({
