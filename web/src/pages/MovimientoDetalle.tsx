@@ -30,6 +30,7 @@ const TITULOS: Record<TipoMov, string> = {
 export default function MovimientoDetalle() {
   const { id } = useParams()
   const { puedeResguardar } = useAuth()
+  const [okDoc, setOkDoc] = useState(false)
   const [m, setM] = useState<Mov | null>(null)
   const [lineas, setLineas] = useState<Linea[]>([])
   const [firmas, setFirmas] = useState<{ recibe?: string; entrega?: string }>({})
@@ -89,8 +90,9 @@ export default function MovimientoDetalle() {
     const path = `${m.empresa_id}/movimientos/${m.id}/carta-firmada-${Date.now()}.${ext}`
     const up = await supabase.storage.from(BUCKET).upload(path, f, { contentType: f.type })
     if (up.error) { setError(mensajeError(up.error)); return }
-    await supabase.from('movimientos').update({ documento: path }).eq('id', m.id)
-    cargar()
+    const r = await supabase.from('movimientos').update({ documento: path }).eq('id', m.id)
+    if (r.error) { setError(mensajeError(r.error)); return }
+    setOkDoc(true); cargar()
   }
 
   async function verDocumento() {
@@ -104,7 +106,8 @@ export default function MovimientoDetalle() {
   const empleado = m.empleado ? nombreEmpleado(m.empleado) : null
   const fecha = new Date(m.fecha)
   const fechaLarga = fecha.toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })
-  const sinFirma = !m.firma_recibe
+  const sinFirma = !m.firma_recibe && !m.documento
+  const firmadoPapel = !m.firma_recibe && !!m.documento
 
   return (
     <div>
@@ -116,7 +119,7 @@ export default function MovimientoDetalle() {
         <div className="flex flex-wrap gap-2">
           {m.documento && <button className="btn-sec" onClick={verDocumento}><FileText size={16} />Carta escaneada</button>}
           {puedeResguardar && (
-            <label className="btn-sec cursor-pointer"><Upload size={16} />Subir carta firmada
+            <label className="btn-sec cursor-pointer"><Upload size={16} />{m.documento ? 'Cambiar carta escaneada' : 'Subir carta firmada'}
               <input type="file" accept="application/pdf,image/*" className="hidden" onChange={e => subirDocumento(e.target.files?.[0])} /></label>
           )}
           {puedeResguardar && sinFirma && m.tipo !== 'devolucion' && <button className="btn-sec" onClick={enviarFirma}><Send size={16} />Enviar para firma</button>}
@@ -126,6 +129,7 @@ export default function MovimientoDetalle() {
       </div>
       {m.fecha_devolucion && m.tipo !== 'devolucion' && <div className="no-print mb-4"><PrestamoBadge fecha={m.fecha_devolucion} /></div>}
       {sinFirma && <div className="no-print mb-4"><Aviso tipo="info">Falta la firma de quien recibe. Puedes mandarle un enlace para que firme desde su celular, firmar aquí en pantalla o imprimir, firmar a mano y subir la carta escaneada.</Aviso></div>}
+      {firmadoPapel && <div className="no-print mb-4"><Aviso tipo="ok">{okDoc ? 'Listo: la carta escaneada quedó como firma y el resguardo ya cuenta como firmado.' : 'Firmado en papel: la carta firmada está escaneada y guardada.'} <button className="underline" onClick={verDocumento}>Ver carta</button></Aviso></div>}
       {m.firmado_remoto_at && <div className="no-print mb-4"><Aviso tipo="ok">Firmado a distancia desde el celular el {new Date(m.firmado_remoto_at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</Aviso></div>}
       {error && <div className="no-print mb-4"><Aviso>{error}</Aviso></div>}
 

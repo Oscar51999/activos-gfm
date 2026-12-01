@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
-import { ArrowLeft, Camera, X } from 'lucide-react'
-import { supabase, ESTATUS, mensajeError, type Estatus } from '../lib/supabase'
+import { ArrowLeft, Camera, X, Plus, Images } from 'lucide-react'
+import { supabase, ESTATUS, mensajeError, TIPOS_UBICACION, type Estatus } from '../lib/supabase'
 import { useLista, nombreEmpleado } from '../lib/hooks'
 import { subirFoto } from '../lib/fotos'
 import { Encabezado, Campo, Aviso, Cargando } from '../components/ui'
@@ -32,6 +32,8 @@ export default function ActivoForm() {
   const [v, setV] = useState<Vehiculo>(VEH_VACIO)
   const [fotos, setFotos] = useState<File[]>([])
   const [todasEmp, setTodasEmp] = useState(false)
+  const [nuevaUbi, setNuevaUbi] = useState<{ nombre: string; tipo: string } | null>(null)
+  const [errUbi, setErrUbi] = useState('')
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
 
@@ -240,10 +242,33 @@ export default function ActivoForm() {
             <h2 className="mb-4 font-semibold">Dónde está y quién lo tiene</h2>
             <div className="space-y-4">
               <Campo label="Ubicación">
-                <select className="campo" value={a.ubicacion_id ?? ''} disabled={!a.empresa_id} onChange={e => set('ubicacion_id', e.target.value || null)}>
-                  <option value="">—</option>{ubicVis.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
-                </select>
+                <div className="flex gap-2">
+                  <select className="campo min-w-0 flex-1" value={a.ubicacion_id ?? ''} disabled={!a.empresa_id} onChange={e => set('ubicacion_id', e.target.value || null)}>
+                    <option value="">{a.empresa_id ? (ubicVis.length ? '— Elige —' : '— Sin ubicaciones, crea una —') : '— Elige primero la empresa —'}</option>
+                    {(Object.keys(TIPOS_UBICACION) as (keyof typeof TIPOS_UBICACION)[]).map(t => { const l = ubicVis.filter(o => o.tipo === t); return l.length ? <optgroup key={t} label={TIPOS_UBICACION[t]}>{l.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}</optgroup> : null })}
+                  </select>
+                  <button type="button" className="btn-sec shrink-0 px-3" disabled={!a.empresa_id} title="Nueva ubicación" aria-label="Nueva ubicación" onClick={() => { setErrUbi(''); setNuevaUbi({ nombre: '', tipo: 'oficina' }) }}><Plus size={16} /></button>
+                </div>
               </Campo>
+              {nuevaUbi && (
+                <div className="space-y-2 rounded-xl border border-marca/40 bg-marca/5 p-3">
+                  <p className="text-xs font-medium">Nueva ubicación de {nomEmpresa(a.empresa_id)}</p>
+                  <div className="grid gap-2 sm:grid-cols-[1fr_9rem]">
+                    <input className="campo" autoFocus placeholder="Oficina La Paz, Obra 127, Almacén central…" value={nuevaUbi.nombre} onChange={e => setNuevaUbi({ ...nuevaUbi, nombre: e.target.value })} />
+                    <select className="campo" value={nuevaUbi.tipo} onChange={e => setNuevaUbi({ ...nuevaUbi, tipo: e.target.value })}>{Object.entries(TIPOS_UBICACION).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+                  </div>
+                  {errUbi && <p className="text-xs text-red-600">{errUbi}</p>}
+                  <div className="flex justify-end gap-2">
+                    <button type="button" className="btn-sec py-1 text-xs" onClick={() => setNuevaUbi(null)}>Cancelar</button>
+                    <button type="button" className="btn-primario py-1 text-xs" onClick={async () => {
+                      if (nuevaUbi.nombre.trim().length < 2) { setErrUbi('Escribe el nombre.'); return }
+                      const r = await supabase.from('ubicaciones').insert({ empresa_id: a.empresa_id, nombre: nuevaUbi.nombre.trim(), tipo: nuevaUbi.tipo }).select('id').single()
+                      if (r.error) { setErrUbi(mensajeError(r.error)); return }
+                      await ubicaciones.recargar(); set('ubicacion_id', (r.data as { id: string }).id); setNuevaUbi(null)
+                    }}>Crear y elegir</button>
+                  </div>
+                </div>
+              )}
               <Campo label="Responsable">
                 <select className="campo" value={a.responsable_id ?? ''} disabled={!a.empresa_id} onChange={e => set('responsable_id', e.target.value || null)}>
                   <option value="">— Sin responsable —</option>{empVis.map(o => <option key={o.id} value={o.id}>{nombreEmpleado(o as never)}{o.empresa_id !== a.empresa_id ? ` · ${nomEmpresa(o.empresa_id)}` : ''}</option>)}
@@ -281,12 +306,16 @@ export default function ActivoForm() {
 
           <section className="tarjeta p-5">
             <h2 className="mb-3 font-semibold">Fotos</h2>
-            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-stone-300 p-5 text-center text-sm text-stone-500 hover:border-marca">
-              <Camera size={22} />
-              <span>Tomar o subir fotos</span>
-              <input type="file" accept="image/*" capture="environment" multiple className="hidden"
-                onChange={e => setFotos(f => [...f, ...Array.from(e.target.files ?? [])])} />
-            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-stone-300 p-4 text-center text-sm text-stone-500 hover:border-marca">
+                <Camera size={20} /><span>Tomar foto</span>
+                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={e => { setFotos(f => [...f, ...Array.from(e.target.files ?? [])]); e.target.value = '' }} />
+              </label>
+              <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-stone-300 p-4 text-center text-sm text-stone-500 hover:border-marca">
+                <Images size={20} /><span>Subir varias</span>
+                <input type="file" accept="image/*" multiple className="hidden" onChange={e => { setFotos(f => [...f, ...Array.from(e.target.files ?? [])]); e.target.value = '' }} />
+              </label>
+            </div>
             {fotos.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{fotos.map((f, i) => <span key={i} className="relative"><img src={URL.createObjectURL(f)} alt="" className="aspect-square w-full rounded-lg object-cover" /><button type="button" onClick={() => setFotos(x => x.filter((_, k) => k !== i))} className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-white" aria-label="Quitar"><X size={12} /></button></span>)}</div>}
             {fotos.length > 0 && <p className="mt-2 text-xs text-stone-600">{fotos.length} foto(s) se subirán al guardar.</p>}
           </section>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { ArrowLeft, Pencil, Printer, Trash2, Camera, MapPin, User, Building2, UserPlus, Undo2, ArrowLeftRight, Siren, Archive, Car, CalendarClock, ShieldCheck, Nfc, Route } from 'lucide-react'
+import { ArrowLeft, Pencil, Printer, Trash2, Camera, MapPin, User, Building2, UserPlus, Undo2, ArrowLeftRight, Siren, Archive, Car, CalendarClock, ShieldCheck, Nfc, Route, Images, Star } from 'lucide-react'
 import { LigarNfc } from '../components/Nfc'
 import ReportarFalla, { TIPOS_REPORTE, type TipoReporte } from '../components/ReportarFalla'
 import { PrestamoBadge } from '../components/Prestamo'
@@ -230,12 +230,18 @@ export default function ActivoDetalle() {
 
           <section className="tarjeta p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-semibold">Fotos</h2>
+              <h2 className="font-semibold">Fotos{fotos.length > 0 && <span className="ml-1.5 text-sm font-normal text-stone-500">({fotos.length})</span>}</h2>
               {(puedeEditar || (a.es_vehiculo && a.estatus !== 'baja')) && (
-                <label className="btn-sec cursor-pointer py-1.5 text-xs">
-                  <Camera size={14} />{subiendo ? 'Subiendo…' : 'Agregar'}
-                  <input type="file" accept="image/*" capture="environment" multiple className="hidden" disabled={subiendo} onChange={e => agregarFotos(e.target.files)} />
-                </label>
+                <span className="flex gap-2">
+                  <label className="btn-sec cursor-pointer py-1.5 text-xs">
+                    <Camera size={14} />{subiendo ? 'Subiendo…' : 'Tomar foto'}
+                    <input type="file" accept="image/*" capture="environment" className="hidden" disabled={subiendo} onChange={e => { agregarFotos(e.target.files); e.target.value = '' }} />
+                  </label>
+                  <label className="btn-sec cursor-pointer py-1.5 text-xs">
+                    <Images size={14} />Subir varias
+                    <input type="file" accept="image/*" multiple className="hidden" disabled={subiendo} onChange={e => { agregarFotos(e.target.files); e.target.value = '' }} />
+                  </label>
+                </span>
               )}
             </div>
             {fotos.length === 0 ? <p className="text-sm text-stone-500">Sin fotos todavía.</p> : (
@@ -243,7 +249,11 @@ export default function ActivoDetalle() {
                 {fotos.map(f => (
                   <div key={f.id} className="group relative aspect-square overflow-hidden rounded-lg bg-stone-100">
                     <a href={f.url} target="_blank" rel="noreferrer"><img src={f.url} alt="" className="h-full w-full object-cover" loading="lazy" /></a>
-                    {puedeEditar && <button onClick={() => borrarFoto(f)} className="absolute right-1.5 top-1.5 hidden rounded bg-white/90 p-1 text-rojo group-hover:block" aria-label="Borrar foto"><Trash2 size={14} /></button>}
+                    {f.path === a.foto_principal && <span className="absolute left-1.5 top-1.5 rounded bg-marca px-1.5 py-0.5 text-[10px] font-semibold text-[#120D04]">Principal</span>}
+                    {puedeEditar && <span className="absolute right-1.5 top-1.5 flex gap-1 sm:hidden sm:group-hover:flex">
+                      {f.path !== a.foto_principal && <button onClick={async () => { await supabase.from('activos').update({ foto_principal: f.path }).eq('id', a.id); cargar() }} className="rounded bg-white/90 p-1 text-marca" title="Hacer foto principal" aria-label="Hacer foto principal"><Star size={14} /></button>}
+                      <button onClick={() => borrarFoto(f)} className="rounded bg-white/90 p-1 text-rojo" aria-label="Borrar foto"><Trash2 size={14} /></button>
+                    </span>}
                   </div>
                 ))}
               </div>
