@@ -20,7 +20,7 @@ import Movimientos from './pages/Movimientos'
 import MovimientoNuevo from './pages/MovimientoNuevo'
 import MovimientoDetalle from './pages/MovimientoDetalle'
 import ResguardoEmpleado from './pages/ResguardoEmpleado'
-import { Sucursales, Departamentos, Ubicaciones, Categorias, Marcas, Modelos, Proveedores, CodigosFalla, RequisitosOperacion, CentrosCosto } from './pages/Catalogos'
+import { Sucursales, Departamentos, Ubicaciones, Categorias, Marcas, Modelos, Proveedores, CodigosFalla, RequisitosOperacion, CentrosCosto, Puestos } from './pages/Catalogos'
 import Empresas, { EmpresaDetalle } from './pages/Empresas'
 import Personal, { EmpleadoDetalle } from './pages/Personal'
 import Productos, { ProductoDetalle } from './pages/Productos'
@@ -187,6 +187,7 @@ function Rutas() {
         <Route path="inventarios/:id" element={<InventarioConteo />} />
         <Route path="empresas/:id" element={<EmpresaDetalle />} />
         <Route path="departamentos" element={<Departamentos />} />
+        <Route path="puestos" element={<Puestos />} />
         <Route path="sucursales" element={<Sucursales />} />
         <Route path="empresas" element={<Empresas />} />
         <Route path="categorias" element={<Categorias />} />

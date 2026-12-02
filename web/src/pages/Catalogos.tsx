@@ -39,7 +39,7 @@ export function Empleados() {
       { key: 'nombres', label: 'Nombre(s)', requerido: true },
       { key: 'apellidos', label: 'Apellidos' },
       { key: 'codigo', label: 'No. de empleado' },
-      { key: 'puesto', label: 'Puesto' },
+      { key: 'puesto', label: 'Puesto', sugerir: 'puestos' },
       { key: 'departamento_id', label: 'Departamento', tipo: 'ref', ref: { tabla: 'departamentos', porEmpresa: true } },
       { key: 'email', label: 'Correo', tipo: 'email' },
       { key: 'telefono', label: 'Teléfono', tipo: 'tel' },
@@ -53,6 +53,22 @@ export function Empleados() {
       { key: 'resg', label: 'Activos', render: f => <Link to={`/empleados/${f.id}/resguardo`} className="text-sm font-medium text-marca-oscuro hover:underline">Ver resguardo</Link> },
     ]}
     buscarEn={['nombres', 'apellidos', 'codigo', 'puesto']} />
+}
+
+export function Puestos() {
+  return <Catalogo tabla="puestos" vista="v_puestos" titulo="Puestos" sub="A qué se dedica cada persona. Al capturar el puesto de un empleado o usuario se elige de esta lista. Se pueden cargar de golpe desde Excel."
+    campos={[
+      { key: 'nombre', label: 'Puesto', requerido: true },
+      { key: 'area', label: 'Área' },
+      { key: 'funciones', label: 'A qué se dedica', tipo: 'textarea' },
+    ]}
+    columnas={[
+      { key: 'nombre', label: 'Puesto' },
+      { key: 'area', label: 'Área' },
+      { key: 'funciones', label: 'A qué se dedica', render: f => <span className="line-clamp-2 max-w-md text-sm text-stone-600">{(f.funciones as string) || '—'}</span> },
+      { key: 'gente', label: 'Personas', render: f => <span className="cifra text-sm">{Number(f.empleados ?? 0)} emp. · {Number(f.usuarios ?? 0)} usu.</span> },
+    ]}
+    buscarEn={['nombre', 'area', 'funciones']} />
 }
 
 export function Ubicaciones() {

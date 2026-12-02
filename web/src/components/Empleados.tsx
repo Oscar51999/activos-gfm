@@ -8,6 +8,7 @@ import { Modal, Campo, Aviso, Cargando, Vacio } from './ui'
 import FotoActivo from './FotoActivo'
 import { DesasignarModal, type ActAsignado } from './Desasignar'
 import { ImportarEmpleadosExcel } from './Importadores'
+import { Sugerencias } from './Catalogo'
 
 export type Empleado = { id: string; empresa_id: string; codigo: string | null; nombres: string; apellidos: string | null; puesto: string | null
   departamento_id: string | null; email: string | null; telefono: string | null; activo: boolean; departamentos?: { nombre: string } | null; empresas?: { nombre: string; nombre_corto?: string | null } | null }
@@ -190,7 +191,7 @@ export function EmpleadoModal({ abierto, onCerrar, onGuardado, empresaId, emplea
         {!empresaId && <Campo label="Empresa *" className="sm:col-span-2"><select className="campo" required value={f.empresa_id} onChange={set('empresa_id')}><option value="">— Elige —</option>{empresas.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></Campo>}
         <Campo label="Nombre(s) *"><input className="campo" required autoFocus value={f.nombres} onChange={set('nombres')} /></Campo>
         <Campo label="Apellidos"><input className="campo" value={f.apellidos} onChange={set('apellidos')} /></Campo>
-        <Campo label="Puesto"><input className="campo" value={f.puesto} onChange={set('puesto')} placeholder="Ej. Residente de obra" /></Campo>
+        <Campo label="Puesto"><input className="campo" list="sug-puesto-emp" value={f.puesto} onChange={set('puesto')} placeholder="Elige de la lista o escribe" /><Sugerencias id="sug-puesto-emp" tabla="puestos" /></Campo>
         <Campo label="Departamento"><select className="campo" value={f.departamento_id} onChange={set('departamento_id')}><option value="">—</option>{deptos.filter(d => d.empresa_id === f.empresa_id).map(d => <option key={d.id} value={d.id}>{d.nombre}</option>)}</select></Campo>
         <Campo label="No. de empleado"><input className="campo" value={f.codigo} onChange={set('codigo')} /></Campo>
         <Campo label="Teléfono"><input className="campo" type="tel" value={f.telefono} onChange={set('telefono')} /></Campo>

@@ -452,6 +452,8 @@ export function crearDatos() {
         monto_solicitado: 3500, monto_comprobado: null, diferencia: null, num_comprobantes: null, observaciones: null, motivo: 'Viaje a Los Cabos para levantamiento', comentarios_admin: null, folio_relacionado: null, actualizado_por: null, pdf_url: null, partidas: [], sincronizado_at: hace(0.01) },
     ],
     compras_decisiones: [],
+    puestos: [{ id: 'pu1', nombre: 'RESIDENTE DE OBRA', area: 'Obra', funciones: 'Dirige los trabajos en sitio, lleva bitácora y estimaciones', activo: true, created_at: hace(3) }],
+    v_puestos: [{ id: 'pu1', nombre: 'RESIDENTE DE OBRA', area: 'Obra', funciones: 'Dirige los trabajos en sitio, lleva bitácora y estimaciones', activo: true, created_at: hace(3), empleados: 2, usuarios: 0 }],
     propuestas_alta: [
       { id: 'pa1', oc_folio: 'OC-00119', linea: 1, descripcion: 'Estación total Leica TS07', cantidad: 1, unidad: 'PZA', tipo: 'topografia', empresa_id: 'e1', categoria_id: null, proveedor: 'TOPOEQUIPOS DEL NOROESTE', factura: 'A-5531', cc: '201', estado: 'pendiente', activos: [], decidido_at: null, motivo: null, created_at: hace(1) },
     ],

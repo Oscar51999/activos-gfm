@@ -5,6 +5,7 @@ import { supabase, ROLES, mensajeError, type Rol } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLista, nombreEmpleado } from '../lib/hooks'
 import { Encabezado, Modal, Campo, Aviso, Cargando } from '../components/ui'
+import { Sugerencias } from '../components/Catalogo'
 
 type EstadoClave = { perfil_id: string; estado: 'visible' | 'cambiada'; asignada_at: string | null; cambiada_at: string | null }
 type Perfil = { id: string; nombre: string; usuario?: string | null; email: string | null; rol: Rol; activo: boolean; todas_empresas: boolean; empleado_id: string | null; created_at: string; avisos?: string[]; avisos_correo?: string | null; avisos_activos?: boolean; compras?: string[] }
@@ -227,7 +228,7 @@ function PermisosUsuario({ v, onChange, empresas, empleados, ubicaciones, puedeA
         {crearEmpleado?.on ? (
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
             <Campo label="Empresa del empleado *"><select className="campo" value={crearEmpleado.empresa_id} onChange={e => crearEmpleado.set({ empresa_id: e.target.value })}><option value="">Elige…</option>{empresas.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select></Campo>
-            <Campo label="Puesto"><input className="campo" value={crearEmpleado.puesto} onChange={e => crearEmpleado.set({ puesto: e.target.value })} placeholder="Residente de obra" /></Campo>
+            <Campo label="Puesto"><input className="campo" list="sug-puesto-usu" value={crearEmpleado.puesto} onChange={e => crearEmpleado.set({ puesto: e.target.value })} placeholder="Elige de la lista o escribe" /><Sugerencias id="sug-puesto-usu" tabla="puestos" /></Campo>
           </div>
         ) : (
           <div className="mt-2 grid gap-2 sm:grid-cols-2">

@@ -17,6 +17,8 @@ export type CampoDef = {
   requerido?: boolean
   completo?: boolean
   defecto?: unknown
+  /** Texto libre con sugerencias tomadas del nombre de otra tabla (ej. puestos) */
+  sugerir?: string
 }
 
 export type ColumnaDef = { key: string; label: string; render?: (f: Fila) => ReactNode }
@@ -32,6 +34,8 @@ type Props = {
   buscarEn?: string[]
   porEmpresa?: boolean
   soloAdmin?: boolean
+  /** Vista de solo lectura para la lista (con columnas calculadas); se guarda en `tabla` */
+  vista?: string
 }
 
 function RefSelect({ def, valor, onChange, empresaId }: { def: CampoDef; valor: unknown; onChange: (v: string | null) => void; empresaId?: string }) {
@@ -44,6 +48,12 @@ function RefSelect({ def, valor, onChange, empresaId }: { def: CampoDef; valor: 
       {visibles.map(i => <option key={i.id} value={i.id}>{r.etiqueta ? r.etiqueta(i) : i.nombre}</option>)}
     </select>
   )
+}
+
+/** Lista de sugerencias para un campo de texto (el usuario puede elegir o escribir). */
+export function Sugerencias({ id, tabla }: { id: string; tabla: string }) {
+  const { items } = useLista(tabla)
+  return <datalist id={id}>{items.map(i => <option key={i.id} value={i.nombre} />)}</datalist>
 }
 
 export default function Catalogo(p: Props) {
@@ -60,13 +70,13 @@ export default function Catalogo(p: Props) {
   const [importar, setImportar] = useState(false)
 
   const cargar = useCallback(async () => {
-    let qy = supabase.from(p.tabla).select(p.select ?? '*').order(p.orden ?? 'nombre').limit(1000)
+    let qy = supabase.from(p.vista ?? p.tabla).select(p.select ?? '*').order(p.orden ?? 'nombre').limit(1000)
     if (!verInactivos) qy = qy.eq('activo', true)
     if (p.porEmpresa && empresaFiltro) qy = qy.eq('empresa_id', empresaFiltro)
     const { data, error } = await qy
     if (error) setError(mensajeError(error))
     setFilas((data as unknown as Fila[]) ?? [])
-  }, [p.tabla, p.select, p.orden, p.porEmpresa, empresaFiltro, verInactivos])
+  }, [p.tabla, p.vista, p.select, p.orden, p.porEmpresa, empresaFiltro, verInactivos])
 
   useEffect(() => { cargar() }, [cargar])
 
@@ -199,9 +209,12 @@ export default function Catalogo(p: Props) {
                   ) : c.tipo === 'textarea' ? (
                     <textarea className="campo" rows={3} value={(edit[c.key] as string) ?? ''} onChange={e => set(c.key, e.target.value)} />
                   ) : (
-                    <input className="campo" required={c.requerido}
+                    <>
+                    <input className="campo" required={c.requerido} list={c.sugerir ? `sug-${c.key}` : undefined}
                       type={c.tipo === 'numero' ? 'number' : c.tipo === 'email' ? 'email' : c.tipo === 'tel' ? 'tel' : 'text'}
                       step="any" value={(edit[c.key] as string | number) ?? ''} onChange={e => set(c.key, e.target.value)} />
+                    {c.sugerir && <Sugerencias id={`sug-${c.key}`} tabla={c.sugerir} />}
+                    </>
                   )}
                 </Campo>
               ))}

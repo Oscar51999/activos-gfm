@@ -9,6 +9,7 @@ import { comprimir } from '../lib/fotos'
 import { aplicarTema, aplicarApariencia, temaActual, ACENTOS, type Tema } from '../lib/tema'
 import { Encabezado, Campo, Aviso } from '../components/ui'
 import { Avatar } from '../components/Layout'
+import { Sugerencias } from '../components/Catalogo'
 
 /** Mi perfil: foto, datos de contacto y cómo se ve la app. Lo tiene todo usuario. */
 export default function Perfil() {
@@ -109,7 +110,7 @@ export default function Perfil() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo label="Nombre completo" className="sm:col-span-2"><input className="campo" required value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} /></Campo>
           <Campo label="Teléfono / WhatsApp"><input className="campo" type="tel" value={f.telefono} onChange={e => setF({ ...f, telefono: e.target.value })} placeholder="612 000 0000" /></Campo>
-          <Campo label="Puesto"><input className="campo" value={f.puesto} onChange={e => setF({ ...f, puesto: e.target.value })} placeholder="Auxiliar de TI" /></Campo>
+          <Campo label="Puesto"><input className="campo" list="sug-puesto-perfil" value={f.puesto} onChange={e => setF({ ...f, puesto: e.target.value })} placeholder="Auxiliar de TI" /><Sugerencias id="sug-puesto-perfil" tabla="puestos" /></Campo>
         </div>
         {msg && <Aviso tipo={msg.t}>{msg.m}</Aviso>}
         <div className="flex flex-wrap justify-between gap-2">
