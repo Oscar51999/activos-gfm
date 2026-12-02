@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, Link } from 'react-router-dom'
 import {
   LayoutDashboard, Boxes, ClipboardSignature, MapPin, Users, Tags, Building2, Truck, UserCog, ScanLine, LogOut,
-  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff,
+  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff, ScanFace,
 } from 'lucide-react'
+import { hayBiometria, esMovil, ofrecerCara, noOfrecerCara, activarCara } from '../lib/biometria'
 import { useAuth, fotoPerfil } from '../lib/auth'
 import { aplicarTema, temaActual, type Tema } from '../lib/tema'
 import AsistenteFlotante from './AsistenteFlotante'
@@ -157,6 +158,22 @@ function Campana() {
               <span className="cifra min-w-[28px] rounded-md bg-marca/15 px-1.5 text-center font-semibold text-tinta">{x.k}</span><span className="min-w-0">{x.t}</span></Link>))}
         </div>
       )}
+    </div>
+  )
+}
+
+/** En el teléfono, después de entrar con contraseña, ofrece una vez entrar la próxima vez con la cara o la huella. */
+function OfrecerCara() {
+  const [ver, setVer] = useState(false)
+  const [msg, setMsg] = useState('')
+  useEffect(() => { if (esMovil() && ofrecerCara()) void hayBiometria().then(setVer) }, [])
+  if (!ver) return null
+  async function activar() { setMsg(''); try { await activarCara(); setVer(false) } catch (e) { setMsg((e as Error).message) } }
+  return (
+    <div className="no-print mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-marca/40 bg-marca/10 p-3 text-sm">
+      <ScanFace size={22} className="shrink-0 text-marca" />
+      <span className="min-w-0 flex-1"><b>¿Entrar con tu cara la próxima vez?</b><span className="block text-xs text-stone-600">{msg || 'Usa Face ID o tu huella en lugar de la contraseña. Tu cara nunca sale del teléfono.'}</span></span>
+      <span className="flex gap-2"><button className="btn-sec !px-3 !py-1.5 text-xs" onClick={() => { noOfrecerCara(); setVer(false) }}>Ahora no</button><button className="btn-primario !px-3 !py-1.5 text-xs" onClick={activar}>Activar</button></span>
     </div>
   )
 }
@@ -345,7 +362,7 @@ export default function Layout() {
         {versionNueva && <button onClick={() => location.reload()} className="no-print flex items-center justify-center gap-2 bg-marca px-4 py-1.5 text-sm font-medium text-[#120D04]"><RotateCw size={14} />Hay una versión nueva del sistema · toca aquí para actualizar</button>}
 
         <main className="flex-1 overflow-y-auto pb-24 lg:pb-0">
-          <div key={loc.pathname} className="mx-auto max-w-7xl animate-entrar p-4 sm:p-6 lg:p-8"><SugerenciaInstalar />{loc.pathname !== '/viajes' && <ViajeActivo />}<ErrorBoundary key={loc.pathname + ':' + fresco}><Outlet /></ErrorBoundary><PieLegal className="mt-12 pb-24 lg:pb-2" /></div>
+          <div key={loc.pathname} className="mx-auto max-w-7xl animate-entrar p-4 sm:p-6 lg:p-8"><SugerenciaInstalar /><OfrecerCara />{loc.pathname !== '/viajes' && <ViajeActivo />}<ErrorBoundary key={loc.pathname + ':' + fresco}><Outlet /></ErrorBoundary><PieLegal className="mt-12 pb-24 lg:pb-2" /></div>
         </main>
 
         {/* Barra inferior en móvil con botón central de escaneo */}

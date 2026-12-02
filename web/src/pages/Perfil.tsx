@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Camera, Trash2, Sun, Moon, KeyRound, ShieldAlert, Save, Loader2, Mail, Smartphone } from 'lucide-react'
+import { Camera, Trash2, Sun, Moon, KeyRound, ShieldAlert, Save, Loader2, Mail, Smartphone, ScanFace, Plus } from 'lucide-react'
+import { hayBiometria, activarCara, misLlaves, borrarLlave, olvidarEnEsteEquipo } from '../lib/biometria'
 import { nombreModulo } from '../lib/avisos'
 import { InstruccionesInstalar } from '../components/Instalar'
 import { supabase, ROLES, mensajeError } from '../lib/supabase'
@@ -119,6 +120,8 @@ export default function Perfil() {
         </div>
       </form>
 
+      <EntrarConCara />
+
       <section className="tarjeta p-5">
         <h3 className="font-semibold">Apariencia</h3>
         <p className="mb-4 text-sm text-stone-500">Se guarda en tu perfil: la verás igual en cualquier equipo.</p>
@@ -175,3 +178,38 @@ function MisAvisos() {
   )
 }
 
+
+/** Equipos con los que esta persona entra con su cara o huella (passkeys). */
+function EntrarConCara() {
+  const [bio, setBio] = useState<boolean | null>(null)
+  const [l, setL] = useState<{ id: string; friendly_name?: string; created_at: string; last_used_at?: string }[] | null>(null)
+  const [msg, setMsg] = useState<{ t: 'ok' | 'error'; m: string } | null>(null)
+  const [env, setEnv] = useState(false)
+  const cargar = () => misLlaves().then(setL, () => setL([]))
+  useEffect(() => { void hayBiometria().then(setBio); void cargar() }, [])
+  async function activar() {
+    setEnv(true); setMsg(null)
+    try { await activarCara(); setMsg({ t: 'ok', m: 'Listo. La próxima vez entra con “Entrar con tu cara o huella”.' }); await cargar() } catch (e) { setMsg({ t: 'error', m: mensajeError(e) }) } finally { setEnv(false) }
+  }
+  async function borrar(id: string) {
+    setMsg(null)
+    try { await borrarLlave(id); olvidarEnEsteEquipo(); await cargar() } catch (e) { setMsg({ t: 'error', m: mensajeError(e) }) }
+  }
+  return (
+    <section className="tarjeta mb-5 p-5">
+      <h3 className="flex items-center gap-2 font-semibold"><ScanFace size={17} className="text-marca" />Entrar con tu cara o huella</h3>
+      <p className="mb-3 mt-1 text-sm text-stone-500">Usa Face ID, la huella o el desbloqueo de tu teléfono o computadora en lugar de escribir la contraseña. Tu cara o huella nunca sale del equipo: el sistema solo guarda una llave que el equipo firma.</p>
+      {l && l.length > 0 && (
+        <ul className="mb-3 divide-y divide-stone-100 rounded-xl border border-stone-200">{l.map(k => (
+          <li key={k.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+            <Smartphone size={16} className="shrink-0 text-stone-400" />
+            <span className="min-w-0 flex-1"><span className="block truncate font-medium">{k.friendly_name || 'Equipo registrado'}</span>
+              <span className="block text-xs text-stone-500">Desde {new Date(k.created_at).toLocaleDateString('es-MX')}{k.last_used_at ? ` · usado ${new Date(k.last_used_at).toLocaleDateString('es-MX')}` : ''}</span></span>
+            <button className="rounded p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-700" aria-label="Quitar" title="Quitar este equipo" onClick={() => borrar(k.id)}><Trash2 size={15} /></button>
+          </li>))}</ul>)}
+      {msg && <div className="mb-3"><Aviso tipo={msg.t}>{msg.m}</Aviso></div>}
+      {bio === false ? <p className="text-sm text-stone-500">Este equipo no tiene lector de cara o huella disponible para el navegador.</p>
+        : <button className="btn-sec" disabled={env || bio === null} onClick={activar}>{env ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />}Activar en este equipo</button>}
+    </section>
+  )
+}

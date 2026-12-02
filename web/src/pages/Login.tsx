@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PieLegal } from './Legal'
-import { Eye, EyeOff, Lock, User, Sparkles, ArrowRight } from 'lucide-react'
+import { Eye, EyeOff, Lock, User, Sparkles, ArrowRight, ScanFace } from 'lucide-react'
+import { hayBiometria, caraActivada, entrarConCara } from '../lib/biometria'
 import { supabase, mensajeError } from '../lib/supabase'
 import { Aviso } from '../components/ui'
 import { LogoFirme } from '../components/Logo'
@@ -74,6 +75,12 @@ export default function Login() {
   const [cargando, setCargando] = useState(false)
   const [ver, setVer] = useState(false)
   const demo = (window as unknown as { __DEMO_CRED?: { email: string; password: string } }).__DEMO_CRED
+  const [bio, setBio] = useState(false)
+  useEffect(() => { void hayBiometria().then(setBio) }, [])
+  async function conCara() {
+    setCargando(true); setMsg(null)
+    try { await entrarConCara() } catch (err) { setMsg({ t: 'error', m: mensajeError(err) }) } finally { setCargando(false) }
+  }
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault()
@@ -151,6 +158,11 @@ export default function Login() {
               <button className="btn-primario w-full justify-center py-2.5 !shadow-none" disabled={cargando}>
                 {cargando ? 'Un momento…' : modo === 'entrar' ? <>Entrar<ArrowRight size={16} /></> : modo === 'registro' ? 'Enviar solicitud' : 'Enviar enlace'}
               </button>
+              {modo === 'entrar' && bio && (
+                <button type="button" onClick={conCara} disabled={cargando}
+                  className={`flex w-full items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-medium transition ${caraActivada() ? 'border-marca bg-marca/10 text-tinta hover:bg-marca/20' : 'border-stone-300 text-stone-600 hover:border-marca/60 hover:text-tinta'}`}>
+                  <ScanFace size={18} className="text-marca" />Entrar con tu cara o huella</button>
+              )}
             </div>
 
             <div className="mt-5 flex justify-between border-t border-stone-200 pt-4 text-xs text-stone-500">
