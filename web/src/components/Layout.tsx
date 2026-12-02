@@ -146,7 +146,22 @@ function useReflejo() {
 }
 
 export default function Layout() {
-  const { esAdmin, esSuper, puedeEditar } = useAuth()
+  const { esAdmin, esSuper, puedeEditar, salir } = useAuth()
+  const salirRef = useRef(salir); salirRef.current = salir
+  // Por seguridad: sin usar el sistema 30 minutos se cierra la sesión (salvo con un viaje GPS en curso)
+  useEffect(() => {
+    let ultimo = Date.now()
+    const toque = () => { ultimo = Date.now() }
+    const evs = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll']
+    evs.forEach(e => window.addEventListener(e, toque, { passive: true }))
+    const t = window.setInterval(() => {
+      if (Date.now() - ultimo > 30 * 60_000 && !rastreador.estado.viajeId) {
+        try { sessionStorage.setItem('gfm.salida', 'inactividad') } catch { /* sin almacenamiento */ }
+        void salirRef.current()
+      }
+    }, 60_000)
+    return () => { window.clearInterval(t); evs.forEach(e => window.removeEventListener(e, toque)) }
+  }, [])
   const [abierto, setAbierto] = useState(false)
   const [compacto, setCompacto] = useState(() => leer('gfm.menu') === 'compacto')
   const [buscar, setBuscar] = useState(false)

@@ -66,6 +66,7 @@ function FondoRed() {
 
 export default function Login() {
   const [modo, setModo] = useState<Modo>('entrar')
+  const [porInactividad] = useState(() => { try { const v = sessionStorage.getItem('gfm.salida') === 'inactividad'; sessionStorage.removeItem('gfm.salida'); return v } catch { return false } })
   const [usuario, setUsuario] = useState('')
   const [pass, setPass] = useState('')
   const [nombre, setNombre] = useState('')
@@ -118,6 +119,7 @@ export default function Login() {
               <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-stone-500"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />en línea</span>
             </div>
 
+            {porInactividad && modo === 'entrar' && <p className="mb-4 rounded-lg border border-amber-300/50 bg-amber-50 p-3 text-xs text-amber-800">Por seguridad se cerró tu sesión después de 30 minutos sin usar el sistema. Vuelve a entrar.</p>}
             {demo && modo === 'entrar' && (
               <div className="mb-4 rounded-lg border border-stone-200 p-3 text-xs">
                 <p className="mb-1 flex items-center gap-1.5 font-medium text-marca"><Sparkles size={13} />Acceso de prueba</p>

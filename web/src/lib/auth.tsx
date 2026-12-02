@@ -1,3 +1,4 @@
+import { ponerUsuario } from './seguridad'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase, type Rol } from './supabase'
@@ -80,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const activo = !!perfil?.activo
+  ponerUsuario(activo && perfil ? { id: perfil.id, nombre: perfil.nombre, rol: perfil.rol } : null)
   const value: Ctx = {
     session, perfil, cargando,
     puedeEditar: activo && (perfil!.rol === 'admin' || perfil!.rol === 'supervisor'),

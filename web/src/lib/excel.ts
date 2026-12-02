@@ -1,3 +1,4 @@
+import { puedeExportar, marcaExportacion, registrarExportacion, SinPermisoExportar } from './seguridad'
 /** Exporta tablas a un .xlsx real (sin librerías): un ZIP sin compresión con las partes mínimas de Office Open XML. */
 export type ColumnaExcel<T> = { titulo: string; valor: (f: T) => string | number | null | undefined; ancho?: number }
 
@@ -28,7 +29,12 @@ function zip(archivos: { nombre: string; datos: Uint8Array }[]): Blob {
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
 function col(i: number) { let s = ''; i++; while (i) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26) } return s }
 
-export function libroExcel<T>(hojas: { nombre: string; titulo?: string; columnas: ColumnaExcel<T>[]; filas: T[] }[]): Blob {
+export function libroExcel<T>(hojas0: { nombre: string; titulo?: string; columnas: ColumnaExcel<T>[]; filas: T[] }[]): Blob {
+  // Cada libro lleva al final la leyenda de quién lo descargó
+  const marca = marcaExportacion()
+  ultimasFilas = hojas0.reduce((s, h) => s + h.filas.length, 0)
+  const hojas = [...hojas0.map(h => ({ ...h, titulo: h.titulo ? `${h.titulo} · ${marca}` : marca })),
+    { nombre: 'Confidencial', columnas: [{ titulo: 'Aviso', valor: (x: { t: string }) => x.t, ancho: 120 }], filas: [{ t: marca }, { t: 'La información de este archivo pertenece a la empresa y está protegida. Cada descarga queda registrada en la bitácora del sistema.' }] }] as unknown as typeof hojas0
   const enc = new TextEncoder(), arch: { nombre: string; datos: Uint8Array }[] = []
   const hojaXml = (h: typeof hojas[number]) => {
     let r = 1
@@ -61,7 +67,10 @@ export function libroExcel<T>(hojas: { nombre: string; titulo?: string; columnas
   return zip(arch)
 }
 
+let ultimasFilas = 0
 export function descargar(blob: Blob, nombre: string) {
+  if (!puedeExportar()) { alert(new SinPermisoExportar().message); return }
+  registrarExportacion(nombre, ultimasFilas); ultimasFilas = 0
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 4000)

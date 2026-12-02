@@ -1,3 +1,4 @@
+import { puedeExportar, marcaExportacion, registrarExportacion, SinPermisoExportar } from './seguridad'
 /** PDF de tablas (reportes) con encabezado del Departamento de TICS. Se carga solo cuando se usa. */
 export type ColumnaPdf<T> = { titulo: string; valor: (f: T) => string | number | null | undefined; ancho?: number }
 
@@ -6,6 +7,7 @@ export async function pdfTabla<T>(o: {
   grupos?: { titulo: string; filas: T[] }[]   // si viene, imprime una tabla por grupo
   colorFila?: (f: T) => [number, number, number] | null
 }) {
+  if (!puedeExportar()) { alert(new SinPermisoExportar().message); return }
   const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const doc = new jsPDF({ orientation: o.horizontal ? 'landscape' : 'portrait', unit: 'pt', format: 'letter' })
   const W = doc.internal.pageSize.getWidth()
@@ -46,6 +48,8 @@ export async function pdfTabla<T>(o: {
   } else tabla(o.filas, y + 6)
 
   const n = doc.getNumberOfPages()
-  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(150); doc.text(`Página ${i} de ${n}`, W - 36, doc.internal.pageSize.getHeight() - 18, { align: 'right' }) }
+  const marca = marcaExportacion()
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(150); doc.text(`Página ${i} de ${n}`, W - 36, doc.internal.pageSize.getHeight() - 18, { align: 'right' }); doc.setFontSize(7); doc.text(marca, 36, doc.internal.pageSize.getHeight() - 18, { maxWidth: W - 140 }) }
+  registrarExportacion(o.nombre, o.filas.length)
   doc.save(o.nombre.endsWith('.pdf') ? o.nombre : `${o.nombre}.pdf`)
 }
