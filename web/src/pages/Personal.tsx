@@ -1,3 +1,4 @@
+import { IncidenciasEmpleado } from './Incidencias'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ClipboardSignature, Undo2, Printer, Pencil, Mail, Phone, Hash, ArrowLeftRight, History, PenLine, Package, ShieldCheck, UserMinus, FileCheck2 } from 'lucide-react'
@@ -194,6 +195,7 @@ export function EmpleadoDetalle() {
         </div>
       </Modal>
       <EmpleadoModal abierto={editar} empleado={e} onCerrar={() => setEditar(false)} onGuardado={() => { setEditar(false); cargar() }} />
+      <IncidenciasEmpleado empleadoId={e.id} />
     </div>
   )
 }

@@ -381,7 +381,7 @@ function RevisarPropuesta({ p, onCerrar, onListo }: { p: Propuesta; onCerrar: ()
 /* ───────── Conexión con las apps (administradores) ───────── */
 function Enlace() {
   const { esSuper } = useAuth()
-  const [e, setE] = useState<{ oc_ultimo: string | null; comp_ultimo: string | null } | null>(null)
+  const [e, setE] = useState<{ oc_ultimo: string | null; comp_ultimo: string | null; rh_ultimo?: string | null } | null>(null)
   const [llave, setLlave] = useState<string | null>(null); const [copiado, setCopiado] = useState(false); const [err, setErr] = useState('')
   useEffect(() => { supabase.rpc('compras_estado_enlace').then(({ data }) => setE(data as typeof e)) }, [])
   async function verLlave() {
@@ -400,10 +400,10 @@ function Enlace() {
   return (
     <section className="tarjeta mt-8 p-5">
       <h2 className="flex items-center gap-2 font-semibold"><KeyRound size={17} className="text-marca" />Conexión con las apps</h2>
-      <ul className="mt-3 space-y-1 text-sm">{linea('Órdenes de Compra', e?.oc_ultimo)}{linea('Comprobaciones', e?.comp_ultimo)}</ul>
+      <ul className="mt-3 space-y-1 text-sm">{linea('Órdenes de Compra', e?.oc_ultimo)}{linea('Comprobaciones', e?.comp_ultimo)}{linea('Incidencias de RH', e?.rh_ultimo)}</ul>
       {esSuper && (
         <div className="mt-4 space-y-2 text-sm text-stone-600">
-          <p>Para conectar, en cada app (Apps Script → Configuración del proyecto → Propiedades del script) agrega la propiedad <code className="rounded bg-stone-100 px-1">ERP_TOKEN</code> con esta llave. Es la misma para las dos apps; no la compartas.</p>
+          <p>Para conectar, en cada app (Apps Script → Configuración del proyecto → Propiedades del script) agrega la propiedad <code className="rounded bg-stone-100 px-1">ERP_TOKEN</code> con esta llave. Es la misma para todas las apps; no la compartas.</p>
           {llave ? (
             <div className="flex flex-wrap items-center gap-2"><code className="min-w-0 select-all break-all rounded-lg bg-stone-100 px-3 py-2 font-mono text-xs">{llave}</code>
               <button className="btn-sec" onClick={copiar}><Copy size={15} />{copiado ? 'Copiada' : 'Copiar'}</button><button className="btn-sec" onClick={() => setLlave(null)}>Ocultar</button></div>

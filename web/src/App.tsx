@@ -56,6 +56,7 @@ import Combustible from './pages/Combustible'
 import Contratos from './pages/Contratos'
 import Renovacion from './pages/Renovacion'
 import Compras from './pages/Compras'
+import Incidencias from './pages/Incidencias'
 import Viajes from './pages/Viajes'
 import Huella from './pages/Huella'
 import Equipos from './pages/Equipos'
@@ -208,6 +209,7 @@ function Rutas() {
         <Route path="contratos" element={<Contratos />} />
         <Route path="renovacion" element={<Renovacion />} />
         <Route path="compras" element={<Compras />} />
+        <Route path="incidencias" element={<Incidencias />} />
         <Route path="viajes" element={<Viajes />} />
         <Route path="huella-carbono" element={<Huella />} />
         <Route path="equipos" element={<Equipos />} />

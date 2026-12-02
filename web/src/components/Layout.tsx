@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, Link } from 'react-router-dom'
 import {
   LayoutDashboard, Boxes, ClipboardSignature, MapPin, Users, Tags, Building2, Truck, UserCog, ScanLine, LogOut,
-  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw, ShoppingCart, Bell,
+  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff,
 } from 'lucide-react'
 import { useAuth, fotoPerfil } from '../lib/auth'
 import { aplicarTema, temaActual, type Tema } from '../lib/tema'
@@ -121,7 +121,7 @@ function Instalar({ mini }: { mini: boolean }) {
   )
 }
 
-type Notis = { oc_por_autorizar: number; comp_por_revisar: number; sol_pendientes: number; propuestas: number; decisiones_error: number }
+type Notis = { oc_por_autorizar: number; comp_por_revisar: number; sol_pendientes: number; propuestas: number; rh_por_registrar?: number; decisiones_error: number }
 /** Campana con lo que espera una decisión tuya (órdenes de compra, comprobaciones, solicitudes de recurso y propuestas de alta). */
 function Campana() {
   const loc = useLocation()
@@ -139,6 +139,7 @@ function Campana() {
     { k: n.comp_por_revisar, t: 'comprobaciones por revisar', to: '/compras?v=comp' },
     { k: n.sol_pendientes, t: 'solicitudes de recurso pendientes', to: '/compras?v=sol' },
     { k: n.propuestas, t: 'compras con equipo para dar de alta', to: '/compras?v=alta' },
+    { k: n.rh_por_registrar ?? 0, t: 'incidencias de RH por registrar', to: '/incidencias' },
     { k: n.decisiones_error, t: 'decisiones que no llegaron a la app', to: '/compras' },
   ].filter(x => x.k > 0)
   const total = items.reduce((s, x) => s + x.k, 0)
@@ -188,6 +189,7 @@ function useReflejo() {
 export default function Layout() {
   const { esAdmin, esSuper, puedeEditar, salir, compras } = useAuth()
   const verCompras = puedeEditar || compras('oc_ver') || compras('oc_autorizar') || compras('comp_ver') || compras('comp_autorizar')
+  const verRH = compras('rh_ver') || compras('rh_registrar')
   const salirRef = useRef(salir); salirRef.current = salir
   // Por seguridad: sin usar el sistema 30 minutos se cierra la sesión (salvo con un viaje GPS en curso)
   useEffect(() => {
@@ -224,12 +226,12 @@ export default function Layout() {
     ]).then(([p, r, v, m, sv, a]) => setAlertas({ prestamos: p.data?.length ?? 0, reportes: r.data?.length ?? 0, vigencias: v.data?.length ?? 0, mantenimiento: m.data?.length ?? 0, solicitudes: a.pendientes, almacen: a.bajo, servicios: sv.data?.length ?? 0 }))
   }, [loc.pathname])
 
-  const todos = useMemo(() => [...grupos, ...(verCompras ? [{ titulo: 'Compras', items: [{ to: '/compras', icono: ShoppingCart, texto: 'Compras y gastos' }] as Entrada[] }] : []), ...(puedeEditar ? [{ titulo: 'Administración', items: [
+  const todos = useMemo(() => [...grupos, ...(verCompras || verRH ? [{ titulo: 'Administrativo', items: [...(verCompras ? [{ to: '/compras', icono: ShoppingCart, texto: 'Compras y gastos' }] : []), ...(verRH ? [{ to: '/incidencias', icono: CalendarOff, texto: 'Incidencias de RH' }] : [])] as Entrada[] }] : []), ...(puedeEditar ? [{ titulo: 'Administración', items: [
     { to: '/actividades', icono: CalendarCheck, texto: 'Actividades' },
     { to: '/indicadores', icono: BarChart3, texto: 'Indicadores' },
     ...(esAdmin ? [{ to: '/usuarios', icono: UserCog, texto: 'Usuarios' }, { to: '/avisos', icono: MailCheck, texto: 'Avisos por correo' }] : []),
     ...(esSuper ? [{ to: '/admin', icono: ShieldAlert, texto: 'Panel de administrador' }] : []),
-  ] }] : [])], [puedeEditar, esAdmin, esSuper, verCompras])
+  ] }] : [])], [puedeEditar, esAdmin, esSuper, verCompras, verRH])
   const destinos = useMemo<Destino[]>(() => [
     ...todos.flatMap(g => g.items.map(i => ({ to: i.to, texto: i.texto, icono: i.icono, grupo: g.titulo }))),
     { to: '/alta', texto: 'Alta de activos', icono: PackagePlus, grupo: 'Acción' },

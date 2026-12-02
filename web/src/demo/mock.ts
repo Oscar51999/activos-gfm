@@ -452,6 +452,14 @@ export function crearDatos() {
         monto_solicitado: 3500, monto_comprobado: null, diferencia: null, num_comprobantes: null, observaciones: null, motivo: 'Viaje a Los Cabos para levantamiento', comentarios_admin: null, folio_relacionado: null, actualizado_por: null, pdf_url: null, partidas: [], sincronizado_at: hace(0.01) },
     ],
     compras_decisiones: [],
+    rh_incidencias: [
+      { folio: 'INC-00041', estado: 'autorizada_jefe', fecha_registro: hace(1), fecha_solicitud: dia(-1), empresa_txt: 'Grupo Firme de México', empresa_id: 'e1', empleado_id: 'em1', nombre: 'Oscar Cota Pérez', puesto: 'Jefe de TI', area: 'TICS', jefe_nombre: 'Ramón Zúñiga',
+        total_dias_horas: '2 días', fecha_inicio: dia(0), hora_inicio: null, fecha_fin: dia(1), hora_fin: null, fecha_reincorporacion: dia(2), categoria: 'PERMISO', tipo: 'Con goce de sueldo', especificar: null, vac_dias: null, motivo: 'Trámite personal', justificacion: null,
+        jefe_decision: 'Autorizada', jefe_fecha: hace(0.5), jefe_comentario: '', rh_usuario: null, rh_fecha: null, rh_comentario: null, notas_rh: null, adjuntos: 1, historial: [{ fecha: hace(1), evento: 'Solicitud creada', por: 'Oscar Cota Pérez' }, { fecha: hace(0.5), evento: 'Autorizada por el jefe', por: 'Ramón Zúñiga' }], sincronizado_at: hace(0.01) },
+      { folio: 'INC-00039', estado: 'registrada', fecha_registro: hace(9), fecha_solicitud: dia(-9), empresa_txt: 'Vanguardia', empresa_id: 'e1', empleado_id: null, nombre: 'Janani Aguilar', puesto: 'Auxiliar administrativo', area: 'Administración', jefe_nombre: 'Ramón Zúñiga',
+        total_dias_horas: '5 días', fecha_inicio: dia(-6), hora_inicio: null, fecha_fin: dia(-1), hora_fin: null, fecha_reincorporacion: dia(0), categoria: 'VACACIONES', tipo: 'Vacaciones', especificar: null, vac_dias: '5', motivo: null, justificacion: null,
+        jefe_decision: 'Autorizada', jefe_fecha: hace(8), jefe_comentario: '', rh_usuario: 'RECURSOS HUMANOS', rh_fecha: hace(7), rh_comentario: '', notas_rh: null, adjuntos: 0, historial: [], sincronizado_at: hace(0.01) },
+    ],
     puestos: [{ id: 'pu1', nombre: 'RESIDENTE DE OBRA', area: 'Obra', funciones: 'Dirige los trabajos en sitio, lleva bitácora y estimaciones', activo: true, created_at: hace(3) }],
     v_puestos: [{ id: 'pu1', nombre: 'RESIDENTE DE OBRA', area: 'Obra', funciones: 'Dirige los trabajos en sitio, lleva bitácora y estimaciones', activo: true, created_at: hace(3), empleados: 2, usuarios: 0 }],
     propuestas_alta: [
@@ -1021,14 +1029,14 @@ export function instalarDemo(base: string) {
       Object.assign(v, { fin: new Date().toISOString(), km_fin: body.p_km, estado: 'terminado', notas: body.p_notas }); return json({ km_gps: v.km_gps })
     }
     if (path.startsWith('/rest/v1/rpc/viaje_cancelar')) { const v = byId(db, 'viajes', body.p_viaje); if (v) Object.assign(v, { estado: 'cancelado', fin: new Date().toISOString() }); return json(null) }
-    if (path.startsWith('/rest/v1/rpc/mis_notificaciones')) return json({ oc_por_autorizar: db.compras_oc.filter(o => o.estado === 'por_autorizar').length, comp_por_revisar: db.compras_gastos.filter(g => g.tipo === 'comprobacion' && ['recibida', 'revision'].includes(String(g.estado))).length, sol_pendientes: db.compras_gastos.filter(g => g.tipo === 'solicitud' && g.estado === 'pendiente').length, propuestas: db.propuestas_alta.filter(p => p.estado === 'pendiente').length, decisiones_error: 0 })
+    if (path.startsWith('/rest/v1/rpc/mis_notificaciones')) return json({ oc_por_autorizar: db.compras_oc.filter(o => o.estado === 'por_autorizar').length, comp_por_revisar: db.compras_gastos.filter(g => g.tipo === 'comprobacion' && ['recibida', 'revision'].includes(String(g.estado))).length, sol_pendientes: db.compras_gastos.filter(g => g.tipo === 'solicitud' && g.estado === 'pendiente').length, propuestas: db.propuestas_alta.filter(p => p.estado === 'pendiente').length, rh_por_registrar: db.rh_incidencias.filter(i => i.estado === 'autorizada_jefe').length, decisiones_error: 0 })
     if (path.startsWith('/rest/v1/rpc/compras_sincronizar')) return json({ oc: 'demo', comp: 'demo' })
     if (path.startsWith('/rest/v1/rpc/compras_estado_enlace')) return json({ oc_ultimo: new Date().toISOString().replace('T', ' ') + ' · 2 registro(s)', comp_ultimo: null })
     if (path.startsWith('/rest/v1/rpc/compras_llave_enlace')) return json('demo-llave-de-enlace-0000000000000000')
     if (path.startsWith('/rest/v1/rpc/compras_decidir')) {
-      const id = 'cd' + Date.now(), est = body.p_decision === 'autorizar' ? 'autorizada' : body.p_decision === 'rechazar' ? 'rechazada' : body.p_decision
+      const id = 'cd' + Date.now(), est = body.p_decision === 'autorizar' ? 'autorizada' : body.p_decision === 'rechazar' ? 'rechazada' : body.p_decision === 'registrar' ? 'registrada' : body.p_decision === 'cancelar' ? 'cancelada' : body.p_decision
       db.compras_decisiones.unshift({ id, sistema: body.p_sistema, folio: body.p_folio, decision: body.p_decision, comentario: body.p_comentario, nombre: 'Oscar Cota', estado: 'hecho', respuesta: est, created_at: new Date().toISOString() })
-      const r = body.p_sistema === 'oc' ? db.compras_oc.find(o => o.folio === body.p_folio) : db.compras_gastos.find(g => g.folio === body.p_folio)
+      const r = body.p_sistema === 'oc' ? db.compras_oc.find(o => o.folio === body.p_folio) : body.p_sistema === 'incidencia' ? db.rh_incidencias.find(g => g.folio === body.p_folio) : db.compras_gastos.find(g => g.folio === body.p_folio)
       if (r) r.estado = est
       return json(id)
     }

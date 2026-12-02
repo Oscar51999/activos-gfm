@@ -177,6 +177,8 @@ const PERM_COMPRAS = [
   { id: 'oc_autorizar', t: 'Autorizar órdenes de compra', d: 'Autorizar o rechazar las que están pendientes' },
   { id: 'comp_ver', t: 'Ver comprobaciones', d: 'Comprobaciones de gastos y solicitudes de recurso' },
   { id: 'comp_autorizar', t: 'Autorizar comprobaciones', d: 'Pasar a revisión, autorizar o rechazar comprobaciones y solicitudes' },
+  { id: 'rh_ver', t: 'Ver incidencias de RH', d: 'Permisos, vacaciones y faltas de las empresas que puede ver' },
+  { id: 'rh_registrar', t: 'Registrar incidencias de RH', d: 'Marcar “Recibida y registrada” o cancelar solicitudes' },
 ]
 
 /** Rol, empresas, obras, empleado y avisos: lo mismo al crear y al editar un usuario. */
@@ -257,8 +259,8 @@ function PermisosUsuario({ v, onChange, empresas, empleados, ubicaciones, puedeA
 
       {v.rol !== 'admin' && (
         <div className="rounded-xl border border-stone-200 p-3">
-          <p className="flex items-center gap-2 text-sm font-medium"><ShoppingCart size={15} className="text-marca" />Compras y gastos (con importes)</p>
-          <p className="mt-1 text-xs text-stone-500">Órdenes de compra y comprobaciones leídas de sus apps. Quien autoriza también las ve. Los administradores tienen todo.</p>
+          <p className="flex items-center gap-2 text-sm font-medium"><ShoppingCart size={15} className="text-marca" />Compras, gastos e incidencias de RH</p>
+          <p className="mt-1 text-xs text-stone-500">Leídas de sus apps (compras con importes). Quien autoriza o registra también las ve. Los administradores tienen todo.</p>
           <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
             {PERM_COMPRAS.map(m => { const on = (v.compras ?? []).includes(m.id)
               return (
