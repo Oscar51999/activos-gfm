@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Pencil, UserPlus, KeyRound, Trash2, Eye, EyeOff, HardHat, Mail, Copy, Check, Wand2, LockKeyhole, ShoppingCart } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Pencil, UserPlus, KeyRound, Trash2, Eye, EyeOff, HardHat, Mail, Copy, Check, Wand2, LockKeyhole, ShoppingCart, Link2, Unlink } from 'lucide-react'
 import { MODULOS, nombreModulo } from '../lib/avisos'
 import { supabase, ROLES, mensajeError, type Rol } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -8,7 +8,7 @@ import { Encabezado, Modal, Campo, Aviso, Cargando } from '../components/ui'
 import { Sugerencias } from '../components/Catalogo'
 
 type EstadoClave = { perfil_id: string; estado: 'visible' | 'cambiada'; asignada_at: string | null; cambiada_at: string | null }
-type Perfil = { id: string; nombre: string; usuario?: string | null; email: string | null; rol: Rol; activo: boolean; todas_empresas: boolean; empleado_id: string | null; created_at: string; avisos?: string[]; avisos_correo?: string | null; avisos_activos?: boolean; compras?: string[] }
+type Perfil = { id: string; nombre: string; usuario?: string | null; email: string | null; rol: Rol; activo: boolean; todas_empresas: boolean; empleado_id: string | null; created_at: string; avisos?: string[]; avisos_correo?: string | null; avisos_activos?: boolean; compras?: string[]; puesto?: string | null }
 
 export default function Usuarios() {
   const { perfil: yo, esSuper } = useAuth()
@@ -18,7 +18,9 @@ export default function Usuarios() {
   const [estClave, setEstClave] = useState<Record<string, EstadoClave>>({})
   const [borrar, setBorrar] = useState<Perfil | null>(null)
   const empresas = useLista('empresas')
-  const empleados = useLista('empleados', 'id,nombres,apellidos,empresa_id', 'nombres')
+  const empleados = useLista('empleados', 'id,nombres,apellidos,empresa_id,email,puesto,codigo', 'nombres')
+  const [ligar, setLigar] = useState<Perfil | null>(null)
+  const [auto, setAuto] = useState(false)
   const [filas, setFilas] = useState<Perfil[] | null>(null)
   const [accesos, setAccesos] = useState<Record<string, string[]>>({})
   const [obrasDe, setObrasDe] = useState<Record<string, string[]>>({})
@@ -53,9 +55,11 @@ export default function Usuarios() {
     setError('')
     const { error } = await supabase.from('perfiles').update({
       nombre: edit.nombre, usuario: edit.usuario?.trim().toUpperCase() || null, rol: edit.rol, activo: edit.activo, todas_empresas: edit.todas_empresas, empleado_id: edit.empleado_id || null,
-      avisos: edit.avisos ?? [], avisos_correo: edit.avisos_correo?.trim() || null, compras: edit.rol === 'admin' ? [] : edit.compras ?? [],
+      avisos: edit.avisos ?? [], avisos_correo: edit.avisos_correo?.trim() || null, compras: edit.rol === 'admin' ? [] : edit.compras ?? [], puesto: edit.puesto?.trim() || null,
     }).eq('id', edit.id)
     if (error) { setError(mensajeError(error)); return }
+    // el puesto es el mismo en su ficha de empleado
+    if (edit.empleado_id && edit.puesto?.trim()) await supabase.from('empleados').update({ puesto: edit.puesto.trim() }).eq('id', edit.empleado_id)
     const antes = accesos[edit.id] ?? []
     const quitar = antes.filter(x => !edit.empresas.includes(x))
     const poner = edit.empresas.filter(x => !antes.includes(x))
@@ -78,18 +82,24 @@ export default function Usuarios() {
   return (
     <div>
       <Encabezado titulo="Usuarios" sub="Crea cuentas con correo, usuario y contraseña, o activa a quien se registró solo; aquí das rol y empresas."
-        acciones={<button className="btn-primario" onClick={() => setNuevo(true)}><UserPlus size={16} />Nuevo usuario</button>} />
+        acciones={<>
+          <button className="btn-sec" onClick={() => setAuto(true)}><Link2 size={16} />Ligar con empleados</button>
+          <button className="btn-primario" onClick={() => setNuevo(true)}><UserPlus size={16} />Nuevo usuario</button>
+        </>} />
       {pendientes > 0 && <div className="mb-4"><Aviso tipo="info">{pendientes} usuario(s) esperan activación.</Aviso></div>}
       <div className="tarjeta overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-stone-500">
-            <tr><th className="px-4 py-2.5 font-medium">Nombre</th><th className="px-4 py-2.5 font-medium">Correo</th><th className="px-4 py-2.5 font-medium">Rol</th><th className="px-4 py-2.5 font-medium">Empresas</th><th className="px-4 py-2.5 font-medium">Encargado de</th><th className="px-4 py-2.5 font-medium">Estado</th><th className="w-12" /></tr>
+            <tr><th className="px-4 py-2.5 font-medium">Nombre</th><th className="px-4 py-2.5 font-medium">Correo</th><th className="px-4 py-2.5 font-medium">Empleado · Puesto</th><th className="px-4 py-2.5 font-medium">Rol</th><th className="px-4 py-2.5 font-medium">Empresas</th><th className="px-4 py-2.5 font-medium">Encargado de</th><th className="px-4 py-2.5 font-medium">Estado</th><th className="w-12" /></tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
             {filas.map(f => (
               <tr key={f.id} className="hover:bg-stone-50">
                 <td className="px-4 py-2.5 font-medium">{f.nombre}{f.usuario && <span className="block font-mono text-[10px] text-stone-500">{f.usuario}</span>}</td>
                 <td className="px-4 py-2.5 text-stone-600">{f.email}</td>
+                <td className="px-4 py-2.5">{(() => { const em = empleados.items.find(x => x.id === f.empleado_id)
+                  return em ? <button className="text-left hover:text-marca" title="Cambiar ficha o puesto" onClick={() => setLigar(f)}><span className="block text-sm">{nombreEmpleado(em as never)}</span><span className="block text-xs text-stone-500">{f.puesto || (em.puesto as string) || 'Sin puesto'}</span></button>
+                    : <button className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100" onClick={() => setLigar(f)}><Link2 size={12} />Ligar{f.puesto ? ` · ${f.puesto}` : ''}</button> })()}</td>
                 <td className="px-4 py-2.5">{ROLES[f.rol]}</td>
                 <td className="px-4 py-2.5 text-xs">{f.todas_empresas || f.rol === 'admin' ? 'Todas' : (accesos[f.id] ?? []).map(id => empresas.items.find(e => e.id === id)?.nombre).filter(Boolean).join(', ') || <span className="text-rojo">Ninguna</span>}</td>
                 <td className="px-4 py-2.5"><span className="flex max-w-[16rem] flex-wrap gap-1">{(f.avisos ?? []).length ? (f.avisos ?? []).map(m => <span key={m} className="rounded-full bg-marca/10 px-2 py-0.5 text-[10px] text-marca-oscuro ring-1 ring-inset ring-marca/30">{nombreModulo(m)}</span>) : <span className="text-xs text-stone-400">—</span>}</span></td>
@@ -111,6 +121,8 @@ export default function Usuarios() {
       <NuevoUsuario abierto={nuevo} empresas={empresas.items} empleados={empleados.items} ubicaciones={ubicaciones.items} puedeAdmin={esSuper} onCerrar={() => setNuevo(false)} onListo={() => { setNuevo(false); cargar() }} />
       {clave && <PonerContrasena u={clave} onCerrar={() => { setClave(null); cargarClaves() }} />}
       {verClave && <VerContrasena u={verClave} onCerrar={() => setVerClave(null)} onAsignar={() => { setClave(verClave); setVerClave(null) }} />}
+      {ligar && <LigarEmpleado u={ligar} empleados={empleados.items} ligados={filas.filter(x => x.id !== ligar.id && x.empleado_id).map(x => x.empleado_id!)} onCerrar={() => setLigar(null)} onListo={() => { setLigar(null); cargar(); empleados.recargar() }} />}
+      {auto && <LigarAutomatico usuarios={filas} empleados={empleados.items} onCerrar={() => setAuto(false)} onListo={() => { setAuto(false); cargar(); empleados.recargar() }} />}
       {borrar && <EliminarUsuario u={borrar} onCerrar={() => setBorrar(null)} onListo={() => { setBorrar(null); cargar() }} />}
 
       <Modal abierto={!!edit} titulo="Editar usuario" onCerrar={() => setEdit(null)}>
@@ -120,6 +132,7 @@ export default function Usuarios() {
               <Campo label="Nombre"><input className="campo" value={edit.nombre} onChange={e => setEdit({ ...edit, nombre: e.target.value })} /></Campo>
               <Campo label="Usuario para entrar (ej. OSCAR COTA)"><input className="campo uppercase" value={edit.usuario ?? ''} onChange={e => setEdit({ ...edit, usuario: e.target.value })} /></Campo>
               <Campo label="Correo"><input className="campo" value={edit.email ?? ''} disabled /></Campo>
+              <Campo label="Puesto"><input className="campo" list="sug-puesto-edit" value={edit.puesto ?? ''} onChange={e => setEdit({ ...edit, puesto: e.target.value })} placeholder="Elige de la lista o escribe" /><Sugerencias id="sug-puesto-edit" tabla="puestos" /></Campo>
               <Campo label="Acceso" className="sm:col-span-2">
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.activo} disabled={edit.id === yo?.id} onChange={e => setEdit({ ...edit, activo: e.target.checked })} />Usuario activo (puede entrar al sistema)</label>
               </Campo>
@@ -459,6 +472,110 @@ function EliminarUsuario({ u, onCerrar, onListo }: { u: Perfil; onCerrar: () => 
         <Campo label="Escribe ELIMINAR para confirmar"><input className="campo" value={txt} onChange={e => setTxt(e.target.value)} autoFocus /></Campo>
         {error && <Aviso>{error}</Aviso>}
         <div className="flex justify-end gap-2"><button className="btn-sec" onClick={onCerrar}>Cancelar</button><button className="btn-peligro" disabled={txt.trim().toUpperCase() !== 'ELIMINAR' || borrando} onClick={eliminar}><Trash2 size={15} />{borrando ? 'Eliminando…' : 'Eliminar'}</button></div>
+      </div>
+    </Modal>
+  )
+}
+
+/* ───────── Ligar usuarios con su ficha de empleado ───────── */
+const norm = (t: unknown) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9Ñ ]/g, ' ').replace(/\s+/g, ' ').trim()
+const correo = (t: unknown) => String(t ?? '').trim().toLowerCase()
+/** Empleado que corresponde a un usuario: mismo correo, o mismo nombre completo (sin acentos), sin ser de otro usuario. */
+function parejaDe(u: Perfil, empleados: Op[], ocupados: Set<string>) {
+  const libres = empleados.filter(e => !ocupados.has(e.id))
+  const porCorreo = u.email ? libres.filter(e => correo(e.email) && correo(e.email) === correo(u.email)) : []
+  if (porCorreo.length === 1) return { e: porCorreo[0], por: 'mismo correo' }
+  const n = norm(u.nombre), porNombre = libres.filter(e => norm(nombreEmpleado(e as never)) === n)
+  if (n && porNombre.length === 1) return { e: porNombre[0], por: 'mismo nombre' }
+  return null
+}
+
+function LigarEmpleado({ u, empleados, ligados, onCerrar, onListo }: { u: Perfil; empleados: Op[]; ligados: string[]; onCerrar: () => void; onListo: () => void }) {
+  const ocupados = new Set(ligados)
+  const actual = empleados.find(e => e.id === u.empleado_id) ?? null
+  const sugerido = actual ? null : parejaDe(u, empleados, ocupados)
+  const [sel, setSel] = useState<string>(actual?.id ?? sugerido?.e.id ?? '')
+  const [q, setQ] = useState('')
+  const elegido = empleados.find(e => e.id === sel)
+  const [puesto, setPuesto] = useState<string>(u.puesto || (actual?.puesto as string) || (sugerido?.e.puesto as string) || '')
+  const [err, setErr] = useState(''); const [env, setEnv] = useState(false)
+  const palabras = norm(q || u.nombre).split(' ').filter(w => w.length > 2)
+  const lista = empleados.filter(e => !ocupados.has(e.id) && (q ? norm(nombreEmpleado(e as never) + ' ' + (e.codigo ?? '') + ' ' + (e.email ?? '')).includes(norm(q))
+    : palabras.some(w => norm(nombreEmpleado(e as never)).includes(w)))).slice(0, 40)
+  async function guardar(quitar = false) {
+    setErr(''); setEnv(true)
+    const empleado_id = quitar ? null : sel || null
+    const r1 = await supabase.from('perfiles').update({ empleado_id, puesto: puesto.trim() || null }).eq('id', u.id)
+    if (r1.error) { setEnv(false); setErr(mensajeError(r1.error)); return }
+    if (empleado_id && puesto.trim()) { const r2 = await supabase.from('empleados').update({ puesto: puesto.trim() }).eq('id', empleado_id); if (r2.error) { setEnv(false); setErr(mensajeError(r2.error)); return } }
+    setEnv(false); onListo()
+  }
+  return (
+    <Modal abierto titulo={`Ficha de empleado de ${u.nombre}`} onCerrar={onCerrar}>
+      <div className="space-y-4">
+        <p className="text-sm text-stone-500">Al ligarlo, el usuario ve sus resguardos, préstamos y firmas pendientes, y su puesto queda igual en las dos partes.</p>
+        {sugerido && <Aviso tipo="info">Sugerencia por {sugerido.por}: <b>{nombreEmpleado(sugerido.e as never)}</b>{sugerido.e.puesto ? ` · ${String(sugerido.e.puesto)}` : ''}</Aviso>}
+        <Campo label="Buscar empleado"><input className="campo" placeholder="Nombre, número de empleado o correo…" value={q} onChange={e => setQ(e.target.value)} /></Campo>
+        <div className="max-h-60 space-y-1 overflow-y-auto rounded-xl border border-stone-200 p-1.5">
+          {[...(actual ? [actual] : []), ...lista.filter(e => e.id !== actual?.id)].map(e => (
+            <label key={e.id} className={`flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm ${sel === e.id ? 'bg-marca/15' : 'hover:bg-stone-100'}`}>
+              <input type="radio" name="emp" checked={sel === e.id} onChange={() => { setSel(e.id); if (!puesto && e.puesto) setPuesto(String(e.puesto)) }} />
+              <span className="min-w-0"><span className="block truncate font-medium">{nombreEmpleado(e as never)}</span>
+                <span className="block truncate text-xs text-stone-500">{[e.puesto, e.codigo && `No. ${String(e.codigo)}`, e.email].filter(Boolean).join(' · ') || 'Sin datos'}</span></span>
+            </label>))}
+          {!actual && lista.length === 0 && <p className="px-2 py-3 text-sm text-stone-500">No hay empleados libres con ese nombre. Búscalo arriba o créale su ficha desde Empleados.</p>}
+        </div>
+        <Campo label="Puesto"><input className="campo" list="sug-puesto-ligar" value={puesto} onChange={e => setPuesto(e.target.value)} placeholder="Elige de la lista o escribe" /><Sugerencias id="sug-puesto-ligar" tabla="puestos" /></Campo>
+        {!!elegido && !!elegido.puesto && !!puesto.trim() && norm(elegido.puesto) !== norm(puesto) && <p className="text-xs text-amber-700">La ficha dice “{String(elegido.puesto)}”; se cambiará a “{puesto.trim()}”.</p>}
+        {err && <Aviso>{err}</Aviso>}
+        <div className="flex flex-wrap justify-between gap-2 border-t border-stone-200 pt-4">
+          {actual ? <button className="btn-sec" disabled={env} onClick={() => guardar(true)}><Unlink size={16} />Desligar</button> : <span />}
+          <button className="btn-primario" disabled={env || !sel} onClick={() => guardar()}><Link2 size={16} />{actual && sel === actual.id ? 'Guardar puesto' : 'Ligar'}</button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+function LigarAutomatico({ usuarios, empleados, onCerrar, onListo }: { usuarios: Perfil[]; empleados: Op[]; onCerrar: () => void; onListo: () => void }) {
+  const pares = useMemo(() => {
+    const ocupados = new Set(usuarios.filter(u => u.empleado_id).map(u => u.empleado_id!))
+    const out: { u: Perfil; e: Op; por: string }[] = []
+    for (const u of usuarios.filter(x => !x.empleado_id)) { const p = parejaDe(u, empleados, ocupados); if (p) { out.push({ u, e: p.e, por: p.por }); ocupados.add(p.e.id) } }
+    return out
+  }, [usuarios, empleados])
+  const sinPareja = usuarios.filter(u => !u.empleado_id).length - pares.length
+  const [sel, setSel] = useState<Set<string>>(() => new Set(pares.map(p => p.u.id)))
+  const [err, setErr] = useState(''); const [env, setEnv] = useState(false)
+  async function aplicar() {
+    setEnv(true); setErr('')
+    for (const p of pares.filter(x => sel.has(x.u.id))) {
+      const puesto = p.u.puesto || (p.e.puesto as string) || null
+      const r = await supabase.from('perfiles').update({ empleado_id: p.e.id, puesto }).eq('id', p.u.id)
+      if (r.error) { setEnv(false); setErr(`${p.u.nombre}: ${mensajeError(r.error)}`); return }
+      if (puesto && !p.e.puesto) await supabase.from('empleados').update({ puesto }).eq('id', p.e.id)
+    }
+    setEnv(false); onListo()
+  }
+  return (
+    <Modal abierto titulo="Ligar usuarios con su ficha de empleado" onCerrar={onCerrar} ancho="max-w-3xl">
+      <div className="space-y-4">
+        <p className="text-sm text-stone-500">Se buscan las parejas seguras: mismo correo, o mismo nombre completo y un solo empleado que coincida. Revisa y quita las que no sean.</p>
+        {pares.length === 0 ? <Aviso tipo="info">No encontré parejas seguras. Liga a cada quien con el botón “Ligar” de su renglón.</Aviso> : (
+          <div className="max-h-[50vh] overflow-y-auto rounded-xl border border-stone-200">
+            <table className="w-full text-sm"><tbody className="divide-y divide-stone-100">{pares.map(p => (
+              <tr key={p.u.id}><td className="w-8 px-3 py-2"><input type="checkbox" checked={sel.has(p.u.id)} onChange={e => setSel(s => { const n = new Set(s); if (e.target.checked) n.add(p.u.id); else n.delete(p.u.id); return n })} /></td>
+                <td className="px-2 py-2"><span className="block font-medium">{p.u.nombre}</span><span className="block text-xs text-stone-500">{p.u.email}</span></td>
+                <td className="px-2 text-stone-400">→</td>
+                <td className="px-2 py-2"><span className="block">{nombreEmpleado(p.e as never)}</span><span className="block text-xs text-stone-500">{(p.e.puesto as string) || 'Sin puesto'}</span></td>
+                <td className="px-3 text-xs text-stone-500">{p.por}</td></tr>))}</tbody></table>
+          </div>)}
+        {sinPareja > 0 && <p className="text-xs text-stone-500">{sinPareja} usuario(s) sin pareja segura: lígalos a mano desde su renglón.</p>}
+        {err && <Aviso>{err}</Aviso>}
+        <div className="flex justify-end gap-2 border-t border-stone-200 pt-4">
+          <button className="btn-sec" onClick={onCerrar}>Cancelar</button>
+          {pares.length > 0 && <button className="btn-primario" disabled={env || sel.size === 0} onClick={aplicar}><Link2 size={16} />Ligar {sel.size}</button>}
+        </div>
       </div>
     </Modal>
   )

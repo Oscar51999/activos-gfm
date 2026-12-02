@@ -1,4 +1,7 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { UserCheck } from 'lucide-react'
+import AsignarPuesto from '../components/AsignarPuesto'
 import Catalogo from '../components/Catalogo'
 import { TIPOS_UBICACION } from '../lib/supabase'
 import { nombreEmpleado } from '../lib/hooks'
@@ -56,7 +59,10 @@ export function Empleados() {
 }
 
 export function Puestos() {
-  return <Catalogo tabla="puestos" vista="v_puestos" titulo="Puestos" sub="A qué se dedica cada persona. Al capturar el puesto de un empleado o usuario se elige de esta lista. Se pueden cargar de golpe desde Excel."
+  const [asignar, setAsignar] = useState<{ id: string; nombre: string } | null>(null)
+  const [n, setN] = useState(0)
+  return <>
+  <Catalogo key={n} tabla="puestos" vista="v_puestos" titulo="Puestos" sub="A qué se dedica cada persona. Al capturar el puesto de un empleado o usuario se elige de esta lista. Se pueden cargar de golpe desde Excel."
     campos={[
       { key: 'nombre', label: 'Puesto', requerido: true },
       { key: 'area', label: 'Área' },
@@ -67,8 +73,11 @@ export function Puestos() {
       { key: 'area', label: 'Área' },
       { key: 'funciones', label: 'A qué se dedica', render: f => <span className="line-clamp-2 max-w-md text-sm text-stone-600">{(f.funciones as string) || '—'}</span> },
       { key: 'gente', label: 'Personas', render: f => <span className="cifra text-sm">{Number(f.empleados ?? 0)} emp. · {Number(f.usuarios ?? 0)} usu.</span> },
+      { key: 'asignar', label: '', render: f => f.activo === false ? null : <button className="btn-sec !px-2.5 !py-1 text-xs" onClick={() => setAsignar({ id: f.id, nombre: String(f.nombre) })}><UserCheck size={14} />Asignar a personas</button> },
     ]}
     buscarEn={['nombre', 'area', 'funciones']} />
+  {asignar && <AsignarPuesto puesto={asignar} onCerrar={() => setAsignar(null)} onListo={() => { setAsignar(null); setN(x => x + 1) }} />}
+  </>
 }
 
 export function Ubicaciones() {
