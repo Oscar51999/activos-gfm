@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, Link } from 'react-router-dom'
 import {
   LayoutDashboard, Boxes, ClipboardSignature, MapPin, Users, Tags, Building2, Truck, UserCog, ScanLine, LogOut,
-  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw,
+  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw, ShoppingCart, Bell,
 } from 'lucide-react'
 import { useAuth, fotoPerfil } from '../lib/auth'
 import { aplicarTema, temaActual, type Tema } from '../lib/tema'
@@ -120,6 +120,45 @@ function Instalar({ mini }: { mini: boolean }) {
   )
 }
 
+type Notis = { oc_por_autorizar: number; comp_por_revisar: number; sol_pendientes: number; propuestas: number; decisiones_error: number }
+/** Campana con lo que espera una decisión tuya (órdenes de compra, comprobaciones, solicitudes de recurso y propuestas de alta). */
+function Campana() {
+  const loc = useLocation()
+  const [n, setN] = useState<Notis | null>(null)
+  const [abierta, setAbierta] = useState(false)
+  useEffect(() => {
+    const leer = () => supabase.rpc('mis_notificaciones').then(({ data }) => { if (data) setN(data as Notis) }, () => {})
+    void leer(); const t = window.setInterval(leer, 120_000)
+    return () => window.clearInterval(t)
+  }, [loc.pathname])
+  useEffect(() => { setAbierta(false) }, [loc.pathname])
+  if (!n) return null
+  const items = [
+    { k: n.oc_por_autorizar, t: 'órdenes de compra por autorizar', to: '/compras?v=oc' },
+    { k: n.comp_por_revisar, t: 'comprobaciones por revisar', to: '/compras?v=comp' },
+    { k: n.sol_pendientes, t: 'solicitudes de recurso pendientes', to: '/compras?v=sol' },
+    { k: n.propuestas, t: 'compras con equipo para dar de alta', to: '/compras?v=alta' },
+    { k: n.decisiones_error, t: 'decisiones que no llegaron a la app', to: '/compras' },
+  ].filter(x => x.k > 0)
+  const total = items.reduce((s, x) => s + x.k, 0)
+  return (
+    <div className="relative">
+      <button onClick={() => setAbierta(a => !a)} title="Pendientes por decidir" aria-label={`Pendientes por decidir: ${total}`}
+        className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-stone-300 text-stone-500 transition hover:border-marca/60 hover:text-tinta">
+        <Bell size={16} />{total > 0 && <span className="absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-[18px] text-[#fff]">{total > 99 ? '99+' : total}</span>}
+      </button>
+      {abierta && (
+        <div className="absolute right-0 top-12 z-50 w-72 rounded-xl border border-stone-200 bg-panel p-2 shadow-xl">
+          <p className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[.16em] text-stone-400">Por decidir</p>
+          {items.length === 0 ? <p className="px-2 py-3 text-sm text-stone-500">Nada pendiente.</p> : items.map(x => (
+            <Link key={x.to + x.t} to={x.to} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-stone-100">
+              <span className="cifra min-w-[28px] rounded-md bg-marca/15 px-1.5 text-center font-semibold text-tinta">{x.k}</span><span className="min-w-0">{x.t}</span></Link>))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Reloj() {
   const [ahora, setAhora] = useState(new Date())
   useEffect(() => { const t = setInterval(() => setAhora(new Date()), 30_000); return () => clearInterval(t) }, [])
@@ -146,7 +185,8 @@ function useReflejo() {
 }
 
 export default function Layout() {
-  const { esAdmin, esSuper, puedeEditar, salir } = useAuth()
+  const { esAdmin, esSuper, puedeEditar, salir, compras } = useAuth()
+  const verCompras = puedeEditar || compras('oc_ver') || compras('oc_autorizar') || compras('comp_ver') || compras('comp_autorizar')
   const salirRef = useRef(salir); salirRef.current = salir
   // Por seguridad: sin usar el sistema 30 minutos se cierra la sesión (salvo con un viaje GPS en curso)
   useEffect(() => {
@@ -183,12 +223,12 @@ export default function Layout() {
     ]).then(([p, r, v, m, sv, a]) => setAlertas({ prestamos: p.data?.length ?? 0, reportes: r.data?.length ?? 0, vigencias: v.data?.length ?? 0, mantenimiento: m.data?.length ?? 0, solicitudes: a.pendientes, almacen: a.bajo, servicios: sv.data?.length ?? 0 }))
   }, [loc.pathname])
 
-  const todos = useMemo(() => [...grupos, ...(puedeEditar ? [{ titulo: 'Administración', items: [
+  const todos = useMemo(() => [...grupos, ...(verCompras ? [{ titulo: 'Compras', items: [{ to: '/compras', icono: ShoppingCart, texto: 'Compras y gastos' }] as Entrada[] }] : []), ...(puedeEditar ? [{ titulo: 'Administración', items: [
     { to: '/actividades', icono: CalendarCheck, texto: 'Actividades' },
     { to: '/indicadores', icono: BarChart3, texto: 'Indicadores' },
     ...(esAdmin ? [{ to: '/usuarios', icono: UserCog, texto: 'Usuarios' }, { to: '/avisos', icono: MailCheck, texto: 'Avisos por correo' }] : []),
     ...(esSuper ? [{ to: '/admin', icono: ShieldAlert, texto: 'Panel de administrador' }] : []),
-  ] }] : [])], [puedeEditar, esAdmin, esSuper])
+  ] }] : [])], [puedeEditar, esAdmin, esSuper, verCompras])
   const destinos = useMemo<Destino[]>(() => [
     ...todos.flatMap(g => g.items.map(i => ({ to: i.to, texto: i.texto, icono: i.icono, grupo: g.titulo }))),
     { to: '/alta', texto: 'Alta de activos', icono: PackagePlus, grupo: 'Acción' },
@@ -295,6 +335,7 @@ export default function Layout() {
           </button>
           <button onClick={() => { refrescar(); setGirando(true); setTimeout(() => setGirando(false), 700) }} title="Actualizar datos" aria-label="Actualizar datos"
             className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-stone-300 text-stone-500 transition hover:border-marca/60 hover:text-tinta"><RotateCw size={16} className={girando ? 'animate-spin' : ''} /></button>
+          <Campana />
           <Conexion />
           <Reloj />
         </header>

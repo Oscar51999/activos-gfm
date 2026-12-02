@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Pencil, UserPlus, KeyRound, Trash2, Eye, EyeOff, HardHat, Mail, Copy, Check, Wand2, LockKeyhole } from 'lucide-react'
+import { Pencil, UserPlus, KeyRound, Trash2, Eye, EyeOff, HardHat, Mail, Copy, Check, Wand2, LockKeyhole, ShoppingCart } from 'lucide-react'
 import { MODULOS, nombreModulo } from '../lib/avisos'
 import { supabase, ROLES, mensajeError, type Rol } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -7,7 +7,7 @@ import { useLista, nombreEmpleado } from '../lib/hooks'
 import { Encabezado, Modal, Campo, Aviso, Cargando } from '../components/ui'
 
 type EstadoClave = { perfil_id: string; estado: 'visible' | 'cambiada'; asignada_at: string | null; cambiada_at: string | null }
-type Perfil = { id: string; nombre: string; usuario?: string | null; email: string | null; rol: Rol; activo: boolean; todas_empresas: boolean; empleado_id: string | null; created_at: string; avisos?: string[]; avisos_correo?: string | null; avisos_activos?: boolean }
+type Perfil = { id: string; nombre: string; usuario?: string | null; email: string | null; rol: Rol; activo: boolean; todas_empresas: boolean; empleado_id: string | null; created_at: string; avisos?: string[]; avisos_correo?: string | null; avisos_activos?: boolean; compras?: string[] }
 
 export default function Usuarios() {
   const { perfil: yo, esSuper } = useAuth()
@@ -52,7 +52,7 @@ export default function Usuarios() {
     setError('')
     const { error } = await supabase.from('perfiles').update({
       nombre: edit.nombre, usuario: edit.usuario?.trim().toUpperCase() || null, rol: edit.rol, activo: edit.activo, todas_empresas: edit.todas_empresas, empleado_id: edit.empleado_id || null,
-      avisos: edit.avisos ?? [], avisos_correo: edit.avisos_correo?.trim() || null,
+      avisos: edit.avisos ?? [], avisos_correo: edit.avisos_correo?.trim() || null, compras: edit.rol === 'admin' ? [] : edit.compras ?? [],
     }).eq('id', edit.id)
     if (error) { setError(mensajeError(error)); return }
     const antes = accesos[edit.id] ?? []
@@ -148,7 +148,7 @@ function CampoClave({ valor, onChange, label = 'Contraseña (mín. 8)' }: { valo
   )
 }
 
-export type Permisos = { rol: Rol; todas_empresas: boolean; empresas: string[]; limitar: boolean; obras: string[]; empleado_id: string | null; avisos?: string[]; avisos_correo?: string | null }
+export type Permisos = { rol: Rol; todas_empresas: boolean; empresas: string[]; limitar: boolean; obras: string[]; empleado_id: string | null; avisos?: string[]; avisos_correo?: string | null; compras?: string[] }
 type Op = { id: string; nombre: string; [k: string]: unknown }
 
 const QUE_HACE: Record<Rol, { t: string; si: string[]; no: string[] }> = {
@@ -157,6 +157,13 @@ const QUE_HACE: Record<Rol, { t: string; si: string[]; no: string[] }> = {
   almacen: { t: 'Almacén', si: ['Resguardos y préstamos', 'Vales, inventarios y fallas', 'Almacén y combustible'], no: ['Dar de alta o editar activos', 'Usuarios'] },
   consulta: { t: 'Solo consulta', si: ['Ver activos, resguardos y reportes', 'Reportar fallas'], no: ['Modificar información'] },
 }
+
+const PERM_COMPRAS = [
+  { id: 'oc_ver', t: 'Ver órdenes de compra', d: 'Todas las órdenes con proveedor, partidas e importes' },
+  { id: 'oc_autorizar', t: 'Autorizar órdenes de compra', d: 'Autorizar o rechazar las que están pendientes' },
+  { id: 'comp_ver', t: 'Ver comprobaciones', d: 'Comprobaciones de gastos y solicitudes de recurso' },
+  { id: 'comp_autorizar', t: 'Autorizar comprobaciones', d: 'Pasar a revisión, autorizar o rechazar comprobaciones y solicitudes' },
+]
 
 /** Rol, empresas, obras, empleado y avisos: lo mismo al crear y al editar un usuario. */
 function PermisosUsuario({ v, onChange, empresas, empleados, ubicaciones, puedeAdmin, bloquearRol = false, correo, crearEmpleado }: {
@@ -234,6 +241,21 @@ function PermisosUsuario({ v, onChange, empresas, empleados, ubicaciones, puedeA
         )}
       </div>
 
+      {v.rol !== 'admin' && (
+        <div className="rounded-xl border border-stone-200 p-3">
+          <p className="flex items-center gap-2 text-sm font-medium"><ShoppingCart size={15} className="text-marca" />Compras y gastos (con importes)</p>
+          <p className="mt-1 text-xs text-stone-500">Órdenes de compra y comprobaciones leídas de sus apps. Quien autoriza también las ve. Los administradores tienen todo.</p>
+          <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+            {PERM_COMPRAS.map(m => { const on = (v.compras ?? []).includes(m.id)
+              return (
+                <label key={m.id} className={`flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-1.5 text-sm transition ${on ? 'border-marca/60 bg-marca/10' : 'border-stone-200 hover:border-stone-300'}`}>
+                  <input type="checkbox" className="mt-0.5" checked={on} onChange={e => onChange({ compras: e.target.checked ? [...(v.compras ?? []), m.id] : (v.compras ?? []).filter(x => x !== m.id) })} />
+                  <span className="min-w-0"><span className="block font-medium leading-tight">{m.t}</span><span className="block text-[11px] leading-tight text-stone-500">{m.d}</span></span>
+                </label>) })}
+          </div>
+        </div>
+      )}
+
       <div className="rounded-xl border border-stone-200 p-3">
         <p className="flex items-center gap-2 text-sm font-medium"><Mail size={15} className="text-marca" />Encargado de (avisos por correo)</p>
         <p className="mt-1 text-xs text-stone-500">Cada mañana le llega un correo con lo pendiente de estos temas, de las empresas que puede ver.</p>
@@ -254,7 +276,7 @@ function PermisosUsuario({ v, onChange, empresas, empleados, ubicaciones, puedeA
 /** Alta directa en dos pasos: 1) datos de acceso, 2) rol y permisos. La cuenta queda activa. */
 function NuevoUsuario({ abierto, empresas, empleados, ubicaciones, puedeAdmin, onCerrar, onListo }: { abierto: boolean; empresas: Op[]; empleados: Op[]; ubicaciones: Op[]; puedeAdmin: boolean; onCerrar: () => void; onListo: () => void }) {
   const vacio = { nombre: '', correo: '', usuario: '', contrasena: '' }
-  const permVacio: Permisos = { rol: 'consulta', todas_empresas: false, empresas: [], limitar: false, obras: [], empleado_id: null, avisos: [], avisos_correo: '' }
+  const permVacio: Permisos = { rol: 'consulta', todas_empresas: false, empresas: [], limitar: false, obras: [], empleado_id: null, avisos: [], avisos_correo: '', compras: [] }
   const [f, setF] = useState(vacio)
   const [perm, setPerm] = useState<Permisos>(permVacio)
   const [ce, setCe] = useState({ on: true, empresa_id: '', puesto: '' })
@@ -287,7 +309,7 @@ function NuevoUsuario({ abierto, empresas, empleados, ubicaciones, puedeAdmin, o
       if (e.error) { setGuardando(false); return setError('El usuario se creó, pero no la ficha de empleado: ' + mensajeError(e.error)) }
       empleado_id = (e.data as { id: string }).id
     }
-    const u = await supabase.from('perfiles').update({ empleado_id, avisos: perm.avisos ?? [], avisos_correo: perm.avisos_correo?.trim() || null, puesto: ce.on ? ce.puesto.trim() || null : undefined }).eq('id', uid)
+    const u = await supabase.from('perfiles').update({ empleado_id, avisos: perm.avisos ?? [], avisos_correo: perm.avisos_correo?.trim() || null, compras: perm.rol === 'admin' ? [] : perm.compras ?? [], puesto: ce.on ? ce.puesto.trim() || null : undefined }).eq('id', uid)
     if (u.error) { setGuardando(false); return setError('El usuario se creó, pero faltó guardar sus avisos: ' + mensajeError(u.error)) }
     if (perm.limitar && perm.obras.length) {
       const o = await supabase.from('perfil_ubicaciones').insert(perm.obras.map(ubicacion_id => ({ perfil_id: uid, ubicacion_id })))

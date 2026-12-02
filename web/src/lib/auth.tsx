@@ -18,6 +18,7 @@ export type Perfil = {
   preferencias?: { tema?: Tema; accesos?: string[]; acento?: string | null; tablero?: unknown } | null
   es_super?: boolean
   empleado_id?: string | null
+  compras?: string[] | null
 }
 
 /** URL pública de la foto de perfil. */
@@ -33,6 +34,8 @@ type Ctx = {
   puedeResguardar: boolean
   esAdmin: boolean
   esSuper: boolean
+  /** Permisos de Compras y gastos: oc_ver, oc_autorizar, comp_ver, comp_autorizar (el administrador los tiene todos) */
+  compras: (p: 'oc_ver' | 'oc_autorizar' | 'comp_ver' | 'comp_autorizar') => boolean
   apariencia: Apariencia
   setApariencia: (a: Apariencia) => void
   recargarPerfil: () => Promise<void>
@@ -53,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function cargarPerfil(uid: string | undefined) {
     if (!uid) { setPerfil(null); return }
     const { data } = await supabase.from('perfiles')
-      .select('id,nombre,email,rol,activo,todas_empresas,usuario,foto_path,telefono,puesto,preferencias,es_super,empleado_id').eq('id', uid).maybeSingle()
+      .select('id,nombre,email,rol,activo,todas_empresas,usuario,foto_path,telefono,puesto,preferencias,es_super,empleado_id,compras').eq('id', uid).maybeSingle()
     const p = (data as Perfil) ?? null
     setPerfil(p)
     // El tema elegido en el perfil sigue a la persona en cualquier equipo
@@ -87,6 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     puedeEditar: activo && (perfil!.rol === 'admin' || perfil!.rol === 'supervisor'),
     esAdmin: activo && perfil!.rol === 'admin',
     esSuper: activo && !!perfil!.es_super,
+    compras: (x: string) => activo && (perfil!.rol === 'admin' || (perfil!.compras ?? []).includes(x)),
     apariencia, setApariencia,
     puedeResguardar: activo && perfil!.rol !== 'consulta',
     recargarPerfil: () => cargarPerfil(session?.user.id),

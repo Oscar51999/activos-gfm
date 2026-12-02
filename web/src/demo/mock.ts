@@ -432,6 +432,29 @@ export function crearDatos() {
       { id: 'ip3', inmueble_id: 'in2', empresa_id: 'e2', concepto: 'Agua', tipo: 'agua', proveedor: 'OOMSAPAS', cuenta: '88231', periodicidad: 'mensual', monto: null, fecha_limite: new Date(Date.now() + 12 * 864e5).toISOString().slice(0, 10), pagado: false, pagado_at: null, notas: null, created_at: hace(30) },
       { id: 'ip4', inmueble_id: 'in3', empresa_id: 'e1', concepto: 'Predial', tipo: 'predial', proveedor: 'Municipio', cuenta: '101-001-045', periodicidad: 'anual', monto: null, fecha_limite: new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10), pagado: false, pagado_at: null, notas: null, created_at: hace(30) },
     ], inmueble_fallas: [], bajas_activos: [], cartas_no_adeudo: [], reservas: [], escaneos: [], perfil_ubicaciones: [],
+    compras_oc: [
+      { folio: 'OC-00124', estado: 'por_autorizar', fecha: dia(0), fecha_alta: hace(0.2), actualizado: hace(0.2), empresa_txt: 'VANGUARDIA', empresa_id: 'e1', cc: '127', frente: 'Frente 1', estimacion: null, tipo_oc: 'MATERIAL', req_folio: 'REQ-00088',
+        solicitante: 'Luis Adrián Avilés', autoriza: 'Ramón Zúñiga', proveedor: 'PC DIGITAL DEL PACÍFICO', servicio: 'Equipo de cómputo para obra', emite_factura: 'SI', forma_pago: 'TRANSFERENCIA', metodo_pago: 'PUE', dias_credito: '15', fecha_pago_estimada: null,
+        moneda: 'PESOS', tipo_cambio: null, importe: 31200, subtotal: 31200, iva: 4992, ret_isr: 0, ret_iva: 0, total: 36192, total_mxn: 36192, observaciones: 'Urgente para arranque de obra', comentario_admin: null, factura_ref: null, fecha_pago: null, pdf_url: null,
+        autorizado_por: null, fecha_autorizacion: null, comentario_autorizacion: null, items: [{ descripcion: 'Laptop Lenovo ThinkPad E14 Gen 5', cantidad: 2, unidad: 'PZA', precioUnitario: 15000, subtotal: 30000 }, { descripcion: 'Mouse inalámbrico', cantidad: 4, unidad: 'PZA', precioUnitario: 300, subtotal: 1200 }],
+        historial: [{ f: hace(0.2), e: 'por_autorizar', u: 'Luis Adrián Avilés', c: 'Alta' }], sincronizado_at: hace(0.01) },
+      { folio: 'OC-00119', estado: 'recibida', fecha: dia(-6), fecha_alta: hace(6), actualizado: hace(1), empresa_txt: 'GRUPO FIRME DE MEXICO', empresa_id: 'e1', cc: '201', frente: null, estimacion: null, tipo_oc: 'MATERIAL', req_folio: null,
+        solicitante: 'Oscar Cota', autoriza: 'Ramón Zúñiga', proveedor: 'TOPOEQUIPOS DEL NOROESTE', servicio: 'Equipo de topografía', emite_factura: 'SI', forma_pago: 'TRANSFERENCIA', metodo_pago: 'PPD', dias_credito: '30', fecha_pago_estimada: null,
+        moneda: 'PESOS', tipo_cambio: null, importe: 98000, subtotal: 98000, iva: 15680, ret_isr: 0, ret_iva: 0, total: 113680, total_mxn: 113680, observaciones: null, comentario_admin: null, factura_ref: 'A-5531', fecha_pago: null, pdf_url: null,
+        autorizado_por: 'Ramón Zúñiga', fecha_autorizacion: '2026-11-26 10:12', comentario_autorizacion: '', items: [{ descripcion: 'Estación total Leica TS07', cantidad: 1, unidad: 'PZA', precioUnitario: 98000, subtotal: 98000 }],
+        historial: [{ f: hace(6), e: 'por_autorizar', u: 'Oscar Cota', c: 'Alta' }, { f: hace(5), e: 'autorizada', u: 'Ramón Zúñiga', c: 'Autorizada' }, { f: hace(1), e: 'recibida', u: 'GERENTE FINANZAS', c: '' }], sincronizado_at: hace(0.01) },
+    ],
+    compras_gastos: [
+      { folio: 'COMP-00057', tipo: 'comprobacion', estado: 'recibida', fecha_registro: hace(1), fecha_actualizacion: null, fecha_solicitud: dia(-3), empresa_txt: 'Vanguardia', empresa_id: 'e1', solicitante: 'Janani Aguilar', autoriza: 'Ramón Zúñiga', centro_costos: '127', semana: '48', tipo_comprobacion: 'Viáticos', metodo_pago: 'Transferencia',
+        monto_solicitado: 5000, monto_comprobado: 4820.5, diferencia: 179.5, num_comprobantes: 3, observaciones: null, motivo: null, comentarios_admin: null, folio_relacionado: 'SOL-00031', actualizado_por: null, pdf_url: null,
+        partidas: [{ proveedor: 'Hotel Seven Crown', descripcion: 'Hospedaje 2 noches', folioFactura: 'F-2231', partida: 'Hospedaje', total: 3200 }, { proveedor: 'Pemex', descripcion: 'Gasolina', folioFactura: 'G-88', partida: 'Combustible', total: 1620.5 }], sincronizado_at: hace(0.01) },
+      { folio: 'SOL-00034', tipo: 'solicitud', estado: 'pendiente', fecha_registro: hace(0.5), fecha_actualizacion: null, fecha_solicitud: dia(0), empresa_txt: 'Vanguardia', empresa_id: 'e1', solicitante: 'Víctor César Aguilar', autoriza: 'Ramón Zúñiga', centro_costos: '127', semana: '49', tipo_comprobacion: 'Viáticos', metodo_pago: 'Transferencia',
+        monto_solicitado: 3500, monto_comprobado: null, diferencia: null, num_comprobantes: null, observaciones: null, motivo: 'Viaje a Los Cabos para levantamiento', comentarios_admin: null, folio_relacionado: null, actualizado_por: null, pdf_url: null, partidas: [], sincronizado_at: hace(0.01) },
+    ],
+    compras_decisiones: [],
+    propuestas_alta: [
+      { id: 'pa1', oc_folio: 'OC-00119', linea: 1, descripcion: 'Estación total Leica TS07', cantidad: 1, unidad: 'PZA', tipo: 'topografia', empresa_id: 'e1', categoria_id: null, proveedor: 'TOPOEQUIPOS DEL NOROESTE', factura: 'A-5531', cc: '201', estado: 'pendiente', activos: [], decidido_at: null, motivo: null, created_at: hace(1) },
+    ],
     tickets_ayuda: [
       { id: 'TK-1764000001', creado: hace(0.3), nombre: 'Luis Adrián Avilés', area: 'Obra GF-214', categoria: 'Computadora', urgencia: 'alta', contacto: '612 123 4567', descripcion: 'La laptop ACT-000009 no enciende después de la lluvia', estado: 'pendiente', notas: null, empresa_txt: 'Firme Construcciones', ubicacion_txt: 'Entrepiedras', imagenes: 1, empresa_id: 'e1', activo_id: 'a9', ligado_manual: false, sincronizado_at: hace(0.01) },
       { id: 'TK-1764000002', creado: hace(2), nombre: 'Janani Aguilar', area: 'Administración', categoria: 'Impresora', urgencia: 'media', contacto: null, descripcion: 'La impresora de oficina atasca el papel', estado: 'en_proceso', notas: 'Se pidió rodillo', empresa_txt: 'Firme Construcciones', ubicacion_txt: 'Oficina La Paz', imagenes: 0, empresa_id: 'e1', activo_id: null, ligado_manual: false, sincronizado_at: hace(0.01) },
@@ -996,6 +1019,24 @@ export function instalarDemo(base: string) {
       Object.assign(v, { fin: new Date().toISOString(), km_fin: body.p_km, estado: 'terminado', notas: body.p_notas }); return json({ km_gps: v.km_gps })
     }
     if (path.startsWith('/rest/v1/rpc/viaje_cancelar')) { const v = byId(db, 'viajes', body.p_viaje); if (v) Object.assign(v, { estado: 'cancelado', fin: new Date().toISOString() }); return json(null) }
+    if (path.startsWith('/rest/v1/rpc/mis_notificaciones')) return json({ oc_por_autorizar: db.compras_oc.filter(o => o.estado === 'por_autorizar').length, comp_por_revisar: db.compras_gastos.filter(g => g.tipo === 'comprobacion' && ['recibida', 'revision'].includes(String(g.estado))).length, sol_pendientes: db.compras_gastos.filter(g => g.tipo === 'solicitud' && g.estado === 'pendiente').length, propuestas: db.propuestas_alta.filter(p => p.estado === 'pendiente').length, decisiones_error: 0 })
+    if (path.startsWith('/rest/v1/rpc/compras_sincronizar')) return json({ oc: 'demo', comp: 'demo' })
+    if (path.startsWith('/rest/v1/rpc/compras_estado_enlace')) return json({ oc_ultimo: new Date().toISOString().replace('T', ' ') + ' · 2 registro(s)', comp_ultimo: null })
+    if (path.startsWith('/rest/v1/rpc/compras_llave_enlace')) return json('demo-llave-de-enlace-0000000000000000')
+    if (path.startsWith('/rest/v1/rpc/compras_decidir')) {
+      const id = 'cd' + Date.now(), est = body.p_decision === 'autorizar' ? 'autorizada' : body.p_decision === 'rechazar' ? 'rechazada' : body.p_decision
+      db.compras_decisiones.unshift({ id, sistema: body.p_sistema, folio: body.p_folio, decision: body.p_decision, comentario: body.p_comentario, nombre: 'Oscar Cota', estado: 'hecho', respuesta: est, created_at: new Date().toISOString() })
+      const r = body.p_sistema === 'oc' ? db.compras_oc.find(o => o.folio === body.p_folio) : db.compras_gastos.find(g => g.folio === body.p_folio)
+      if (r) r.estado = est
+      return json(id)
+    }
+    if (path.startsWith('/rest/v1/rpc/propuesta_aprobar')) {
+      const p = byId(db, 'propuestas_alta', body.p_id); const ids: string[] = []
+      for (let i = 0; i < Number(body.p_datos.cantidad); i++) { const id = 'aoc' + Date.now() + i; ids.push(id); db.activos.push({ ...db.activos[0], id, codigo: 'ACT-0009' + (90 + i), descripcion: body.p_datos.descripcion, serie: body.p_datos.series?.[i] ?? null, estatus: 'disponible', responsable_id: null }) }
+      if (p) Object.assign(p, { estado: 'aprobada', activos: ids, decidido_at: new Date().toISOString() })
+      return json(ids)
+    }
+    if (path.startsWith('/rest/v1/rpc/propuesta_descartar')) { const p = byId(db, 'propuestas_alta', body.p_id); if (p) Object.assign(p, { estado: 'descartada', motivo: body.p_motivo, decidido_at: new Date().toISOString() }); return json(null) }
     if (path.startsWith('/rest/v1/rpc/mesa_sincronizar')) { db.tickets_ayuda.forEach(t => { t.sincronizado_at = new Date().toISOString() }); return json(null) }
     if (path.startsWith('/rest/v1/rpc/avisos_estado')) return json({ url: !!ajustesAvisos?.url, secreto: !!ajustesAvisos?.secreto, ultimo: ajustesAvisos?.ultimo ?? null, programado: true })
     if (path.startsWith('/rest/v1/rpc/avisos_configurar')) { ajustesAvisos = { ...(ajustesAvisos ?? {}), ...(body.p_url ? { url: body.p_url } : {}), ...(body.p_secreto ? { secreto: body.p_secreto } : {}) }; return json(null) }
