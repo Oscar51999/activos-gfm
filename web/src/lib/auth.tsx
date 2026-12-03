@@ -35,7 +35,7 @@ type Ctx = {
   esAdmin: boolean
   esSuper: boolean
   /** Permisos de Compras y gastos: oc_ver, oc_autorizar, comp_ver, comp_autorizar (el administrador los tiene todos) */
-  compras: (p: 'oc_ver' | 'oc_autorizar' | 'comp_ver' | 'comp_autorizar' | 'rh_ver' | 'rh_registrar') => boolean
+  compras: (p: 'oc_ver' | 'oc_autorizar' | 'comp_ver' | 'comp_autorizar' | 'rh_ver' | 'rh_registrar' | 'req_ver' | 'req_autorizar') => boolean
   apariencia: Apariencia
   setApariencia: (a: Apariencia) => void
   recargarPerfil: () => Promise<void>

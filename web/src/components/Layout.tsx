@@ -122,7 +122,7 @@ function Instalar({ mini }: { mini: boolean }) {
   )
 }
 
-type Notis = { oc_por_autorizar: number; comp_por_revisar: number; sol_pendientes: number; propuestas: number; rh_por_registrar?: number; decisiones_error: number }
+type Notis = { oc_por_autorizar: number; comp_por_revisar: number; sol_pendientes: number; propuestas: number; rh_por_registrar?: number; req_pendientes?: number; decisiones_error: number }
 /** Campana con lo que espera una decisión tuya (órdenes de compra, comprobaciones, solicitudes de recurso y propuestas de alta). */
 function Campana() {
   const loc = useLocation()
@@ -136,6 +136,7 @@ function Campana() {
   useEffect(() => { setAbierta(false) }, [loc.pathname])
   if (!n) return null
   const items = [
+    { k: n.req_pendientes ?? 0, t: 'requisiciones pendientes', to: '/compras?v=req' },
     { k: n.oc_por_autorizar, t: 'órdenes de compra por autorizar', to: '/compras?v=oc' },
     { k: n.comp_por_revisar, t: 'comprobaciones por revisar', to: '/compras?v=comp' },
     { k: n.sol_pendientes, t: 'solicitudes de recurso pendientes', to: '/compras?v=sol' },
@@ -205,7 +206,7 @@ function useReflejo() {
 
 export default function Layout() {
   const { esAdmin, esSuper, puedeEditar, salir, compras } = useAuth()
-  const verCompras = puedeEditar || compras('oc_ver') || compras('oc_autorizar') || compras('comp_ver') || compras('comp_autorizar')
+  const verCompras = puedeEditar || compras('req_ver') || compras('req_autorizar') || compras('oc_ver') || compras('oc_autorizar') || compras('comp_ver') || compras('comp_autorizar')
   const verRH = compras('rh_ver') || compras('rh_registrar')
   const salirRef = useRef(salir); salirRef.current = salir
   // Por seguridad: sin usar el sistema 30 minutos se cierra la sesión (salvo con un viaje GPS en curso)

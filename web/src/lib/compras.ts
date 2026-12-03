@@ -24,7 +24,7 @@ export type Gasto = {
   partidas: Record<string, unknown>[]; sincronizado_at: string
 }
 
-export type Decision = { id: string; sistema: 'oc' | 'comprobacion' | 'solicitud'; folio: string; decision: string; comentario: string | null; nombre: string | null; estado: 'enviando' | 'hecho' | 'error'; respuesta: string | null; created_at: string }
+export type Decision = { id: string; sistema: 'oc' | 'comprobacion' | 'solicitud' | 'incidencia' | 'requisicion'; folio: string; decision: string; comentario: string | null; nombre: string | null; estado: 'enviando' | 'hecho' | 'error'; respuesta: string | null; created_at: string }
 
 export type Propuesta = {
   id: string; oc_folio: string; linea: number; descripcion: string; cantidad: number; unidad: string | null; tipo: string
@@ -63,5 +63,13 @@ export const fechaCorta = (s: string | null | undefined) => {
   return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: '2-digit' })
 }
 
+export type ReqItem = { cantidad?: number | string; unidad?: string; descripcion?: string; prioridad?: string; sku?: string; justificacion?: string; imagenes?: number }
+export type Requisicion = {
+  folio: string; estado: string; recibida: string | null; fecha: string | null; solicitante: string | null; autoriza: string | null
+  empresa_txt: string | null; empresa_id: string | null; cc: string | null; obra: string | null; oficina: string | null; tipo: string | null; categoria: string | null
+  insumo: string | null; presupuesto: string | null; items: ReqItem[]; compras: Record<string, string>; viaje: Record<string, unknown> | null; fecha_cierre: string | null; sincronizado_at: string
+}
+export const ESTADO_REQ: Record<string, Est> = { pendiente: { t: 'Pendiente', c: ambar }, autorizada: { t: 'Autorizada', c: verde }, rechazada: { t: 'Rechazada', c: rojo } }
+export const URL_PANEL_REQ = 'https://requisiciones.gfmexico.mx/panel.html'
 export const URL_PANEL_OC = 'https://compras.gfmexico.mx/panel.html'
 export const URL_PANEL_COMP = 'https://comprobaciones.gfmexico.mx/panel.html'

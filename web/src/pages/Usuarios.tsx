@@ -173,6 +173,8 @@ const QUE_HACE: Record<Rol, { t: string; si: string[]; no: string[] }> = {
 }
 
 const PERM_COMPRAS = [
+  { id: 'req_ver', t: 'Ver requisiciones', d: 'Requisiciones de compra con sus materiales' },
+  { id: 'req_autorizar', t: 'Autorizar requisiciones', d: 'Autorizar o rechazar las pendientes; le llegan a la campana' },
   { id: 'oc_ver', t: 'Ver órdenes de compra', d: 'Todas las órdenes con proveedor, partidas e importes' },
   { id: 'oc_autorizar', t: 'Autorizar órdenes de compra', d: 'Autorizar o rechazar las que están pendientes' },
   { id: 'comp_ver', t: 'Ver comprobaciones', d: 'Comprobaciones de gastos y solicitudes de recurso' },

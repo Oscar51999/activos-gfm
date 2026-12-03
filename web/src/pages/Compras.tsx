@@ -1,41 +1,44 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ShoppingCart, ReceiptText, HandCoins, PackagePlus, RefreshCw, ExternalLink, Search, Check, X, Eye, Copy, KeyRound, Loader2, CircleAlert, Clock3 } from 'lucide-react'
+import { ShoppingCart, ReceiptText, HandCoins, PackagePlus, ClipboardList, RefreshCw, ExternalLink, Search, Check, X, Eye, Copy, KeyRound, Loader2, CircleAlert, Clock3 } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLista } from '../lib/hooks'
 import { Encabezado, Cargando, Vacio, Aviso, Modal, Campo } from '../components/ui'
-import { type OC, type Gasto, type Decision, type Propuesta, ESTADO_OC, ESTADO_COMP, ESTADO_SOL, TIPO_EQUIPO, dinero, fechaCorta, URL_PANEL_OC, URL_PANEL_COMP } from '../lib/compras'
+import { type OC, type Gasto, type Decision, type Propuesta, type Requisicion, ESTADO_OC, ESTADO_COMP, ESTADO_SOL, ESTADO_REQ, TIPO_EQUIPO, dinero, fechaCorta, URL_PANEL_OC, URL_PANEL_COMP, URL_PANEL_REQ } from '../lib/compras'
 
-type Pestana = 'oc' | 'comp' | 'sol' | 'alta'
+type Pestana = 'req' | 'oc' | 'comp' | 'sol' | 'alta'
 const Chip = ({ e }: { e: { t: string; c: string } | undefined }) => e ? <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${e.c}`}>{e.t}</span> : null
 
 /** Compras y gastos: las órdenes de compra y las comprobaciones viven en sus apps; aquí se ven, se autorizan y se convierten en activos. */
 export default function Compras() {
   const { compras, puedeEditar, esAdmin } = useAuth()
-  const verOC = compras('oc_ver') || compras('oc_autorizar'), verComp = compras('comp_ver') || compras('comp_autorizar')
+  const verOC = compras('oc_ver') || compras('oc_autorizar'), verComp = compras('comp_ver') || compras('comp_autorizar'), verReq = compras('req_ver') || compras('req_autorizar')
   const [params, setParams] = useSearchParams()
-  const disponibles = useMemo(() => ([verOC && 'oc', verComp && 'comp', verComp && 'sol', puedeEditar && 'alta'].filter(Boolean) as Pestana[]), [verOC, verComp, puedeEditar])
+  const disponibles = useMemo(() => ([verReq && 'req', verOC && 'oc', verComp && 'comp', verComp && 'sol', puedeEditar && 'alta'].filter(Boolean) as Pestana[]), [verReq, verOC, verComp, puedeEditar])
   const pestana: Pestana = disponibles.includes(params.get('v') as Pestana) ? params.get('v') as Pestana : disponibles[0]
   const [ocs, setOcs] = useState<OC[] | null>(null)
   const [gastos, setGastos] = useState<Gasto[] | null>(null)
   const [props, setProps] = useState<Propuesta[] | null>(null)
   const [decs, setDecs] = useState<Decision[]>([])
+  const [reqs, setReqs] = useState<Requisicion[] | null>(null)
   const [sinc, setSinc] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null)
   const [ultimo, setUltimo] = useState<string | null>(null)
 
   const cargar = useCallback(async () => {
-    const [o, g, p, d] = await Promise.all([
+    const [o, g, p, d, q] = await Promise.all([
       verOC ? supabase.from('compras_oc').select('*').order('fecha_alta', { ascending: false, nullsFirst: false }).limit(3000) : null,
       verComp ? supabase.from('compras_gastos').select('*').order('fecha_registro', { ascending: false, nullsFirst: false }).limit(3000) : null,
       puedeEditar ? supabase.from('propuestas_alta').select('*').order('created_at', { ascending: false }).limit(1000) : null,
       supabase.from('compras_decisiones').select('*').order('created_at', { ascending: false }).limit(300),
+      verReq ? supabase.from('compras_requisiciones').select('*').order('recibida', { ascending: false, nullsFirst: false }).limit(3000) : null,
     ])
+    setReqs((q?.data as Requisicion[]) ?? [])
     setOcs((o?.data as OC[]) ?? []); setGastos((g?.data as Gasto[]) ?? []); setProps((p?.data as Propuesta[]) ?? []); setDecs((d.data as Decision[]) ?? [])
-    const ult = [...((o?.data as OC[]) ?? []), ...((g?.data as Gasto[]) ?? [])].map(x => x.sincronizado_at).sort().pop()
+    const ult = [...((o?.data as OC[]) ?? []), ...((g?.data as Gasto[]) ?? []), ...((q?.data as Requisicion[]) ?? [])].map(x => x.sincronizado_at).sort().pop()
     setUltimo(ult ?? null)
-  }, [verOC, verComp, puedeEditar])
+  }, [verOC, verComp, verReq, puedeEditar])
   useEffect(() => { void cargar() }, [cargar])
 
   async function sincronizar() {
@@ -45,32 +48,33 @@ export default function Compras() {
     // las apps contestan unos segundos después: se procesa en una segunda vuelta
     await new Promise(r => setTimeout(r, 9000))
     const r2 = await supabase.rpc('compras_sincronizar')
-    setMsg(r2.error ? { ok: false, t: mensajeError(r2.error) } : { ok: true, t: 'Datos actualizados desde las apps de Órdenes de Compra y Comprobaciones.' })
+    setMsg(r2.error ? { ok: false, t: mensajeError(r2.error) } : { ok: true, t: 'Datos actualizados desde las apps de Requisiciones, Órdenes de Compra y Comprobaciones.' })
     await cargar(); setSinc(false)
   }
 
-  if (!disponibles.length) return <Vacio titulo="Sin acceso a Compras y gastos" texto="Pide al administrador que te dé permiso de ver órdenes de compra o comprobaciones." />
-  if (!ocs || !gastos || !props) return <Cargando />
+  if (!disponibles.length) return <Vacio titulo="Sin acceso a Compras y gastos" texto="Pide al administrador que te dé permiso de ver requisiciones, órdenes de compra o comprobaciones." />
+  if (!ocs || !gastos || !props || !reqs) return <Cargando />
 
   const comps = gastos.filter(g => g.tipo === 'comprobacion'), sols = gastos.filter(g => g.tipo === 'solicitud')
-  const cuenta = { oc: ocs.filter(o => o.estado === 'por_autorizar').length, comp: comps.filter(c => c.estado === 'recibida' || c.estado === 'revision').length, sol: sols.filter(s => s.estado === 'pendiente').length, alta: props.filter(p => p.estado === 'pendiente').length }
+  const cuenta = { req: reqs.filter(q => q.estado === 'pendiente').length, oc: ocs.filter(o => o.estado === 'por_autorizar').length, comp: comps.filter(c => c.estado === 'recibida' || c.estado === 'revision').length, sol: sols.filter(s => s.estado === 'pendiente').length, alta: props.filter(p => p.estado === 'pendiente').length }
   const PEST: Record<Pestana, { t: string; i: typeof ShoppingCart; alerta: string }> = {
-    oc: { t: 'Órdenes de compra', i: ShoppingCart, alerta: 'por autorizar' }, comp: { t: 'Comprobaciones', i: ReceiptText, alerta: 'por revisar' },
+    req: { t: 'Requisiciones', i: ClipboardList, alerta: 'pendientes' }, oc: { t: 'Órdenes de compra', i: ShoppingCart, alerta: 'por autorizar' }, comp: { t: 'Comprobaciones', i: ReceiptText, alerta: 'por revisar' },
     sol: { t: 'Solicitudes de recurso', i: HandCoins, alerta: 'pendientes' }, alta: { t: 'Propuestas de alta', i: PackagePlus, alerta: 'por revisar' },
   }
 
   return (
     <div>
       <Encabezado titulo="Compras y gastos"
-        sub={`Órdenes de compra, comprobaciones y solicitudes de recurso de sus apps (se leen solas cada 10 minutos; las apps, sus paneles y sus correos siguen igual).${ultimo ? ` Última lectura: ${new Date(ultimo).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}.` : ''}`}
+        sub={`Requisiciones, órdenes de compra, comprobaciones y solicitudes de recurso de sus apps (se leen solas cada 10 minutos; las apps, sus paneles y sus correos siguen igual).${ultimo ? ` Última lectura: ${new Date(ultimo).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}.` : ''}`}
         acciones={<>
+          {verReq && <a className="btn-sec" href={URL_PANEL_REQ} target="_blank" rel="noreferrer"><ExternalLink size={16} />Panel de requisiciones</a>}
           {verOC && <a className="btn-sec" href={URL_PANEL_OC} target="_blank" rel="noreferrer"><ExternalLink size={16} />Panel de OC</a>}
           {verComp && <a className="btn-sec" href={URL_PANEL_COMP} target="_blank" rel="noreferrer"><ExternalLink size={16} />Panel de comprobaciones</a>}
           <button className="btn-primario" onClick={sincronizar} disabled={sinc}><RefreshCw size={16} className={sinc ? 'animate-spin' : ''} />{sinc ? 'Actualizando…' : 'Actualizar ahora'}</button>
         </>} />
       {msg && <div className="mb-4"><Aviso tipo={msg.ok ? 'ok' : 'error'}>{msg.t}</Aviso></div>}
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         {disponibles.map(k => { const P = PEST[k], on = k === pestana; return (
           <button key={k} onClick={() => setParams({ v: k })} className={`tarjeta flex items-center gap-3 p-4 text-left transition ${on ? 'ring-2 ring-marca' : 'hover:ring-1 hover:ring-marca/40'}`}>
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-marca/10 text-marca"><P.i size={19} /></span>
@@ -79,6 +83,7 @@ export default function Compras() {
           </button>) })}
       </div>
 
+      {pestana === 'req' && <ListaReq reqs={reqs} decs={decs} puede={compras('req_autorizar')} onCambio={cargar} />}
       {pestana === 'oc' && <ListaOC ocs={ocs} decs={decs} puede={compras('oc_autorizar')} onCambio={cargar} />}
       {pestana === 'comp' && <ListaGastos tipo="comprobacion" lista={comps} decs={decs} puede={compras('comp_autorizar')} onCambio={cargar} />}
       {pestana === 'sol' && <ListaGastos tipo="solicitud" lista={sols} decs={decs} puede={compras('comp_autorizar')} onCambio={cargar} />}
@@ -86,6 +91,69 @@ export default function Compras() {
 
       {esAdmin && <Enlace />}
     </div>
+  )
+}
+
+/* ───────── Requisiciones ───────── */
+function ListaReq({ reqs, decs, puede, onCambio }: { reqs: Requisicion[]; decs: Decision[]; puede: boolean; onCambio: () => Promise<void> }) {
+  const [q, setQ] = useState(''); const [estado, setEstado] = useState(reqs.some(x => x.estado === 'pendiente') ? 'pendiente' : ''); const [ver, setVer] = useState<Requisicion | null>(null)
+  const vis = reqs.filter(x => (!estado || x.estado === estado) && (!q || [x.folio, x.solicitante, x.empresa_txt, x.cc, x.obra, x.categoria, x.insumo, ...x.items.map(i => i.descripcion)].some(v => v?.toLowerCase().includes(q.toLowerCase()))))
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <label className="relative min-w-0 flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input className="campo !pl-9" placeholder="Folio, solicitante, empresa, CC, obra o material…" value={q} onChange={e => setQ(e.target.value)} /></label>
+        <select className="campo !w-auto" value={estado} onChange={e => setEstado(e.target.value)}><option value="">Todos los estados</option>{Object.entries(ESTADO_REQ).map(([k, v]) => <option key={k} value={k}>{v.t}</option>)}</select>
+      </div>
+      {vis.length === 0 ? <Vacio titulo={reqs.length ? 'Nada con esos filtros' : 'Todavía no hay requisiciones leídas'} texto={reqs.length ? undefined : 'Toca “Actualizar ahora”.'} /> : (
+        <div className="tarjeta overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead><tr className="border-b border-stone-200 text-left text-[11px] uppercase tracking-wide text-stone-500">
+              <th className="px-4 py-2.5">Folio</th><th className="px-3">Fecha</th><th className="px-3">Solicita · CC</th><th className="px-3">Categoría</th><th className="px-3">Materiales</th><th className="px-3">Estado</th></tr></thead>
+            <tbody>{vis.slice(0, 500).map(x => { const d = decs.find(y => y.sistema === 'requisicion' && y.folio === x.folio), comprados = Object.keys(x.compras ?? {}).length; return (
+              <tr key={x.folio} onClick={() => setVer(x)} className="cursor-pointer border-b border-stone-100 hover:bg-stone-50">
+                <td className="px-4 py-2.5 font-mono text-xs font-semibold">{x.folio}{x.tipo === 'Extraordinaria' && <span className="ml-1 rounded bg-red-50 px-1 text-[10px] text-red-700 ring-1 ring-red-200">EXTRA</span>}</td>
+                <td className="whitespace-nowrap px-3 text-stone-500">{fechaCorta(x.recibida ?? x.fecha)}</td>
+                <td className="max-w-[240px] truncate px-3">{x.solicitante || '—'}<span className="block truncate text-xs text-stone-400">{[x.empresa_txt, x.cc, x.obra].filter(Boolean).join(' · ')}</span></td>
+                <td className="max-w-[180px] truncate px-3 text-stone-600">{x.categoria || '—'}</td>
+                <td className="px-3 text-stone-600">{x.items.length}{comprados > 0 && <span className="ml-1 text-xs text-emerald-700">· {comprados} comprado(s)</span>}</td>
+                <td className="px-3"><Chip e={ESTADO_REQ[x.estado] ?? { t: x.estado, c: '' }} />{d?.estado === 'enviando' && <Clock3 size={13} className="ml-1 inline text-sky-600" />}</td>
+              </tr>) })}</tbody>
+          </table>
+        </div>
+      )}
+      {ver && <DetalleReq q={ver} decs={decs.filter(x => x.sistema === 'requisicion' && x.folio === ver.folio)} puede={puede} onCerrar={() => setVer(null)} onCambio={async () => { await onCambio(); setVer(null) }} />}
+    </>
+  )
+}
+
+function DetalleReq({ q, decs, puede, onCerrar, onCambio }: { q: Requisicion; decs: Decision[]; puede: boolean; onCerrar: () => void; onCambio: () => Promise<void> }) {
+  const viaje = q.viaje && Object.entries(q.viaje).filter(([, v]) => v != null && v !== '' && typeof v !== 'object')
+  return (
+    <Modal abierto titulo={`Requisición ${q.folio}`} onCerrar={onCerrar} ancho="max-w-4xl">
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center gap-2"><Chip e={ESTADO_REQ[q.estado]} /><span className="text-sm text-stone-500">{q.empresa_txt}</span>{q.tipo && <span className="text-sm text-stone-500">· {q.tipo}</span>}</div>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <Dato k="Solicita" v={q.solicitante} /><Dato k="Autoriza" v={q.autoriza} /><Dato k="Fecha" v={fechaCorta(q.recibida ?? q.fecha)} />
+          <Dato k="Centro de costo · Obra" v={[q.cc, q.obra].filter(Boolean).join(' · ')} /><Dato k="Entregar en" v={q.oficina} /><Dato k="Categoría" v={q.categoria} />
+          {q.insumo && <Dato k="Insumo a utilizar" v={q.insumo} />}{q.presupuesto && <Dato k="Presupuesto disponible" v={q.presupuesto} />}
+        </dl>
+        {q.items.length > 0 && (
+          <div className="overflow-x-auto rounded-xl border border-stone-200">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead><tr className="bg-stone-50 text-left text-[11px] uppercase tracking-wide text-stone-500"><th className="px-3 py-2">Material</th><th className="px-3 text-right">Cant.</th><th className="px-3">Unidad</th><th className="px-3">Prioridad</th><th className="px-3">Compra</th></tr></thead>
+              <tbody>{q.items.map((i, n) => { const c = q.compras?.[String(n)]; return (
+                <tr key={n} className={`border-t border-stone-100 ${c ? 'bg-emerald-50/50' : ''}`}><td className="px-3 py-2">{i.descripcion}{i.sku && <span className="text-xs text-stone-400"> · SKU {i.sku}</span>}{i.justificacion && <span className="block text-xs text-stone-500">{i.justificacion}</span>}{!!i.imagenes && <span className="block text-xs text-stone-400">{i.imagenes} imagen(es) de referencia en el panel</span>}</td>
+                  <td className="px-3 text-right tabular-nums">{String(i.cantidad ?? '')}</td><td className="px-3 text-stone-500">{i.unidad}</td><td className="px-3 text-stone-500">{i.prioridad || '—'}</td>
+                  <td className="px-3 text-xs">{c ? <span className="text-emerald-700">Comprado {fechaCorta(c)}</span> : <span className="text-stone-400">Pendiente</span>}</td></tr>) })}</tbody>
+            </table>
+          </div>)}
+        {viaje && viaje.length > 0 && <dl className="grid gap-3 rounded-xl border border-stone-200 p-3 sm:grid-cols-3">{viaje.map(([k, v]) => <Dato key={k} k={k.replace(/([A-Z])/g, ' $1')} v={String(v)} />)}</dl>}
+        {q.fecha_cierre && <p className="text-xs text-stone-400">Cerrada: {fechaCorta(q.fecha_cierre)}</p>}
+        <Decidir sistema="requisicion" folio={q.folio} decs={decs} abierta={q.estado === 'pendiente'} puede={puede}
+          opciones={[{ v: 'autorizada', t: 'Autorizar', ok: true }, { v: 'rechazada', t: 'Rechazar', ok: false }]} onCambio={onCambio}
+          nota="Se guarda en la app de Requisiciones igual que desde su panel. El comentario queda en el ERP." />
+      </div>
+    </Modal>
   )
 }
 
@@ -381,7 +449,7 @@ function RevisarPropuesta({ p, onCerrar, onListo }: { p: Propuesta; onCerrar: ()
 /* ───────── Conexión con las apps (administradores) ───────── */
 function Enlace() {
   const { esSuper } = useAuth()
-  const [e, setE] = useState<{ oc_ultimo: string | null; comp_ultimo: string | null; rh_ultimo?: string | null } | null>(null)
+  const [e, setE] = useState<{ oc_ultimo: string | null; comp_ultimo: string | null; rh_ultimo?: string | null; req_ultimo?: string | null } | null>(null)
   const [llave, setLlave] = useState<string | null>(null); const [copiado, setCopiado] = useState(false); const [err, setErr] = useState('')
   useEffect(() => { supabase.rpc('compras_estado_enlace').then(({ data }) => setE(data as typeof e)) }, [])
   async function verLlave() {
@@ -400,7 +468,7 @@ function Enlace() {
   return (
     <section className="tarjeta mt-8 p-5">
       <h2 className="flex items-center gap-2 font-semibold"><KeyRound size={17} className="text-marca" />Conexión con las apps</h2>
-      <ul className="mt-3 space-y-1 text-sm">{linea('Órdenes de Compra', e?.oc_ultimo)}{linea('Comprobaciones', e?.comp_ultimo)}{linea('Incidencias de RH', e?.rh_ultimo)}</ul>
+      <ul className="mt-3 space-y-1 text-sm">{linea('Órdenes de Compra', e?.oc_ultimo)}{linea('Requisiciones', e?.req_ultimo)}{linea('Comprobaciones', e?.comp_ultimo)}{linea('Incidencias de RH', e?.rh_ultimo)}</ul>
       {esSuper && (
         <div className="mt-4 space-y-2 text-sm text-stone-600">
           <p>Para conectar, en cada app (Apps Script → Configuración del proyecto → Propiedades del script) agrega la propiedad <code className="rounded bg-stone-100 px-1">ERP_TOKEN</code> con esta llave. Es la misma para todas las apps; no la compartas.</p>
