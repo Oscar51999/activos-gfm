@@ -48,7 +48,7 @@ const COLOR = { vencido: 'bg-red-500', proximo: 'bg-amber-400', ok: 'bg-emerald-
 
 /** Mantenimiento del equipo: cada cuánto (km, horas o días), cuándo toca, historial y lecturas. */
 export default function MantenimientoActivo({ activoId, empresaId, modeloId, categoria, esVehiculo }: { activoId: string; empresaId: string; modeloId: string | null; categoria: string; esVehiculo: boolean }) {
-  const { puedeEditar, puedeResguardar } = useAuth()
+  const { puedeEditar, puedeResguardar, puedeCapturar } = useAuth()
   const clase = claseEquipo(categoria, esVehiculo)
   const [prog, setProg] = useState<Prog[]>([])
   const [planes, setPlanes] = useState<Plan[]>([])
@@ -79,7 +79,7 @@ export default function MantenimientoActivo({ activoId, empresaId, modeloId, cat
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-semibold"><Wrench size={17} className="text-marca" />Mantenimiento</h2>
         <div className="flex flex-wrap gap-2">
-          {usaLectura && puedeResguardar && <button className="btn-sec !py-1.5 text-xs" onClick={() => setLeer(true)}><Gauge size={14} />Registrar {clase === 'maquinaria' ? 'horas' : 'km'}</button>}
+          {usaLectura && puedeCapturar && <button className="btn-sec !py-1.5 text-xs" onClick={() => setLeer(true)}><Gauge size={14} />Registrar {clase === 'maquinaria' ? 'horas' : 'km'}</button>}
           {puedeResguardar && <Link className="btn-sec !py-1.5 text-xs" to={`/mantenimiento?nuevo=1&activo=${activoId}`}><Wrench size={14} />Orden correctiva</Link>}
           {puedeEditar && <button className="btn-primario !py-1.5 text-xs" onClick={() => setEditar({ tipo: 'preventivo', disparo: usaLectura ? (clase === 'maquinaria' ? 'horas' : 'km') : 'dias', intervalo: usaLectura ? (clase === 'maquinaria' ? 250 : 10000) : 180, avisar_antes: usaLectura ? (clase === 'maquinaria' ? 25 : 1000) : 15, tareas: [] })}><Plus size={14} />Plan</button>}
         </div>

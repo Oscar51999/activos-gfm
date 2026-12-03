@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FileSignature, Plus, Search, Pencil, FileSpreadsheet, X, Laptop, Trash2 } from 'lucide-react'
-import { supabase, mensajeError } from '../lib/supabase'
+import { FileSignature, Plus, Search, Pencil, FileSpreadsheet, X, Laptop, Trash2, FileText, Sparkles } from 'lucide-react'
+import { supabase, mensajeError, BUCKET } from '../lib/supabase'
+import { urlFirmada } from '../lib/fotos'
+import { leerDocumento } from '../lib/ia'
 import { useAuth } from '../lib/auth'
 import { useLista, fecha } from '../lib/hooks'
 import { libroExcel, descargar } from '../lib/excel'
@@ -9,7 +11,7 @@ import { Encabezado, Campo, Modal, Aviso, Cargando, Vacio } from '../components/
 import { BuscarActivo, type ActivoMini } from '../components/Buscadores'
 
 export type Contrato = { id: string; empresa_id: string; empresa: string; proveedor_id: string | null; proveedor_txt: string | null; proveedor: string | null; tipo: string; nombre: string
-  numero: string | null; inicio: string | null; vencimiento: string | null; avisar_dias: number; renovacion_automatica: boolean; contacto: string | null; notas: string | null; activo: boolean
+  numero: string | null; inicio: string | null; vencimiento: string | null; avisar_dias: number; renovacion_automatica: boolean; contacto: string | null; notas: string | null; activo: boolean; documento: string | null
   dias_restantes: number | null; estado: 'vencido' | 'por_vencer' | 'vigente' | 'sin_fecha'; equipos: number }
 
 export const TIPOS_CONTRATO: Record<string, string> = { soporte: 'Soporte técnico', mantenimiento: 'Mantenimiento', arrendamiento: 'Arrendamiento', poliza: 'Póliza de seguro',
@@ -81,6 +83,7 @@ export default function Contratos() {
                 <span className={`rounded-full px-2 py-0.5 text-[11px] ring-1 ${est.clase}`}>{est.texto}</span>
                 {c.renovacion_automatica && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] text-sky-700 ring-1 ring-sky-200">Se renueva solo</span>}
                 <span className="inline-flex items-center gap-1 text-[11px] text-stone-500"><Laptop size={12} />{c.equipos} equipo{c.equipos === 1 ? '' : 's'}</span>
+                {c.documento && <VerPdf path={c.documento} />}
               </div>
             </article>) })}
         </div>
@@ -92,6 +95,17 @@ export default function Contratos() {
 
 type Cubierto = { id: string; codigo: string; descripcion: string }
 
+/** Abre el PDF del contrato con un enlace temporal (el archivo es privado). */
+function VerPdf({ path }: { path: string }) {
+  const [abriendo, setAbriendo] = useState(false)
+  async function abrir() {
+    const w = window.open('', '_blank'); setAbriendo(true)
+    const url = await urlFirmada(path); setAbriendo(false)
+    if (url && w) w.location.href = url; else if (url) window.location.href = url; else w?.close()
+  }
+  return <button type="button" onClick={abrir} className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 ring-1 ring-red-200 hover:bg-red-100"><FileText size={12} />{abriendo ? 'Abriendo…' : 'Ver PDF'}</button>
+}
+
 function EditarContrato({ c, empresas, onCerrar, onListo }: { c: Contrato | null; empresas: { id: string; nombre: string; nombre_corto?: unknown }[]; onCerrar: () => void; onListo: () => void }) {
   const { items: proveedores } = useLista('proveedores', 'id,nombre')
   const [f, setF] = useState({ empresa_id: c?.empresa_id ?? (empresas.length === 1 ? empresas[0].id : ''), nombre: c?.nombre ?? '', tipo: c?.tipo ?? 'soporte',
@@ -101,6 +115,32 @@ function EditarContrato({ c, empresas, onCerrar, onListo }: { c: Contrato | null
   const [orig, setOrig] = useState<string[]>([])
   const [buscar, setBuscar] = useState<ActivoMini | null>(null)
   const [err, setErr] = useState(''); const [guardando, setGuardando] = useState(false); const [borrar, setBorrar] = useState(false)
+  const [pdf, setPdf] = useState<File | null>(null); const [quitarPdf, setQuitarPdf] = useState(false); const [leyendo, setLeyendo] = useState(false); const [leido, setLeido] = useState('')
+
+  function elegirPdf(a: File | null) {
+    setErr(''); setLeido('')
+    if (!a) { setPdf(null); return }
+    if (!(a.type === 'application/pdf' || /\.pdf$/i.test(a.name))) { setErr('Solo se aceptan archivos PDF.'); return }
+    if (a.size > 10_000_000) { setErr('El PDF pesa más de 10 MB.'); return }
+    setPdf(a); setQuitarPdf(false)
+  }
+  async function leerPdf() {
+    if (!pdf) return
+    setLeyendo(true); setErr(''); setLeido('')
+    try {
+      const d = await leerDocumento(pdf, 'Es un contrato, póliza o garantía. Folio = número de contrato o póliza; fecha = fecha de inicio o firma; proveedor = quien presta el servicio; en observaciones resume qué cubre y la fecha de vencimiento si aparece.')
+      const ven = (d.observaciones ?? '').match(/(20\d\d-\d\d-\d\d)/)
+      setF(x => ({ ...x,
+        nombre: x.nombre || (d.tipo_documento ?? ''),
+        proveedor_txt: x.proveedor_id || x.proveedor_txt ? x.proveedor_txt : (d.proveedor?.nombre ?? ''),
+        numero: x.numero || (d.folio ?? ''),
+        inicio: x.inicio || (/^\d{4}-\d\d-\d\d$/.test(d.fecha ?? '') ? d.fecha! : ''),
+        vencimiento: x.vencimiento || (ven?.[1] ?? ''),
+        notas: x.notas || (d.observaciones ?? '') }))
+      setLeido('Listo: llené los campos vacíos con lo que encontré. Revísalos antes de guardar.')
+    } catch (e) { setErr('No pude leer el PDF: ' + (e as Error).message) }
+    setLeyendo(false)
+  }
 
   useEffect(() => {
     if (!c) return
@@ -122,6 +162,15 @@ function EditarContrato({ c, empresas, onCerrar, onListo }: { c: Contrato | null
     const r = c ? await supabase.from('contratos').update(fila).eq('id', c.id).select('id').single() : await supabase.from('contratos').insert(fila).select('id').single()
     if (r.error) { setGuardando(false); setErr(mensajeError(r.error)); return }
     const id = (r.data as { id: string }).id, ids = equipos.map(x => x.id)
+    if (pdf) {
+      const path = `${f.empresa_id}/contratos/${id}/${Date.now()}.pdf`
+      const up = await supabase.storage.from(BUCKET).upload(path, pdf, { contentType: 'application/pdf', upsert: false })
+      if (up.error) { setGuardando(false); setErr('El contrato se guardó, pero no se pudo subir el PDF: ' + mensajeError(up.error)); return }
+      const { error } = await supabase.from('contratos').update({ documento: path }).eq('id', id)
+      if (error) { setGuardando(false); setErr(mensajeError(error)); return }
+    } else if (quitarPdf && c?.documento) {
+      await supabase.from('contratos').update({ documento: null }).eq('id', id)
+    }
     const quitar = orig.filter(x => !ids.includes(x)), poner = ids.filter(x => !orig.includes(x))
     if (quitar.length) { const { error } = await supabase.from('contrato_activos').delete().eq('contrato_id', id).in('activo_id', quitar); if (error) { setGuardando(false); setErr(mensajeError(error)); return } }
     if (poner.length) { const { error } = await supabase.from('contrato_activos').insert(poner.map(a => ({ contrato_id: id, activo_id: a }))); if (error) { setGuardando(false); setErr(mensajeError(error)); return } }
@@ -149,6 +198,17 @@ function EditarContrato({ c, empresas, onCerrar, onListo }: { c: Contrato | null
           <Campo label="Avisar con (días de anticipación)"><input type="number" min={0} max={365} className="campo" value={f.avisar_dias} onChange={e => setF({ ...f, avisar_dias: e.target.value })} /></Campo>
           <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={f.renovacion_automatica} onChange={e => setF({ ...f, renovacion_automatica: e.target.checked })} />Se renueva automáticamente</label>
           <Campo label="Notas" className="sm:col-span-2"><textarea className="campo" rows={2} placeholder="Qué cubre, exclusiones, cómo pedir servicio…" value={f.notas} onChange={e => setF({ ...f, notas: e.target.value })} /></Campo>
+          <div className="rounded-lg border border-dashed border-stone-300 p-3 sm:col-span-2">
+            <p className="mb-2 flex items-center gap-2 text-sm font-medium"><FileText size={16} className="text-red-600" />Contrato en PDF</p>
+            {c?.documento && !pdf && !quitarPdf && <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-stone-600">Ya tiene PDF cargado. <VerPdf path={c.documento} /><button type="button" className="text-red-600 hover:underline" onClick={() => setQuitarPdf(true)}>Quitar</button></div>}
+            {quitarPdf && <p className="mb-2 text-xs text-amber-700">El PDF se quitará al guardar. <button type="button" className="underline" onClick={() => setQuitarPdf(false)}>Deshacer</button></p>}
+            <div className="flex flex-wrap items-center gap-2">
+              <input type="file" accept="application/pdf,.pdf" className="min-w-0 flex-1 text-sm file:mr-2 file:rounded file:border-0 file:bg-stone-100 file:px-3 file:py-1.5 file:text-sm" onChange={e => elegirPdf(e.target.files?.[0] ?? null)} />
+              {pdf && <button type="button" className="btn-sec !py-1.5 text-xs" disabled={leyendo} onClick={leerPdf}><Sparkles size={14} />{leyendo ? 'Leyendo…' : 'Llenar datos desde el PDF'}</button>}
+            </div>
+            <p className="mt-1 text-[11px] text-stone-500">{c?.documento ? 'Si eliges otro archivo, reemplaza al anterior. ' : ''}Máximo 10 MB. Solo lo ven los usuarios de esa empresa.</p>
+            {leido && <p className="mt-1 text-xs text-emerald-700">{leido}</p>}
+          </div>
         </div>
         <div className="rounded-xl border border-stone-200 p-3">
           <p className="mb-2 text-sm font-medium">Equipos que cubre ({equipos.length})</p>
@@ -185,7 +245,7 @@ export function ContratosActivo({ activoId }: { activoId: string }) {
       <h2 className="mb-3 flex items-center justify-between gap-2 font-semibold"><span className="flex items-center gap-2"><FileSignature size={17} className="text-marca" />Contratos y pólizas</span><Link to="/contratos" className="text-xs font-normal text-marca hover:underline">Ver todos</Link></h2>
       <ul className="space-y-2">{l.map(c => { const est = estadoContrato(c); return (
         <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="min-w-0"><b className="font-medium">{c.nombre}</b><span className="block text-xs text-stone-500">{TIPOS_CONTRATO[c.tipo]} · {c.proveedor || 'Sin proveedor'}{c.contacto ? ` · ${c.contacto}` : ''}</span></span>
-          <span className={`rounded-full px-2 py-0.5 text-[11px] ring-1 ${est.clase}`}>{est.texto}</span></li>) })}</ul>
+          <span className="flex items-center gap-2">{c.documento && <VerPdf path={c.documento} />}<span className={`rounded-full px-2 py-0.5 text-[11px] ring-1 ${est.clase}`}>{est.texto}</span></span></li>) })}</ul>
     </section>
   )
 }

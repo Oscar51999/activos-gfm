@@ -28,8 +28,8 @@ function separar<T extends { latitud: number | null; longitud: number | null }>(
 type Caja = { x: number; y: number; w: number; h: number }
 type Lugar = Ubi & { x: number; y: number; estado: string | null; equipos: number; reportes: number }
 
-const TIPOS: Record<string, { texto: string; icono: typeof MapPin }> = { obra: { texto: 'Obras', icono: Building2 }, almacen: { texto: 'Almacenes', icono: Warehouse }, oficina: { texto: 'Oficinas', icono: Briefcase }, patio: { texto: 'Patios', icono: Truck }, inmueble: { texto: 'Inmuebles', icono: Landmark } }
-const TIPO1: Record<string, string> = { inmueble: 'Inmueble', obra: 'Obra', almacen: 'Almacén', oficina: 'Oficina', patio: 'Patio', taller: 'Taller', sitio: 'Sitio' }
+const TIPOS: Record<string, { texto: string; icono: typeof MapPin }> = { obra: { texto: 'Obras', icono: Building2 }, almacen: { texto: 'Almacenes', icono: Warehouse }, oficina: { texto: 'Oficinas', icono: Briefcase }, patio: { texto: 'Campamentos', icono: Truck }, inmueble: { texto: 'Inmuebles', icono: Landmark } }
+const TIPO1: Record<string, string> = { inmueble: 'Inmueble', obra: 'Obra', almacen: 'Almacén', oficina: 'Oficina', patio: 'Campamento', taller: 'Taller', sitio: 'Sitio' }
 const TODO: Caja = { x: 0, y: 0, w: MX.W, h: MX.H }
 
 // Polígonos de cada estado (ya proyectados) para saber en qué estado cae cada obra y para hacer zoom al estado.
@@ -355,7 +355,7 @@ function NuevaObra({ punto, empresaFija, sinUbicar, onCerrar, onListo }: {
             {!empresaFija && <Campo label="Empresa" className="sm:col-span-2"><select className="campo" value={f.empresa_id} onChange={e => setF({ ...f, empresa_id: e.target.value })}>{empresas.map(e => <option key={e.id} value={e.id}>{e.nombre_corto || e.nombre}</option>)}</select></Campo>}
             <Campo label="Nombre de la obra *" className="sm:col-span-2"><input className="campo" autoFocus value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} placeholder="Fraccionamiento Las Garzas etapa 2" /></Campo>
             <Campo label="Clave"><input className="campo font-mono" value={f.codigo} onChange={e => setF({ ...f, codigo: e.target.value.toUpperCase() })} placeholder="GF-220" /></Campo>
-            <Campo label="Tipo"><select className="campo" value={f.tipo} onChange={e => setF({ ...f, tipo: e.target.value })}><option value="obra">Obra</option><option value="almacen">Almacén</option><option value="oficina">Oficina</option><option value="patio">Patio</option><option value="taller">Taller</option><option value="sitio">Sitio</option></select></Campo>
+            <Campo label="Tipo"><select className="campo" value={f.tipo} onChange={e => setF({ ...f, tipo: e.target.value })}><option value="obra">Obra</option><option value="almacen">Almacén</option><option value="oficina">Oficina</option><option value="patio">Campamento</option><option value="taller">Taller</option><option value="sitio">Sitio</option></select></Campo>
           </div>
         ) : (
           <Campo label="Lugar sin ubicar"><select className="campo" value={f.existente} onChange={e => setF({ ...f, existente: e.target.value })}><option value="">Elige…</option>{sinUbicar.map(u => <option key={u.id} value={u.id}>{u.nombre}{u.empresas ? ` · ${u.empresas.nombre_corto || u.empresas.nombre}` : ''}</option>)}</select></Campo>

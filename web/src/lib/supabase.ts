@@ -18,7 +18,7 @@ setTimeout(() => { sincronizar() }, 3000)
 
 export const BUCKET = 'activos'
 
-export type Rol = 'admin' | 'almacen' | 'supervisor' | 'consulta'
+export type Rol = 'admin' | 'almacen' | 'supervisor' | 'captura' | 'consulta'
 export type Estatus = 'disponible' | 'asignado' | 'mantenimiento' | 'siniestrado' | 'baja'
 
 export const ESTATUS: Record<Estatus, { texto: string; clase: string }> = {
@@ -33,11 +33,12 @@ export const ROLES: Record<Rol, string> = {
   admin: 'Administrador',
   supervisor: 'Supervisor (todo menos usuarios)',
   almacen: 'Almacén (resguardos y movimientos)',
+  captura: 'Captura (km, combustible, checklist)',
   consulta: 'Solo consulta',
 }
 
 export const TIPOS_UBICACION = {
-  obra: 'Obra', almacen: 'Almacén', oficina: 'Oficina', patio: 'Patio de maquinaria', taller: 'Taller', sitio: 'Sitio',
+  obra: 'Obra', almacen: 'Almacén', oficina: 'Oficina', patio: 'Campamento', taller: 'Taller', sitio: 'Sitio',
 } as const
 
 export function mensajeError(e: unknown): string {

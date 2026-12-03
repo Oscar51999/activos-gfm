@@ -11,7 +11,7 @@ import { ImportarEmpleadosExcel } from './Importadores'
 import { Sugerencias } from './Catalogo'
 
 export type Empleado = { id: string; empresa_id: string; codigo: string | null; nombres: string; apellidos: string | null; puesto: string | null
-  departamento_id: string | null; email: string | null; telefono: string | null; activo: boolean; departamentos?: { nombre: string } | null; empresas?: { nombre: string; nombre_corto?: string | null } | null }
+  departamento_id: string | null; email: string | null; telefono: string | null; oficina?: string | null; activo: boolean; departamentos?: { nombre: string } | null; empresas?: { nombre: string; nombre_corto?: string | null } | null }
 type ActMini = ActAsignado & { responsable_id: string | null }
 
 const PALETA = ['#E2A64B', '#38BDF8', '#34D399', '#A78BFA', '#FB7185', '#F472B6', '#2DD4BF', '#FACC15']
@@ -67,7 +67,7 @@ export function ListaEmpleados({ empresaId, recargarFuera }: { empresaId?: strin
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
           <input className="campo pl-10" placeholder="Buscar persona, puesto, o lo que trae (código, marca, serie)…" value={q} onChange={e => setQ(e.target.value)} />
         </div>
-        {deptos.length > 0 && <select className="campo w-auto" value={depto} onChange={e => setDepto(e.target.value)}><option value="">Todos los departamentos</option>{deptos.map(d => <option key={d}>{d}</option>)}</select>}
+        {deptos.length > 0 && <select className="campo w-auto" value={depto} onChange={e => setDepto(e.target.value)}><option value="">Todos los departamentos / áreas</option>{deptos.map(d => <option key={d}>{d}</option>)}</select>}
         <button onClick={() => setSoloCon(s => !s)} className={`rounded-xl border px-3 py-2.5 text-sm transition ${soloCon ? 'border-marca bg-marca/10 text-marca' : 'border-stone-300 text-stone-600'}`}>Con activos ({conActivos})</button>
         {puedeEditar && <>
           <button className="btn-sec" onClick={() => setImportar(true)}><FileSpreadsheet size={16} />Importar Excel</button>
@@ -86,7 +86,7 @@ export function ListaEmpleados({ empresaId, recargarFuera }: { empresaId?: strin
                   <Avatar e={e} tam={44} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium group-hover:text-marca">{nombreEmpleado(e)}</p>
-                    <p className="truncate text-xs text-stone-500">{[e.puesto, e.departamentos?.nombre].filter(Boolean).join(' · ') || 'Sin puesto'}</p>
+                    <p className="truncate text-xs text-stone-500">{[e.puesto, e.departamentos?.nombre, e.oficina].filter(Boolean).join(' · ') || 'Sin puesto'}</p>
                     {!empresaId && <p className="truncate text-[11px] text-stone-400">{e.empresas?.nombre_corto || e.empresas?.nombre}</p>}
                   </div>
                   <div className="text-right"><p className={`cifra text-2xl font-semibold ${suyos.length ? 'text-marca' : 'text-stone-400'}`}>{suyos.length}</p><p className="text-[10px] uppercase tracking-wider text-stone-400">activos</p></div>
@@ -166,7 +166,7 @@ export function EmpleadoModal({ abierto, onCerrar, onGuardado, empresaId, emplea
   abierto: boolean; onCerrar: () => void; onGuardado: () => void; empresaId?: string; empleado?: Empleado | null
 }) {
   const { empresas, deptos } = useOpciones(empresaId)
-  const vacio = { empresa_id: empresaId ?? '', nombres: '', apellidos: '', codigo: '', puesto: '', departamento_id: '', email: '', telefono: '' }
+  const vacio = { empresa_id: empresaId ?? '', nombres: '', apellidos: '', codigo: '', puesto: '', departamento_id: '', email: '', telefono: '', oficina: '' }
   const [f, setF] = useState(vacio)
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -174,13 +174,13 @@ export function EmpleadoModal({ abierto, onCerrar, onGuardado, empresaId, emplea
     if (!abierto) return
     setError('')
     setF(empleado ? { empresa_id: empleado.empresa_id, nombres: empleado.nombres, apellidos: empleado.apellidos ?? '', codigo: empleado.codigo ?? '', puesto: empleado.puesto ?? '',
-      departamento_id: empleado.departamento_id ?? '', email: empleado.email ?? '', telefono: empleado.telefono ?? '' } : { ...vacio, empresa_id: empresaId ?? (empresas.length === 1 ? empresas[0].id : '') })
+      departamento_id: empleado.departamento_id ?? '', email: empleado.email ?? '', telefono: empleado.telefono ?? '', oficina: empleado.oficina ?? '' } : { ...vacio, empresa_id: empresaId ?? (empresas.length === 1 ? empresas[0].id : '') })
   }, [abierto, empleado]) // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF(x => ({ ...x, [k]: e.target.value }))
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault(); setError(''); setGuardando(true)
-    const datos = { ...f, apellidos: f.apellidos || null, codigo: f.codigo || null, puesto: f.puesto || null, departamento_id: f.departamento_id || null, email: f.email || null, telefono: f.telefono || null }
+    const datos = { ...f, apellidos: f.apellidos || null, codigo: f.codigo || null, puesto: f.puesto || null, departamento_id: f.departamento_id || null, email: f.email || null, telefono: f.telefono || null, oficina: f.oficina?.trim() || null }
     const { error } = empleado ? await supabase.from('empleados').update(datos).eq('id', empleado.id) : await supabase.from('empleados').insert(datos)
     setGuardando(false)
     if (error) setError(mensajeError(error)); else onGuardado()
@@ -192,7 +192,8 @@ export function EmpleadoModal({ abierto, onCerrar, onGuardado, empresaId, emplea
         <Campo label="Nombre(s) *"><input className="campo" required autoFocus value={f.nombres} onChange={set('nombres')} /></Campo>
         <Campo label="Apellidos"><input className="campo" value={f.apellidos} onChange={set('apellidos')} /></Campo>
         <Campo label="Puesto"><input className="campo" list="sug-puesto-emp" value={f.puesto} onChange={set('puesto')} placeholder="Elige de la lista o escribe" /><Sugerencias id="sug-puesto-emp" tabla="puestos" /></Campo>
-        <Campo label="Departamento"><select className="campo" value={f.departamento_id} onChange={set('departamento_id')}><option value="">—</option>{deptos.filter(d => d.empresa_id === f.empresa_id).map(d => <option key={d.id} value={d.id}>{d.nombre}</option>)}</select></Campo>
+        <Campo label="Departamento / Área"><select className="campo" value={f.departamento_id} onChange={set('departamento_id')}><option value="">—</option>{deptos.filter(d => d.empresa_id === f.empresa_id).map(d => <option key={d.id} value={d.id}>{d.nombre}</option>)}</select></Campo>
+        <Campo label="Oficina"><input className="campo" value={f.oficina} onChange={set('oficina')} placeholder="Oficina Durango, Oficina Los Cabos…" /></Campo>
         <Campo label="No. de empleado"><input className="campo" value={f.codigo} onChange={set('codigo')} /></Campo>
         <Campo label="Teléfono"><input className="campo" type="tel" value={f.telefono} onChange={set('telefono')} /></Campo>
         <Campo label="Correo" className="sm:col-span-2"><input className="campo" type="email" value={f.email} onChange={set('email')} /></Campo>

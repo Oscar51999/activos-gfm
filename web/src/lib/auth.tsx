@@ -32,6 +32,8 @@ type Ctx = {
   cargando: boolean
   puedeEditar: boolean
   puedeResguardar: boolean
+  /** Registrar km/horas, combustible, checklist, viajes y fallas (todos menos "solo consulta") */
+  puedeCapturar: boolean
   esAdmin: boolean
   esSuper: boolean
   /** Permisos de Compras y gastos: oc_ver, oc_autorizar, comp_ver, comp_autorizar (el administrador los tiene todos) */
@@ -92,7 +94,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     esSuper: activo && !!perfil!.es_super,
     compras: (x: string) => activo && (perfil!.rol === 'admin' || (perfil!.compras ?? []).includes(x)),
     apariencia, setApariencia,
-    puedeResguardar: activo && perfil!.rol !== 'consulta',
+    puedeResguardar: activo && perfil!.rol !== 'consulta' && perfil!.rol !== 'captura',
+    puedeCapturar: activo && perfil!.rol !== 'consulta',
     recargarPerfil: () => cargarPerfil(session?.user.id),
     salir: async () => { await supabase.auth.signOut(); setPerfil(null); navigator.serviceWorker?.controller?.postMessage('borrar-datos') },
   }

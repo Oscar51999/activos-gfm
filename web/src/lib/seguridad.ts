@@ -5,7 +5,7 @@ let usuario: { id: string; nombre: string; rol: string } | null = null
 export function ponerUsuario(u: typeof usuario) { usuario = u }
 
 /** Solo supervisores, almacén y administradores pueden sacar información en Excel o PDF. */
-export function puedeExportar() { return !!usuario && usuario.rol !== 'consulta' }
+export function puedeExportar() { return !!usuario && usuario.rol !== 'consulta' && usuario.rol !== 'captura' }
 
 /** Leyenda que va dentro de cada archivo descargado: quién, cuándo y que es confidencial. */
 export function marcaExportacion() {

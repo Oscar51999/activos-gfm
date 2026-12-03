@@ -88,7 +88,7 @@ export function EmpleadoDetalle() {
           <Avatar e={e} tam={88} />
           <div className="min-w-0 flex-1">
             <h1 className="text-3xl font-semibold">{nombre}</h1>
-            <p className="mt-1 text-stone-500">{[e.puesto, e.departamentos?.nombre].filter(Boolean).join(' · ') || 'Sin puesto registrado'}</p>
+            <p className="mt-1 text-stone-500">{[e.puesto, e.departamentos?.nombre, (e as { oficina?: string | null }).oficina].filter(Boolean).join(' · ') || 'Sin puesto registrado'}</p>
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-stone-600">
               {e.codigo && <span className="inline-flex items-center gap-1.5"><Hash size={14} className="text-stone-400" />{e.codigo}</span>}
               {e.email && <span className="inline-flex select-all items-center gap-1.5"><Mail size={14} className="text-stone-400" />{e.email}</span>}

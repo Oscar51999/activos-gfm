@@ -14,7 +14,7 @@ type Ubi = { id: string; nombre: string; tipo: string | null; codigo: string | n
 type Act = { id: string; codigo: string; descripcion: string; marca: string | null; modelo: string | null; estatus: string; ubicacion_id: string | null; modelo_foto: string | null; foto_principal: string | null; categoria: string | null; responsable: string | null }
 
 const W = 1000, H = 640
-const TIPOS: Record<string, { texto: string; icono: typeof MapPin }> = { obra: { texto: 'Obra', icono: Building2 }, almacen: { texto: 'Almacén', icono: Warehouse }, oficina: { texto: 'Oficina', icono: Briefcase }, patio: { texto: 'Patio', icono: Truck } }
+const TIPOS: Record<string, { texto: string; icono: typeof MapPin }> = { obra: { texto: 'Obra', icono: Building2 }, almacen: { texto: 'Almacén', icono: Warehouse }, oficina: { texto: 'Oficina', icono: Briefcase }, patio: { texto: 'Campamento', icono: Truck } }
 const LA_PAZ = { minLat: 23.95, maxLat: 24.25, minLng: -110.45, maxLng: -110.2 }
 
 /** Mapa de obras: dónde está cada lugar y cuánto equipo tiene. Dibujado aquí mismo, sin depender de otro servicio. */

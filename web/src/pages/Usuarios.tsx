@@ -169,6 +169,7 @@ const QUE_HACE: Record<Rol, { t: string; si: string[]; no: string[] }> = {
   admin: { t: 'Administrador', si: ['Todo el sistema', 'Usuarios y permisos', 'Ajustes y catálogos'], no: [] },
   supervisor: { t: 'Supervisor', si: ['Altas y edición de activos', 'Resguardos, préstamos, bajas', 'Mantenimiento, inventarios, catálogos'], no: ['Usuarios y permisos'] },
   almacen: { t: 'Almacén', si: ['Resguardos y préstamos', 'Vales, inventarios y fallas', 'Almacén y combustible'], no: ['Dar de alta o editar activos', 'Usuarios'] },
+  captura: { t: 'Captura', si: ['Ver activos y reportes', 'Registrar km u horas, combustible y checklist', 'Bitácora de viajes y reportar fallas'], no: ['Resguardos, altas o cambios'] },
   consulta: { t: 'Solo consulta', si: ['Ver activos, resguardos y reportes', 'Reportar fallas'], no: ['Modificar información'] },
 }
 

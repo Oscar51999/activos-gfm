@@ -323,7 +323,7 @@ export function ImportarLicencias({ abierto, onCerrar, onListo }: Base) {
 }
 
 // ─────────────────────── Inmuebles ───────────────────────
-const TIPOS_INM: Record<string, string> = { terreno: 'Terreno', oficina: 'Oficina corporativa', bodega: 'Bodega', taller: 'Taller', campamento: 'Campamento', patio: 'Patio de maquinaria', casa_personal: 'Casa para personal', edificacion_proceso: 'Edificación en proceso' }
+const TIPOS_INM: Record<string, string> = { terreno: 'Terreno', oficina: 'Oficina corporativa', bodega: 'Bodega', taller: 'Taller', campamento: 'Campamento', patio: 'Campamento de maquinaria', casa_personal: 'Casa para personal', edificacion_proceso: 'Edificación en proceso' }
 const CLASIF: Record<string, string> = { urbana: 'Urbana', suburbana: 'Suburbana', rustica: 'Rústica o rural' }
 const SITUACION: Record<string, string> = { no_disponible: 'No disponible', en_proceso: 'En proceso', reserva: 'De reserva', en_desarrollo: 'En desarrollo', renta: 'En renta', oficina: 'Oficina', campamento: 'Campamento', empresa_socios: 'Empresa y/o socios' }
 const SERV: Record<string, string> = { agua: 'Agua', luz: 'Luz', drenaje: 'Drenaje', internet: 'Internet', gas: 'Gas', pavimento: 'Pavimento' }

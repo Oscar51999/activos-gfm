@@ -30,9 +30,9 @@ export function Sucursales() {
 }
 
 export function Departamentos() {
-  return <Catalogo tabla="departamentos" titulo="Departamentos" porEmpresa select="*,empresas(nombre)"
+  return <Catalogo tabla="departamentos" titulo="Departamentos / Áreas" sub="Departamento o área de trabajo de cada empresa (Operativo, Topografía, Contabilidad…)." porEmpresa select="*,empresas(nombre)"
     campos={[{ key: 'nombre', label: 'Nombre', requerido: true, completo: true }]}
-    columnas={[{ key: 'nombre', label: 'Departamento' }, { key: 'empresa', label: 'Empresa', render: emp }]} />
+    columnas={[{ key: 'nombre', label: 'Departamento / Área' }, { key: 'empresa', label: 'Empresa', render: emp }]} />
 }
 
 export function Empleados() {
@@ -43,7 +43,8 @@ export function Empleados() {
       { key: 'apellidos', label: 'Apellidos' },
       { key: 'codigo', label: 'No. de empleado' },
       { key: 'puesto', label: 'Puesto', sugerir: 'puestos' },
-      { key: 'departamento_id', label: 'Departamento', tipo: 'ref', ref: { tabla: 'departamentos', porEmpresa: true } },
+      { key: 'departamento_id', label: 'Departamento / Área', tipo: 'ref', ref: { tabla: 'departamentos', porEmpresa: true } },
+      { key: 'oficina', label: 'Oficina' },
       { key: 'email', label: 'Correo', tipo: 'email' },
       { key: 'telefono', label: 'Teléfono', tipo: 'tel' },
     ]}
@@ -51,11 +52,11 @@ export function Empleados() {
       { key: 'nombre', label: 'Nombre', render: f => nombreEmpleado(f as never) },
       { key: 'codigo', label: 'No.' },
       { key: 'puesto', label: 'Puesto' },
-      { key: 'depto', label: 'Departamento', render: f => (f.departamentos as { nombre?: string } | null)?.nombre ?? '—' },
+      { key: 'depto', label: 'Depto. / Área', render: f => (f.departamentos as { nombre?: string } | null)?.nombre ?? '—' },
       { key: 'empresa', label: 'Empresa', render: emp },
       { key: 'resg', label: 'Activos', render: f => <Link to={`/empleados/${f.id}/resguardo`} className="text-sm font-medium text-marca-oscuro hover:underline">Ver resguardo</Link> },
     ]}
-    buscarEn={['nombres', 'apellidos', 'codigo', 'puesto']} />
+    buscarEn={['nombres', 'apellidos', 'codigo', 'puesto', 'oficina']} />
 }
 
 export function Puestos() {
@@ -81,7 +82,7 @@ export function Puestos() {
 }
 
 export function Ubicaciones() {
-  return <Catalogo tabla="ubicaciones" titulo="Ubicaciones" sub="Obras, almacenes, oficinas y patios donde están los activos." porEmpresa
+  return <Catalogo tabla="ubicaciones" titulo="Ubicaciones" sub="Obras, almacenes, oficinas y campamentos donde están los activos." porEmpresa
     select="*,empresas(nombre),responsable:empleados(nombres,apellidos),cc:cc_id(clave,nombre)"
     campos={[
       { key: 'nombre', label: 'Nombre', requerido: true },
