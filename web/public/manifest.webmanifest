@@ -3,6 +3,7 @@
   "short_name": "Activos GF",
   "description": "Control de activos de Grupo Empresarial Firme",
   "lang": "es-MX",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

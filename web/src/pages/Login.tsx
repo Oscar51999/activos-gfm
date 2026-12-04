@@ -5,6 +5,7 @@ import { hayBiometria, caraActivada, entrarConCara } from '../lib/biometria'
 import { supabase, mensajeError } from '../lib/supabase'
 import { Aviso } from '../components/ui'
 import { LogoFirme } from '../components/Logo'
+import { SugerenciaInstalar } from '../components/Instalar'
 import LogoEmpresa from '../components/LogoEmpresa'
 
 type Modo = 'entrar' | 'registro' | 'recuperar'
@@ -120,6 +121,7 @@ export default function Login() {
             <p className="mt-4 font-mono text-[11px] uppercase tracking-[.22em] text-stone-500">Control de activos</p>
           </div>
 
+          <SugerenciaInstalar />
           <form onSubmit={enviar} className="rounded-2xl border border-stone-200 bg-panel p-6 sm:p-7">
             <div className="mb-5 flex items-center justify-between">
               <h1 className="text-lg font-semibold">{modo === 'entrar' ? 'Iniciar sesión' : modo === 'registro' ? 'Solicitar acceso' : 'Recuperar contraseña'}</h1>
