@@ -181,7 +181,8 @@ export function EmpleadoDetalle() {
             <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
               <p className="font-semibold">Tiene {acts.length} activo(s) a su cargo:</p>
               <ul className="mt-2 space-y-1 text-xs">{acts.map(a => <li key={a.id}><span className="font-mono">{a.codigo}</span> · {[a.marca, a.modelo].filter(Boolean).join(' ') || a.descripcion}</li>)}</ul>
-              <Link to={`/resguardos/nuevo?tipo=devolucion&activos=${acts.map(a => a.id).join(',')}`} className="btn-primario mt-3 !py-2 text-xs"><Undo2 size={14} />Registrar la devolución de todo</Link>
+              <div className="mt-3 flex flex-wrap gap-2"><Link to={`/empleados/${e.id}/salida`} className="btn-primario !py-2 text-xs"><Undo2 size={14} />Recibir el equipo y emitir carta de no adeudo</Link>
+                <Link to={`/resguardos/nuevo?tipo=devolucion&activos=${acts.map(a => a.id).join(',')}`} className="btn-sec !py-2 text-xs">Solo registrar la devolución</Link></div>
             </div>
           ) : <Aviso tipo="ok">No tiene activos pendientes de devolver.</Aviso>}
           <div className="grid gap-4 sm:grid-cols-2">

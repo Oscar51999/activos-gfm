@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { PenLine, Siren, Inbox, KeyRound, CalendarClock, UserRound, ShieldCheck, Boxes } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -7,6 +7,7 @@ import { fecha } from '../lib/hooks'
 import { Cargando, Modal, Vacio } from '../components/ui'
 import FotoActivo from '../components/FotoActivo'
 import ReportarFalla from '../components/ReportarFalla'
+import MisVehiculosKm from '../components/MisVehiculosKm'
 import { ESTATUS, type Estatus } from '../lib/supabase'
 
 type Mio = { id: string; codigo: string; qr: string; descripcion: string; serie: string | null; categoria: string; marca: string | null; modelo: string | null; ubicacion: string | null; estatus: Estatus
@@ -20,6 +21,7 @@ const hora = (s: string) => new Date(s).toLocaleString('es-MX', { weekday: 'shor
 /** Portal del empleado: su equipo, sus resguardos por firmar, reportar fallas y pedir equipo. Lo ve cualquier usuario ligado a un empleado. */
 export default function MisEquipos() {
   const { perfil } = useAuth()
+  const [sp] = useSearchParams()
   const [mios, setMios] = useState<Mio[] | null>(null)
   const [firmar, setFirmar] = useState<PorFirmar[]>([])
   const [lics, setLics] = useState<Lic[]>([])
@@ -56,6 +58,8 @@ export default function MisEquipos() {
           <Link to="/reservas" className="btn-primario"><CalendarClock size={16} />Reservar equipo</Link>
         </div>
       </div>
+
+      <MisVehiculosKm resaltar={sp.get('km') === '1'} />
 
       {firmar.length > 0 && (
         <section className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4">

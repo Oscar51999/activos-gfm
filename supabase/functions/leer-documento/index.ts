@@ -43,6 +43,11 @@ MUY IMPORTANTE — facturas de VEHÍCULOS (autos, camionetas, camiones, motos, c
 - "serie" = el NIV/VIN exacto. vehiculo.numero_motor = el número de motor. "descripcion" = tipo de unidad + marca + modelo (ej. "Camioneta pick-up Toyota Hilux").
 - Accesorios incluidos (tapetes, gato, llanta de refacción, kit de seguridad) van en "notas" de la unidad, no como equipos.`
 
+const ODOMETRO = `Es la foto del tablero de un vehículo. Lee el ODÓMETRO TOTAL (el kilometraje acumulado del vehículo).
+No uses el odómetro parcial (TRIP A/B), ni la velocidad, ni las RPM, ni la autonomía o rango (km restantes de combustible), ni la temperatura.
+Si el tablero muestra millas (mi/MILES), conviértelo a km y dilo en "nota".
+Devuelve SOLO JSON: {"km": 123456, "unidad": "km|mi", "confianza": "alta|media|baja", "nota": ""}. Si no se ve claro, "km": null.`
+
 type Eq = { descripcion?: string | null; marca?: string | null; modelo?: string | null; serie?: string | null; categoria?: string | null; notas?: string | null; vehiculo?: Record<string, unknown> | null }
 const VIN = /^[A-HJ-NPR-Z0-9]{17}$/
 /** Red de seguridad: si la IA partió una factura de vehículo en varios renglones, se juntan en una unidad por NIV. */
@@ -73,7 +78,7 @@ Deno.serve(async (req) => {
   try {
     const key = Deno.env.get('ANTHROPIC_API_KEY')
     if (!key) return json({ error: 'Falta configurar ANTHROPIC_API_KEY en los secretos de las funciones de Supabase.' }, 503)
-    const { archivo, nota } = await req.json() as { archivo?: string; nota?: string }
+    const { archivo, nota, modo } = await req.json() as { archivo?: string; nota?: string; modo?: string }
     const m = archivo?.match(/^data:(image\/(?:jpeg|png|webp|gif)|application\/pdf);base64,(.+)$/)
     if (!m) return json({ error: 'Manda el archivo como imagen (jpg, png, webp) o PDF.' }, 400)
     if (m[2].length > 14_000_000) return json({ error: 'El archivo es demasiado grande (máx. ~10 MB).' }, 413)
@@ -85,7 +90,7 @@ Deno.serve(async (req) => {
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model: Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-sonnet-4-5', max_tokens: 4000,
-        messages: [{ role: 'user', content: [bloque, { type: 'text', text: INSTRUCCIONES + (nota ? `\n\nNota de quien sube el documento: ${String(nota).slice(0, 500)}` : '') }] }],
+        messages: [{ role: 'user', content: [bloque, { type: 'text', text: modo === 'odometro' ? ODOMETRO : INSTRUCCIONES + (nota ? `\n\nNota de quien sube el documento: ${String(nota).slice(0, 500)}` : '') }] }],
       }),
     })
     if (!r.ok) return json({ error: `El servicio de lectura respondió ${r.status}.`, detalle: (await r.text()).slice(0, 300) }, 502)
@@ -94,6 +99,10 @@ Deno.serve(async (req) => {
     const j = texto.match(/\{[\s\S]*\}/)
     if (!j) return json({ error: 'No encontré equipos en el documento.', texto: texto.slice(0, 500) }, 422)
     const datos = JSON.parse(j[0])
+    if (modo === 'odometro') {
+      const km = Number(String(datos.km ?? '').replace(/[^\d.]/g, ''))
+      return json({ km: Number.isFinite(km) && km > 0 ? Math.round(km) : null, unidad: datos.unidad ?? 'km', confianza: datos.confianza ?? 'media', nota: datos.nota ?? null })
+    }
     if (!Array.isArray(datos.equipos)) datos.equipos = []
     datos.equipos = unirVehiculos(datos.equipos)
     for (const e of datos.equipos) {

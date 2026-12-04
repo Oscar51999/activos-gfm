@@ -37,6 +37,8 @@ import { FirmaRemota, ConfirmacionRemota } from './pages/Publicas'
 import Mantenimiento, { OrdenTrabajo } from './pages/Mantenimiento'
 import Almacen from './pages/Almacen'
 import AlmacenActivos from './pages/AlmacenActivos'
+import BajasConEquipo from './pages/BajasConEquipo'
+import CostoVehiculos from './pages/CostoVehiculos'
 import Solicitudes from './pages/Solicitudes'
 import Mapa from './pages/Mapa'
 import Inmuebles, { InmuebleDetalle } from './pages/Inmuebles'
@@ -173,6 +175,8 @@ function Rutas() {
         <Route path="confirmaciones" element={<Confirmaciones />} />
         <Route path="almacen" element={<Almacen />} />
         <Route path="almacen-activos" element={<AlmacenActivos />} />
+        <Route path="bajas-con-equipo" element={<BajasConEquipo />} />
+        <Route path="costo-vehiculos" element={<CostoVehiculos />} />
         <Route path="solicitudes" element={<Solicitudes />} />
         <Route path="mapa" element={<Mapa />} />
         <Route path="inmuebles" element={<Inmuebles />} />

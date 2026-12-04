@@ -12,6 +12,9 @@ import { LogoFirme } from '../components/Logo'
 import { PrestamoBadge, fechaCorta } from '../components/Prestamo'
 import EnviarEnlace, { urlPublica } from '../components/Enlace'
 
+/** Resguardos que ya venían firmados del ERP anterior (no hay imagen de firma). */
+const FIRMA_ANTERIOR = 'erp-anterior'
+
 type Linea = { activo_id: string; estado_fisico: string | null; fotos?: string[]; estatus_anterior: string
   activos: { codigo: string; descripcion: string; serie: string | null; numero_economico: string | null; marcas: { nombre: string } | null; modelos: { nombre: string } | null } | null
   resp_ant: { nombres: string; apellidos: string | null } | null; ubic_ant: { nombre: string } | null }
@@ -60,8 +63,8 @@ export default function MovimientoDetalle() {
     setM(mov)
     setLineas(((rl.data as unknown as Linea[]) ?? []).sort((a, b) => (a.activos?.codigo ?? '').localeCompare(b.activos?.codigo ?? '')))
     setFirmas({
-      recibe: mov.firma_recibe ? await urlFirmada(mov.firma_recibe) : undefined,
-      entrega: mov.firma_entrega ? await urlFirmada(mov.firma_entrega) : undefined,
+      recibe: mov.firma_recibe && mov.firma_recibe !== FIRMA_ANTERIOR ? await urlFirmada(mov.firma_recibe) : undefined,
+      entrega: mov.firma_entrega && mov.firma_entrega !== FIRMA_ANTERIOR ? await urlFirmada(mov.firma_entrega) : undefined,
     })
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -208,7 +211,7 @@ export default function MovimientoDetalle() {
         <div className="mt-10 grid grid-cols-2 gap-10">
           {[{ t: 'Entrega', n: m.entrega_nombre, f: firmas.entrega }, { t: 'Recibe', n: m.recibe_nombre || empleado, f: firmas.recibe }].map(x => (
             <div key={x.t} className="text-center">
-              <div className="flex h-24 items-end justify-center">{x.f ? <img src={x.f} alt={`Firma ${x.t}`} className="max-h-24" /> : null}</div>
+              <div className="flex h-24 items-end justify-center">{x.f ? <img src={x.f} alt={`Firma ${x.t}`} className="max-h-24" /> : m.firma_recibe === FIRMA_ANTERIOR ? <span className="pb-2 text-xs italic text-stone-500">Firmado en el ERP anterior</span> : null}</div>
               <div className="border-t border-tinta pt-1">
                 <p className="font-medium">{x.n || ' '}</p>
                 <p className="text-xs text-stone-500">{x.t}</p>

@@ -5,6 +5,7 @@ import {
   X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff, ScanFace, ClipboardList, PackageOpen,
 } from 'lucide-react'
 import { hayBiometria, esMovil, ofrecerCara, noOfrecerCara, activarCara } from '../lib/biometria'
+import { soportaPush, permisoPush, activarPush, refrescarPush, esIOS, instalada } from '../lib/push'
 import { useAuth, fotoPerfil } from '../lib/auth'
 import { aplicarTema, temaActual, type Tema } from '../lib/tema'
 import AsistenteFlotante from './AsistenteFlotante'
@@ -50,6 +51,7 @@ const grupos: { titulo: string; items: Entrada[] }[] = [
     { to: '/reportes', icono: Siren, texto: 'Reportes de falla', alerta: 'reportes' },
     { to: '/tickets', icono: Headset, texto: 'Mesa de ayuda' },
     { to: '/combustible', icono: Fuel, texto: 'Combustible' },
+    { to: '/costo-vehiculos', icono: Receipt, texto: 'Costo por vehículo' },
     { to: '/viajes', icono: Route, texto: 'Bitácora de viajes' },
     { to: '/huella-carbono', icono: Leaf, texto: 'Huella de carbono' },
     { to: '/licencias', icono: KeyRound, texto: 'Licencias y cuentas' },
@@ -123,7 +125,7 @@ function Instalar({ mini }: { mini: boolean }) {
   )
 }
 
-type Notis = { oc_por_autorizar: number; comp_por_revisar: number; sol_pendientes: number; propuestas: number; rh_por_registrar?: number; req_pendientes?: number; decisiones_error: number }
+type Notis = { oc_por_autorizar: number; comp_por_revisar: number; sol_pendientes: number; propuestas: number; rh_por_registrar?: number; req_pendientes?: number; decisiones_error: number; km_pendiente?: number; bajas_con_equipo?: number }
 /** Campana con lo que espera una decisión tuya (órdenes de compra, comprobaciones, solicitudes de recurso y propuestas de alta). */
 function Campana() {
   const loc = useLocation()
@@ -144,6 +146,8 @@ function Campana() {
     { k: n.propuestas, t: 'compras con equipo para dar de alta', to: '/compras?v=alta' },
     { k: n.rh_por_registrar ?? 0, t: 'incidencias de RH por registrar', to: '/incidencias' },
     { k: n.decisiones_error, t: 'decisiones que no llegaron a la app', to: '/compras' },
+    { k: n.bajas_con_equipo ?? 0, t: 'ex-empleados con equipo por recibir', to: '/bajas-con-equipo' },
+    { k: n.km_pendiente ?? 0, t: 'vehículo(s) tuyo(s) sin kilometraje esta semana', to: '/mis-equipos?km=1' },
   ].filter(x => x.k > 0)
   const total = items.reduce((s, x) => s + x.k, 0)
   return (
@@ -160,6 +164,31 @@ function Campana() {
               <span className="cifra min-w-[28px] rounded-md bg-marca/15 px-1.5 text-center font-semibold text-tinta">{x.k}</span><span className="min-w-0">{x.t}</span></Link>))}
         </div>
       )}
+    </div>
+  )
+}
+
+/** En el celular: ofrece activar los avisos (autorizaciones, km del vehículo, bajas…). Si ya dio permiso, renueva la suscripción en silencio. */
+function OfrecerAvisos() {
+  const [ver, setVer] = useState<'pedir' | 'ios' | null>(null)
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    if (!esMovil()) return
+    let no = false; try { no = localStorage.getItem('gfm.avisos.no') === '1' } catch { /* sin almacenamiento */ }
+    if (soportaPush() && permisoPush() === 'granted') { void refrescarPush(); return }
+    if (no) return
+    if (soportaPush() && permisoPush() === 'default') setVer('pedir')
+    else if (esIOS() && !instalada()) setVer('ios')
+  }, [])
+  if (!ver) return null
+  const cerrar = () => { try { localStorage.setItem('gfm.avisos.no', '1') } catch { /* sin almacenamiento */ } setVer(null) }
+  async function activar() { setMsg(''); try { const ok = await activarPush(); if (ok) setVer(null); else setMsg('No diste permiso. Lo puedes activar en los ajustes del navegador.') } catch (e) { setMsg((e as Error).message) } }
+  return (
+    <div className="no-print mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-marca/40 bg-marca/10 p-3 text-sm">
+      <Bell size={18} className="shrink-0 text-marca" />
+      <span className="min-w-0 flex-1">{ver === 'pedir' ? 'Recibe en este celular los avisos de lo que tienes que autorizar y el recordatorio del kilometraje.' : 'Para recibir avisos en iPhone, agrega la app a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí.'}{msg && <span className="block text-xs text-red-600">{msg}</span>}</span>
+      {ver === 'pedir' && <button className="btn-primario !py-1.5 text-xs" onClick={activar}>Activar avisos</button>}
+      <button className="btn-sec !py-1.5 text-xs" onClick={cerrar}>Ahora no</button>
     </div>
   )
 }
@@ -365,7 +394,7 @@ export default function Layout() {
         {versionNueva && <button onClick={() => location.reload()} className="no-print flex items-center justify-center gap-2 bg-marca px-4 py-1.5 text-sm font-medium text-[#120D04]"><RotateCw size={14} />Hay una versión nueva del sistema · toca aquí para actualizar</button>}
 
         <main className="flex-1 overflow-y-auto pb-24 lg:pb-0">
-          <div key={loc.pathname} className="mx-auto max-w-7xl animate-entrar p-4 sm:p-6 lg:p-8"><SugerenciaInstalar /><OfrecerCara />{loc.pathname !== '/viajes' && <ViajeActivo />}<ErrorBoundary key={loc.pathname + ':' + fresco}><Outlet /></ErrorBoundary><PieLegal className="mt-12 pb-24 lg:pb-2" /></div>
+          <div key={loc.pathname} className="mx-auto max-w-7xl animate-entrar p-4 sm:p-6 lg:p-8"><SugerenciaInstalar /><OfrecerCara /><OfrecerAvisos />{loc.pathname !== '/viajes' && <ViajeActivo />}<ErrorBoundary key={loc.pathname + ':' + fresco}><Outlet /></ErrorBoundary><PieLegal className="mt-12 pb-24 lg:pb-2" /></div>
         </main>
 
         {/* Barra inferior en móvil con botón central de escaneo */}

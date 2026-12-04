@@ -152,13 +152,13 @@ function RegistrarKm({ s, onCerrar, onListo }: { s: Servicio; onCerrar: () => vo
 }
 
 function ServicioHecho({ s, onCerrar, onListo }: { s: Servicio; onCerrar: () => void; onListo: () => void }) {
-  const [f, setF] = useState({ km: s.km_actual != null ? String(Math.round(s.km_actual)) : '', fecha: new Date().toISOString().slice(0, 10), nota: '' })
+  const [f, setF] = useState({ km: s.km_actual != null ? String(Math.round(s.km_actual)) : '', fecha: new Date().toISOString().slice(0, 10), nota: '', costo: '' })
   const [err, setErr] = useState(''); const [g, setG] = useState(false)
   async function guardar() {
     const val = Number(f.km)
     if (!f.km || !(val >= 0)) return setErr('Escribe el kilometraje con el que se hizo el servicio.')
     setG(true)
-    const { error } = await supabase.rpc('registrar_servicio_vehiculo', { p_activo: s.activo_id, p_km: val, p_fecha: f.fecha, p_nota: f.nota || null })
+    const { error } = await supabase.rpc('registrar_servicio_vehiculo', { p_activo: s.activo_id, p_km: val, p_fecha: f.fecha, p_nota: f.nota || null, p_costo: f.costo ? Number(f.costo.replace(/[$,\s]/g, '')) || null : null })
     setG(false)
     if (error) return setErr(mensajeError(error))
     onListo()
@@ -170,7 +170,8 @@ function ServicioHecho({ s, onCerrar, onListo }: { s: Servicio; onCerrar: () => 
         <div className="grid gap-3 sm:grid-cols-2">
           <Campo label="Kilometraje del servicio *"><input className="campo" type="number" inputMode="numeric" min="0" autoFocus value={f.km} onChange={e => setF({ ...f, km: e.target.value })} /></Campo>
           <Campo label="Fecha"><input className="campo" type="date" value={f.fecha} max={new Date().toISOString().slice(0, 10)} onChange={e => setF({ ...f, fecha: e.target.value })} /></Campo>
-          <Campo label="Qué se hizo / taller" className="sm:col-span-2"><input className="campo" value={f.nota} onChange={e => setF({ ...f, nota: e.target.value })} placeholder="Cambio de aceite y filtros en agencia…" /></Campo>
+          <Campo label="Costo ($)"><input className="campo" inputMode="decimal" placeholder="Opcional" value={f.costo} onChange={e => setF({ ...f, costo: e.target.value })} /></Campo>
+          <Campo label="Qué se hizo / taller"><input className="campo" value={f.nota} onChange={e => setF({ ...f, nota: e.target.value })} placeholder="Cambio de aceite y filtros en agencia…" /></Campo>
         </div>
         {err && <Aviso>{err}</Aviso>}
         <div className="flex justify-end gap-2"><button className="btn-sec" onClick={onCerrar}>Cancelar</button><button className="btn-primario" disabled={g} onClick={guardar}><Check size={15} />{g ? 'Guardando…' : 'Guardar'}</button></div>

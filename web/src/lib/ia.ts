@@ -49,3 +49,16 @@ export async function leerDocumento(archivo: File, nota?: string): Promise<Docum
   if ((data as { error?: string })?.error) throw new Error((data as { error: string }).error)
   return { ...(data as DocumentoLeido), vista: esPdf ? undefined : datos }
 }
+
+/** Foto del tablero → kilometraje del odómetro (lo lee la IA; siempre se confirma antes de guardar). */
+export async function leerOdometro(archivo: File): Promise<{ km: number | null; unidad?: string; confianza?: string; nota?: string | null }> {
+  const archivoDatos = await fotoProducto(archivo, 1600)
+  const { data, error } = await supabase.functions.invoke('leer-documento', { body: { archivo: archivoDatos, modo: 'odometro' } })
+  if (error) {
+    let msg = error.message
+    try { const b = await (error as { context?: Response }).context?.json(); if (b?.error) msg = b.error } catch { /* sin detalle */ }
+    throw new Error(msg)
+  }
+  if ((data as { error?: string })?.error) throw new Error((data as { error: string }).error)
+  return data as { km: number | null }
+}

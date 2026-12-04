@@ -926,6 +926,14 @@ export function instalarDemo(base: string) {
       }
       return json([])
     }
+    if (path.startsWith('/rest/v1/rpc/mis_vehiculos_km')) return json(db.activos.filter(a => a.responsable_id === 'em1' && /veh/i.test(String(byId(db, 'categorias', a.categoria_id)?.nombre))).slice(0, 2).map((a, i) => ({ activo_id: a.id, codigo: a.codigo, descripcion: a.descripcion, marca: byId(db, 'marcas', a.marca_id)?.nombre ?? null, modelo: byId(db, 'modelos', a.modelo_id)?.nombre ?? null, placa: 'CF-20773', km_actual: i ? null : 48250, km_fecha: i ? null : hace(9), dias_sin_km: i ? null : 9 })))
+    if (path.startsWith('/rest/v1/rpc/registrar_km_vehiculo')) return json(null)
+    if (path.startsWith('/rest/v1/rpc/bajas_con_equipo')) return json([{ empleado_id: 'em3', nombre: 'Karmina López', empresa: 'Firme México', fecha_baja: hace(3).slice(0, 10), motivo: 'Renuncia', activos: 2, detalle: 'ACT-000003 Laptop Dell · ACT-000011 Monitor LG' }])
+    if (path.startsWith('/rest/v1/rpc/precios_combustible')) return json({ gasolina: 24.5, diesel: 26 })
+    if (path.startsWith('/rest/v1/rpc/push_clave_publica')) return json(null)
+    if (path.startsWith('/rest/v1/rpc/costo_vehiculos')) return json(db.activos.filter(a => /veh/i.test(String(byId(db, 'categorias', a.categoria_id)?.nombre))).map((a, i) => { const km = [3200, 5400, 900, 2100][i % 4], lts = km / [11, 9, 6, 10][i % 4], gas = Math.round(lts * 24.5), serv = i % 3 === 0 ? 4800 : 0
+      return { activo_id: a.id, codigo: a.codigo, descripcion: a.descripcion, marca: byId(db, 'marcas', a.marca_id)?.nombre ?? null, modelo: byId(db, 'modelos', a.modelo_id)?.nombre ?? null, placa: null, empresa: 'Firme México', responsable: nombre(byId(db, 'empleados', a.responsable_id)),
+        km_recorridos: km, litros: Math.round(lts * 10) / 10, gasto_combustible: gas, combustible_estimado: i % 2 === 0, gasto_servicios: serv || null, servicios: serv ? 1 : 0, costo_total: gas + serv, costo_km: Math.round((gas + serv) / km * 100) / 100, km_litro: Math.round(km / lts * 10) / 10 } }))
     if (path.startsWith('/rest/v1/rpc/servicio_regla')) return json({ km: 10000, dias: 180 })
     if (path.startsWith('/rest/v1/rpc/registrar_servicio_vehiculo')) return json('ok')
     if (path.startsWith('/rest/v1/rpc/tipo_equipo_por_qr')) {
@@ -1061,7 +1069,7 @@ export function instalarDemo(base: string) {
       Object.assign(v, { fin: new Date().toISOString(), km_fin: body.p_km, estado: 'terminado', notas: body.p_notas }); return json({ km_gps: v.km_gps })
     }
     if (path.startsWith('/rest/v1/rpc/viaje_cancelar')) { const v = byId(db, 'viajes', body.p_viaje); if (v) Object.assign(v, { estado: 'cancelado', fin: new Date().toISOString() }); return json(null) }
-    if (path.startsWith('/rest/v1/rpc/mis_notificaciones')) return json({ oc_por_autorizar: db.compras_oc.filter(o => o.estado === 'por_autorizar').length, comp_por_revisar: db.compras_gastos.filter(g => g.tipo === 'comprobacion' && ['recibida', 'revision'].includes(String(g.estado))).length, sol_pendientes: db.compras_gastos.filter(g => g.tipo === 'solicitud' && g.estado === 'pendiente').length, propuestas: db.propuestas_alta.filter(p => p.estado === 'pendiente').length, req_pendientes: db.compras_requisiciones.filter(q => q.estado === 'pendiente').length, rh_por_registrar: db.rh_incidencias.filter(i => i.estado === 'autorizada_jefe').length, decisiones_error: 0 })
+    if (path.startsWith('/rest/v1/rpc/mis_notificaciones')) return json({ oc_por_autorizar: db.compras_oc.filter(o => o.estado === 'por_autorizar').length, comp_por_revisar: db.compras_gastos.filter(g => g.tipo === 'comprobacion' && ['recibida', 'revision'].includes(String(g.estado))).length, sol_pendientes: db.compras_gastos.filter(g => g.tipo === 'solicitud' && g.estado === 'pendiente').length, propuestas: db.propuestas_alta.filter(p => p.estado === 'pendiente').length, req_pendientes: db.compras_requisiciones.filter(q => q.estado === 'pendiente').length, rh_por_registrar: db.rh_incidencias.filter(i => i.estado === 'autorizada_jefe').length, decisiones_error: 0, km_pendiente: 1, bajas_con_equipo: 1 })
     if (path.startsWith('/rest/v1/rpc/compras_sincronizar')) return json({ oc: 'demo', comp: 'demo' })
     if (path.startsWith('/rest/v1/rpc/compras_estado_enlace')) return json({ oc_ultimo: new Date().toISOString().replace('T', ' ') + ' · 2 registro(s)', comp_ultimo: null })
     if (path.startsWith('/rest/v1/rpc/compras_decidir')) {

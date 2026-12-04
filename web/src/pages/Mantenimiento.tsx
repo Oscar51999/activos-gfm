@@ -17,7 +17,7 @@ type Prog = { plan_id: string; plan: string; disparo: Disparo; intervalo: number
   fecha_ultimo: string | null; lectura_ultimo: number | null; lectura_actual: number | null; proxima_fecha: string | null; proxima_lectura: number | null; restante: number; estado: 'vencido' | 'proximo' | 'ok'; ot_abierta: string | null; ot_folio: string | null }
 type OT = { id: string; folio: string; activo_id: string; empresa_id: string; tipo: 'preventivo' | 'correctivo'; plan_id: string | null; reporte_id: string | null; titulo: string; descripcion: string | null
   prioridad: 'baja' | 'media' | 'alta'; estatus: EstatusOT; proveedor_id: string | null; responsable: string | null; fecha_programada: string | null; fecha_inicio: string | null; fecha_fin: string | null
-  lectura: number | null; checklist: { tarea: string; hecho: boolean }[]; fotos_antes: string[]; fotos_despues: string[]; refacciones: string | null; notas_cierre: string | null; created_at: string; dano_id?: string | null; causa_id?: string | null; accion_id?: string | null; paro?: boolean
+  lectura: number | null; costo?: number | null; checklist: { tarea: string; hecho: boolean }[]; fotos_antes: string[]; fotos_despues: string[]; refacciones: string | null; notas_cierre: string | null; created_at: string; dano_id?: string | null; causa_id?: string | null; accion_id?: string | null; paro?: boolean
   activos?: { codigo: string; descripcion: string; estatus: Estatus; responsable_id: string | null; foto_principal: string | null; modelos: { nombre: string; foto_path: string | null } | null; marcas: { nombre: string } | null; categorias: { nombre: string } | null } | null
   proveedores?: { nombre: string } | null }
 type Plan = { id: string; nombre: string; modelo_id: string | null; activo_id: string | null; disparo: Disparo; intervalo: number; avisar_antes: number; tareas: string[]; activo: boolean
@@ -280,7 +280,7 @@ export function OrdenTrabajo() {
   const { puedeResguardar, puedeEditar } = useAuth()
   const [o, setO] = useState<OT | null>(null)
   const [cerrar, setCerrar] = useState(false)
-  const [fc, setFc] = useState({ lectura: '', refacciones: '', notas: '', dano_id: '', causa_id: '', accion_id: '', paro: true })
+  const [fc, setFc] = useState({ lectura: '', costo: '', refacciones: '', notas: '', dano_id: '', causa_id: '', accion_id: '', paro: true })
   const { items: codigos } = useLista('codigos_falla', 'id,nombre,grupo,codigo', 'codigo')
   const [error, setError] = useState('')
   const inAntes = useRef<HTMLInputElement>(null), inDesp = useRef<HTMLInputElement>(null)
@@ -299,7 +299,7 @@ export function OrdenTrabajo() {
     if (puedeEditar && o!.activos && ['disponible', 'asignado'].includes(o!.activos.estatus)) { await supabase.from('activos').update({ estatus: 'mantenimiento' }).eq('id', o!.activo_id); cargar() }
   }
   async function terminar() {
-    const ok = await guardar({ estatus: 'terminada', fecha_fin: new Date().toISOString(), lectura: fc.lectura ? Number(fc.lectura) : null, refacciones: fc.refacciones.trim() || null, notas_cierre: fc.notas.trim() || null, dano_id: fc.dano_id || null, causa_id: fc.causa_id || null, accion_id: fc.accion_id || null, paro: fc.paro })
+    const ok = await guardar({ estatus: 'terminada', fecha_fin: new Date().toISOString(), lectura: fc.lectura ? Number(fc.lectura) : null, costo: fc.costo ? Number(fc.costo.replace(/[$,\s]/g, '')) || null : null, refacciones: fc.refacciones.trim() || null, notas_cierre: fc.notas.trim() || null, dano_id: fc.dano_id || null, causa_id: fc.causa_id || null, accion_id: fc.accion_id || null, paro: fc.paro })
     if (!ok) return
     if (fc.lectura) await supabase.from('lecturas').insert({ activo_id: o!.activo_id, empresa_id: o!.empresa_id, tipo: tipoLect, valor: Number(fc.lectura), origen: 'orden', nota: o!.folio })
     if (puedeEditar && o!.activos?.estatus === 'mantenimiento') {
@@ -400,6 +400,7 @@ export function OrdenTrabajo() {
         <div className="space-y-4">
           {hechos < o.checklist.length && <Aviso tipo="info">Faltan {o.checklist.length - hechos} tarea(s) del checklist por marcar.</Aviso>}
           <Campo label={tipoLect === 'km' ? 'Kilometraje al terminar' : 'Horómetro al terminar'}><input type="number" min="0" step="0.1" className="campo" value={fc.lectura} onChange={e => setFc({ ...fc, lectura: e.target.value })} /></Campo>
+          <Campo label="Costo total del servicio ($)"><input className="campo" inputMode="decimal" placeholder="Opcional · mano de obra y refacciones" value={fc.costo} onChange={e => setFc({ ...fc, costo: e.target.value })} /></Campo>
           <div className="grid gap-3 sm:grid-cols-3">
             {([['dano_id', 'dano', '¿Qué falló?'], ['causa_id', 'causa', '¿Por qué?'], ['accion_id', 'accion', '¿Qué se hizo?']] as const).map(([k, g, t]) => (
               <Campo key={k} label={t}><select className="campo" value={fc[k]} onChange={e => setFc({ ...fc, [k]: e.target.value })}><option value="">—</option>{codigos.filter(c => c.grupo === g).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></Campo>
