@@ -26,7 +26,8 @@ export function buscarProducto<T extends { nombre: string; marcas?: { nombre: st
   return candidatos.find(p => !ma || norm(p.marcas?.nombre) === ma) ?? (ma ? null : candidatos[0] ?? null)
 }
 
-export type EquipoLeido = { descripcion: string | null; marca: string | null; modelo: string | null; serie: string | null; numero_economico: string | null; placa: string | null; categoria: string | null; cantidad: number | null; notas: string | null }
+export type EquipoLeido = { descripcion: string | null; marca: string | null; modelo: string | null; serie: string | null; numero_economico: string | null; placa: string | null; categoria: string | null; cantidad: number | null; notas: string | null
+  vehiculo?: { anio?: number | null; color?: string | null; numero_motor?: string | null; version?: string | null; cilindros?: number | null; transmision?: string | null; combustible?: string | null } | null }
 export type DocumentoLeido = {
   tipo_documento: string | null; empresa: { razon_social: string | null; rfc: string | null } | null; proveedor: { nombre: string | null; rfc: string | null } | null
   folio: string | null; fecha: string | null; equipos: EquipoLeido[]; observaciones: string | null; confianza?: 'alta' | 'media' | 'baja'

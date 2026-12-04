@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Sparkles, FileUp, Camera, Loader2, Check, Trash2, Plus, Search, UserRound, Tags, PenLine, ChevronLeft, FileText, Warehouse, RotateCcw, Wand2 } from 'lucide-react'
-import { leerDocumento, type DocumentoLeido } from '../lib/ia'
+import { leerDocumento, type DocumentoLeido, type EquipoLeido } from '../lib/ia'
 import { leerArchivo } from '../lib/lector'
 import { faltanParaAsignar } from '../lib/requisitos'
 import { supabase, mensajeError } from '../lib/supabase'
@@ -9,7 +9,7 @@ import { useAuth } from '../lib/auth'
 import { nombreEmpleado } from '../lib/hooks'
 import { Aviso, Campo } from '../components/ui'
 
-type Renglon = { k: number; incluir: boolean; descripcion: string; marca: string; modelo: string; serie: string; eco: string; placa: string; categoria_id: string; cantidad: number }
+type Renglon = { k: number; incluir: boolean; descripcion: string; marca: string; modelo: string; serie: string; eco: string; placa: string; categoria_id: string; cantidad: number; notas?: string | null; vehiculo?: EquipoLeido['vehiculo'] }
 type Empleado = { id: string; nombres: string; apellidos: string | null; puesto: string | null; empresa_id: string; empresas: { nombre: string; nombre_corto: string | null } | null }
 type Empresa = { id: string; nombre: string; nombre_corto: string | null; rfc: string | null; razon_social: string | null }
 type Cat = { id: string; nombre: string; es_vehiculo: boolean }
@@ -66,8 +66,9 @@ export default function AltaInteligente() {
   function cargar(d: DocumentoLeido & { vista?: string; rfcs?: string[] }, f: File, metodo: string) {
     let k = 0
     const fs: Renglon[] = d.equipos.map(e => ({
-      k: k++, incluir: true, descripcion: e.descripcion ?? [e.marca, e.modelo].filter(Boolean).join(' '), marca: e.marca ?? '', modelo: e.modelo ?? '',
+      k: k++, incluir: true, descripcion: e.descripcion ?? [e.marca, e.modelo].filter(Boolean).join(' '), marca: (e.marca ?? '').toUpperCase(), modelo: (e.modelo ?? '').toUpperCase(),
       serie: e.serie ?? '', eco: e.numero_economico ?? '', placa: e.placa ?? '', categoria_id: categoriaDe(e.categoria, cats), cantidad: Math.max(1, Math.min(200, Number(e.cantidad) || 1)),
+      notas: e.notas ?? null, vehiculo: e.vehiculo ?? null,
     }))
     setDoc({ ...d, nombre: f.name, metodo }); setFilas(fs); setEmpresa(empresaDe(d, empresas))
     if (!fs.length) setError('No encontré equipos en el archivo. Agrégalos a mano abajo, prueba con el XML de la factura o con “Leer con IA”.')
@@ -121,20 +122,25 @@ export default function AltaInteligente() {
         modelos.push(data as { id: string; nombre: string; marca_id: string }); return (data as { id: string }).id
       }
       const origen = [doc ? TIPO_DOC[doc.tipo_documento ?? ''] ?? 'Documento' : null, doc?.folio, doc?.proveedor?.nombre, doc?.fecha].filter(Boolean).join(' · ')
-      const nuevos: Record<string, unknown>[] = [], placas: (string | null)[] = []
+      const nuevos: Record<string, unknown>[] = [], placas: (string | null)[] = [], datosVeh: Renglon['vehiculo'][] = []
       for (const f of incluidos) {
         const ma = await marcaId(f.marca), mo = await modeloId(f.modelo, ma, f)
         const n = f.serie.trim() ? 1 : f.cantidad
         for (let i = 0; i < n; i++) {
           nuevos.push({ empresa_id: empresaFinal, categoria_id: f.categoria_id, marca_id: ma, modelo_id: mo, descripcion: f.descripcion.trim(),
-            serie: f.serie.trim() || null, numero_economico: f.eco.trim() || null, notas: origen ? `Alta inteligente desde ${origen}` : 'Alta inteligente' })
-          placas.push(f.placa.trim() || null)
+            serie: f.serie.trim() || null, numero_economico: f.eco.trim() || null, notas: [origen ? `Alta inteligente desde ${origen}` : 'Alta inteligente', f.notas].filter(Boolean).join('. ') })
+          placas.push(f.placa.trim() || null); datosVeh.push(f.vehiculo ?? null)
         }
       }
       const { data, error } = await supabase.from('activos').insert(nuevos).select('id,codigo')
       if (error) throw error
       const creados = (data as { id: string; codigo: string }[]) ?? []
-      const conPlaca = creados.map((c, i) => ({ activo_id: c.id, placa: placas[i] })).filter(x => x.placa)
+      const conPlaca = creados.map((c, i) => {
+        const v = datosVeh[i] ?? {}
+        const fila: Record<string, unknown> = { activo_id: c.id, placa: placas[i] }
+        for (const [k, val] of Object.entries(v)) if (val != null && val !== '') fila[k] = k === 'anio' && (Number(val) < 1950 || Number(val) > 2100) ? null : val
+        return fila
+      }).filter(x => Object.values(x).filter(Boolean).length > 1)
       if (conPlaca.length) await supabase.from('activo_vehiculo').upsert(conPlaca, { onConflict: 'activo_id' })
       let mov: string | null = null
       if (emp) {

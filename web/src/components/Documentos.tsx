@@ -10,6 +10,9 @@ export const TIPOS_DOC: Record<string, { texto: string; icono: typeof File; venc
   poliza_seguro: { texto: 'Póliza de seguro', icono: ShieldCheck, vence: true, para: 'activo+inmueble', basico: true },
   tarjeta_circulacion: { texto: 'Tarjeta de circulación', icono: Car, vence: true, para: 'vehiculo' },
   verificacion: { texto: 'Verificación', icono: BadgeCheck, vence: true, para: 'vehiculo' },
+  revista_vehicular: { texto: 'Revista vehicular', icono: BadgeCheck, vence: true, para: 'vehiculo' },
+  tenencia: { texto: 'Tenencia / refrendo', icono: Receipt, vence: true, para: 'vehiculo' },
+  alta_placas: { texto: 'Alta de placas', icono: Car, vence: false, para: 'vehiculo' },
   calibracion: { texto: 'Certificado de calibración', icono: Gauge, vence: true, para: 'activo' },
   garantia: { texto: 'Garantía', icono: Award, vence: true, para: 'activo' },
   arrendamiento: { texto: 'Contrato de arrendamiento', icono: FileSignature, vence: true, para: 'activo+inmueble' },
@@ -103,7 +106,7 @@ export function DocumentosPanel({ empresaId, activoId, empleadoId, inmuebleId, e
         </div>
       </div>
       {!docs ? null : vigentes.length === 0 ? (
-        <Vacio titulo="Sin documentos" texto={inmuebleId ? 'Empieza por la escritura, el predial y el uso de suelo.' : activoId ? (esVehiculo ? 'Agrega póliza, tarjeta de circulación y verificación para recibir avisos antes de que venzan.' : 'Agrega garantía, póliza o certificado de calibración.') : 'Agrega su licencia de manejo o certificaciones.'} />
+        <Vacio titulo="Sin documentos" texto={inmuebleId ? 'Empieza por la escritura, el predial y el uso de suelo.' : activoId ? (esVehiculo ? 'Sube aquí la factura, póliza, tarjeta de circulación, revista vehicular, tenencia y verificación; te aviso antes de que venzan.' : 'Agrega garantía, póliza o certificado de calibración.') : 'Agrega su licencia de manejo o certificaciones.'} />
       ) : (
         <ul className="space-y-2">
           {vigentes.map(d => <FilaDoc key={d.id} d={d} puedeEditar={puedeEditar} onRenovar={() => setModal({ doc: d, renovar: true })} onEditar={() => setModal({ doc: d })} />)}

@@ -19,7 +19,8 @@ Devuelve SOLO un objeto JSON (sin texto antes ni después) con esta forma; usa n
   "folio": "", "fecha": "AAAA-MM-DD",
   "equipos": [
     {"descripcion": "", "marca": "", "modelo": "", "serie": "", "numero_economico": "", "placa": "",
-     "categoria": "", "cantidad": 1, "notas": ""}
+     "categoria": "", "cantidad": 1, "notas": "",
+     "vehiculo": {"anio": 2024, "color": "", "numero_motor": "", "version": "", "cilindros": 4, "transmision": "", "combustible": ""}}
   ],
   "observaciones": "", "confianza": "alta|media|baja"
 }
@@ -30,7 +31,42 @@ Reglas:
 - "serie": S/N, número de serie, IMEI o VIN (vehículos). Cópialo exacto.
 - "categoria": una de: Vehículos, Maquinaria pesada, Herramienta, Equipo de cómputo, Equipo de comunicación, Equipo de topografía, Equipo menor, Mobiliario.
 - "descripcion": nombre corto en español de qué es (ej. "Laptop 14 pulgadas", "Camioneta pick-up doble cabina", "Estación total").
-- "modelo": el modelo comercial (ej. "ThinkPad E14 Gen 5", "Hilux 2024", "TS07"). "marca": solo la marca (ej. "Lenovo", "Toyota", "Leica").`
+- "modelo": el modelo comercial (ej. "THINKPAD E14 GEN 5", "HILUX DOBLE CABINA", "TS07"). "marca": solo la marca (ej. "LENOVO", "TOYOTA", "LEICA"). Marca y modelo SIEMPRE en MAYÚSCULAS.
+- "vehiculo": solo para vehículos y maquinaria con motor; en lo demás pon null.
+
+MUY IMPORTANTE — facturas de VEHÍCULOS (autos, camionetas, camiones, motos, cuatrimotos):
+- Una factura de vehículo describe UNA unidad por cada NIV/VIN (número de serie de 17 caracteres). Los renglones MARCA, MODELO, LÍNEA,
+  VERSIÓN, COLOR, MOTOR, CILINDROS, PUERTAS, TRANSMISIÓN, COMBUSTIBLE, CLAVE VEHICULAR, REPUVE, PEDIMENTO, ADUANA, etc. son DATOS de esa
+  misma unidad: NUNCA los conviertas en equipos separados. Si hay un solo NIV, "equipos" debe tener exactamente 1 elemento.
+- En las facturas mexicanas "MODELO" casi siempre es el AÑO (ej. 2025): ponlo en vehiculo.anio, no en "modelo".
+  En "modelo" pon la línea/submarca/versión comercial (ej. "NP300 FRONTIER SE", "HILUX DOBLE CABINA SR", "RAV4 HYBRID LIMITED").
+- "serie" = el NIV/VIN exacto. vehiculo.numero_motor = el número de motor. "descripcion" = tipo de unidad + marca + modelo (ej. "Camioneta pick-up Toyota Hilux").
+- Accesorios incluidos (tapetes, gato, llanta de refacción, kit de seguridad) van en "notas" de la unidad, no como equipos.`
+
+type Eq = { descripcion?: string | null; marca?: string | null; modelo?: string | null; serie?: string | null; categoria?: string | null; notas?: string | null; vehiculo?: Record<string, unknown> | null }
+const VIN = /^[A-HJ-NPR-Z0-9]{17}$/
+/** Red de seguridad: si la IA partió una factura de vehículo en varios renglones, se juntan en una unidad por NIV. */
+function unirVehiculos(eqs: Eq[]): Eq[] {
+  const conVin = eqs.filter(e => VIN.test(String(e.serie ?? '').replace(/\s+/g, '').toUpperCase()))
+  const vehic = eqs.some(e => /veh[ií]culo/i.test(String(e.categoria ?? ''))) || conVin.length > 0
+  if (!vehic || eqs.length < 2) return eqs
+  const vins = [...new Set(conVin.map(e => String(e.serie).replace(/\s+/g, '').toUpperCase()))]
+  const sueltos = eqs.filter(e => !conVin.includes(e))
+  // solo se juntan los renglones sin serie que parecen datos del vehículo (o de la misma marca / categoría)
+  const datos = sueltos.filter(e => /veh[ií]culo/i.test(String(e.categoria ?? '')) || !e.categoria || (conVin[0] && e.marca && conVin[0].marca && String(e.marca).toUpperCase() === String(conVin[0].marca).toUpperCase()))
+  const otros = sueltos.filter(e => !datos.includes(e))
+  if (!datos.length) return eqs
+  const extra = datos.map(e => [e.descripcion, e.modelo, e.notas].filter(Boolean).join(' ')).filter(Boolean).join(' · ').slice(0, 400)
+  if (!vins.length) { // sin NIV: todo es una sola unidad
+    const base = { ...datos[0] }
+    for (const e of datos.slice(1)) { base.marca ??= e.marca; base.modelo ??= e.modelo; base.vehiculo ??= e.vehiculo }
+    base.notas = [base.notas, extra].filter(Boolean).join(' · ').slice(0, 500) || null
+    return [base, ...otros]
+  }
+  const unidades = vins.map(v => conVin.find(e => String(e.serie).replace(/\s+/g, '').toUpperCase() === v)!)
+  if (unidades.length === 1) unidades[0].notas = [unidades[0].notas, extra].filter(Boolean).join(' · ').slice(0, 500) || null
+  return [...unidades, ...otros]
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
@@ -59,6 +95,12 @@ Deno.serve(async (req) => {
     if (!j) return json({ error: 'No encontré equipos en el documento.', texto: texto.slice(0, 500) }, 422)
     const datos = JSON.parse(j[0])
     if (!Array.isArray(datos.equipos)) datos.equipos = []
+    datos.equipos = unirVehiculos(datos.equipos)
+    for (const e of datos.equipos) {
+      if (e.marca) e.marca = String(e.marca).trim().toUpperCase()
+      if (e.modelo) e.modelo = String(e.modelo).trim().toUpperCase()
+      if (e.serie) e.serie = String(e.serie).replace(/\s+/g, '').toUpperCase()
+    }
     return json(datos)
   } catch (e) {
     return json({ error: (e as Error).message }, 500)

@@ -106,12 +106,58 @@ function leerCFDI(xml: string): Lectura {
   }
 }
 
+
+// ───────────── Factura de vehículo: TODO el documento es UNA unidad por NIV ─────────────
+// En las facturas de autos cada dato viene en su renglón (MARCA, MODELO, COLOR, MOTOR, NIV…); no son equipos distintos.
+const ETIQUETAS_VEH = ['MARCA', 'SUBMARCA', 'L[IÍ]NEA', 'VERSI[OÓ]N', 'MODELO', 'A[ÑN]O MODELO', 'A[ÑN]O', 'COLOR(?: EXTERIOR)?', 'COLOR INTERIOR', 'N[UÚ]M(?:ERO|\\.)? ?DE ?MOTOR', 'NO\\.? ?(?:DE )?MOTOR', 'MOTOR',
+  'N[UÚ]M(?:ERO|\\.)? ?DE ?SERIE', 'NO\\.? ?(?:DE )?SERIE', 'SERIE', 'NIV', 'VIN', 'CILINDROS', 'TRANSMISI[OÓ]N', 'COMBUSTIBLE', 'PUERTAS', 'CLASE', 'TIPO', 'CAPACIDAD', 'REPUVE', 'PLACAS?',
+  'CLAVE VEHICULAR', 'PEDIMENTO', 'ADUANA', 'KILOMETRAJE', 'CANTIDAD', 'UNIDAD', 'PRECIO', 'IMPORTE', 'VALOR UNITARIO', 'DESCRIPCI[OÓ]N']
+const RE_FIN_VEH = new RegExp(`\\s(?:${ETIQUETAS_VEH.join('|')})\\s*[:.#\\-]`, 'i')
+function campoVeh(T: string, etiquetas: string): string | null {
+  const m = new RegExp(`(?:^|[\\s,;|])(?:${etiquetas})\\s*[:.#\\-]\\s*([^\\n]{1,60})`, 'i').exec(T)
+    ?? new RegExp(`(?:^|\\n)\\s*(?:${etiquetas})\\s+([^\\n]{1,60})`, 'i').exec(T)   // "Marca Nissan" en su propio renglón
+  if (!m) return null
+  const v = limpiar(m[1].split(RE_FIN_VEH)[0]).replace(/[,;|]+$/, '').slice(0, 40)
+  return v && !/^(N\/?A|S\/?N|SIN|-+)$/i.test(v) ? v : null
+}
+export function vehiculosDeTexto(texto: string): EquipoLeido[] | null {
+  const T = texto.toUpperCase()
+  const pistas = [/VEH[IÍ]CULO|AUTOM[OÓ]VIL|CAMIONETA|PICK ?UP|CHASIS|CAMI[OÓ]N|TRACTOCAMI[OÓ]N|MOTOCICLETA|CUATRIMOTO/, /\bNIV\b|\bVIN\b|REPUVE|CLAVE VEHICULAR/, /MOTOR/, /CILINDROS|TRANSMISI[OÓ]N|PUERTAS|COMBUSTIBLE/]
+    .filter(re => re.test(T)).length
+  const etiquetados = [...T.matchAll(/(?:\bNIV\b|\bVIN\b|N[UÚ]M(?:ERO|\.)?\s*DE\s*SERIE|NO\.?\s*(?:DE\s*)?SERIE|\bSERIE\b)\s*[:#.\-]?\s*([A-HJ-NPR-Z0-9]{17})\b/g)].map(m => m[1])
+  const sueltos = [...T.matchAll(RE_VIN)].map(m => m[1]).filter(v => /\d/.test(v) && /[A-Z]/.test(v) && /^[A-HJ-NPR-Z0-9]{3}/.test(v) && /\d{4,}$/.test(v))
+  const vins = [...new Set(etiquetados.length ? etiquetados : sueltos)]
+  if (pistas < 2 && !(pistas >= 1 && vins.length)) return null
+  const marca = (() => { const c = campoVeh(T, 'MARCA'); const m = marcaEn(c ?? '') ?? marcaEn(T); return (m ?? c)?.toUpperCase() ?? null })()
+  const linea = campoVeh(T, 'SUBMARCA|L[IÍ]NEA|VERSI[OÓ]N')
+  const modeloTxt = campoVeh(T, 'MODELO')
+  const anio = campoVeh(T, 'A[ÑN]O MODELO|A[ÑN]O')?.match(/\b(19|20)\d{2}\b/)?.[0] ?? modeloTxt?.match(/^\s*((?:19|20)\d{2})\b/)?.[1] ?? null
+  const desdeDescripcion = (() => { // renglón debajo de "Descripción", o lo que sigue a la marca en el mismo renglón
+    const ls = T.split(/\n/).map(limpiar); const i = ls.findIndex(l => /^DESCRIPCI[OÓ]N\b/.test(l))
+    if (i >= 0 && ls[i + 1] && !RE_FIN_VEH.test(' ' + ls[i + 1]) && /[A-Z]{2}/.test(ls[i + 1])) return ls[i + 1].replace(/^\d+\s+\S+\s+\d+\s+/, '').replace(/\s[\d,]+\.\d{2}.*$/, '')
+    if (marca) { const r = new RegExp(`${marca.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&')}[ \\t]+([A-Z0-9][A-Z0-9\\-]*(?:[ \\t]+[A-Z0-9][A-Z0-9\\-]*){0,2})`).exec(T); if (r && !/^(MODELO|LINEA|COLOR|NIV)/.test(r[1])) return r[1] }
+    return null
+  })()
+  const modelo = (linea ?? (modeloTxt && !/^(19|20)\d{2}$/.test(modeloTxt.trim()) ? modeloTxt : null) ?? desdeDescripcion)?.replace(/\b(19|20)\d{2}\b/, '').replace(/\s+/g, ' ').trim().slice(0, 40) || null
+  const color = campoVeh(T, 'COLOR(?: EXTERIOR)?'), motor = campoVeh(T, 'N[UÚ]M(?:ERO|\\.)? ?DE ?MOTOR|NO\\.? ?(?:DE )?MOTOR|MOTOR')
+  const clase = campoVeh(T, 'CLASE|TIPO DE VEH[IÍ]CULO|TIPO'), placa = T.match(RE_PLACA)?.[1] ?? null
+  const cil = campoVeh(T, 'CILINDROS'), trans = campoVeh(T, 'TRANSMISI[OÓ]N'), comb = campoVeh(T, 'COMBUSTIBLE'), repuve = campoVeh(T, 'REPUVE')
+  const tipoTxt = clase && /[A-Z]{4}/.test(clase) && !/^\d/.test(clase) ? clase : /CAMIONETA|PICK ?UP/.test(T) ? 'Camioneta' : /MOTOCICLETA/.test(T) ? 'Motocicleta' : /CAMI[OÓ]N/.test(T) ? 'Camión' : 'Vehículo'
+  const desc = limpiar(`${tipoTxt.charAt(0) + tipoTxt.slice(1).toLowerCase()} ${marca ?? ''} ${modelo ?? ''} ${anio ?? ''}`).slice(0, 70)
+  const notas = [anio && `Año ${anio}`, color && `Color ${color}`, motor && `Motor ${motor}`, cil && `${cil} cilindros`, trans && `Transmisión ${trans}`, comb && `Combustible ${comb}`, repuve && `REPUVE ${repuve}`].filter(Boolean).join(' · ') || null
+  const vehiculo = { anio: anio ? Number(anio) : null, color, numero_motor: motor, version: linea, cilindros: Number(cil?.match(/\d+/)?.[0]) || null, transmision: trans, combustible: comb }
+  const base: EquipoLeido = { descripcion: desc, marca, modelo: modelo?.toUpperCase() ?? null, serie: null, numero_economico: null, placa: placa?.toUpperCase() ?? null, categoria: 'Vehículos', cantidad: 1, notas, vehiculo }
+  return vins.length ? vins.slice(0, 50).map(v => ({ ...base, serie: v })) : [base]
+}
+
 // ───────────── Texto libre (PDF, OCR, TXT) ─────────────
 export function equiposDeTexto(texto: string): Lectura {
+  const veh = vehiculosDeTexto(texto)
   const lineas = texto.split(/\r?\n/).map(limpiar).filter(l => l.length > 2)
   const equipos: EquipoLeido[] = []
   const usadas = new Set<number>()
-  lineas.forEach((l, i) => {
+  if (veh) equipos.push(...veh)
+  else lineas.forEach((l, i) => {
     if (usadas.has(i)) return
     const cat = categoriaPorTexto(l), marca = marcaEn(l)
     if (!cat && !marca) return
@@ -137,7 +183,7 @@ export function equiposDeTexto(texto: string): Lectura {
 }
 
 // ───────────── Excel / CSV ─────────────
-const COLS: Record<keyof EquipoLeido | 'ignorar', RegExp> = {
+const COLS: Record<Exclude<keyof EquipoLeido, 'vehiculo'> | 'ignorar', RegExp> = {
   descripcion: /descrip|equipo|art[ií]culo|concepto|producto|nombre|tipo/i, marca: /marca/i, modelo: /modelo/i, serie: /serie|s\/n|serial|imei|vin|niv/i,
   numero_economico: /econ[oó]mico|no\.? eco|n[uú]m\.? eco|inventario|activo/i, placa: /placa/i, categoria: /categor|clase|familia/i, cantidad: /cant|piezas|pzas|unidades/i, notas: /nota|observ|coment/i, ignorar: /^$/,
 }
@@ -145,7 +191,7 @@ function equiposDeTabla(filas: string[][]): Lectura {
   const iEnc = filas.findIndex(f => f.filter(c => Object.values(COLS).some(re => re.test(c))).length >= 2)
   if (iEnc < 0) return equiposDeTexto(filas.map(f => f.join(' ')).join('\n'))
   const enc = filas[iEnc]
-  const col = (k: keyof EquipoLeido) => enc.findIndex(c => COLS[k].test(c) && !(k === 'descripcion' && /marca|modelo|serie/i.test(c)))
+  const col = (k: Exclude<keyof EquipoLeido, 'vehiculo'>) => enc.findIndex(c => COLS[k].test(c) && !(k === 'descripcion' && /marca|modelo|serie/i.test(c)))
   const ix = { descripcion: col('descripcion'), marca: col('marca'), modelo: col('modelo'), serie: col('serie'), numero_economico: col('numero_economico'), placa: col('placa'), categoria: col('categoria'), cantidad: col('cantidad'), notas: col('notas') }
   const v = (f: string[], i: number) => (i >= 0 ? limpiar(f[i] ?? '') : '') || null
   const equipos: EquipoLeido[] = []
