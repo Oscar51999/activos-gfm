@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ShoppingCart, ReceiptText, HandCoins, PackagePlus, ClipboardList, RefreshCw, ExternalLink, Search, Check, X, Eye, Copy, KeyRound, Loader2, CircleAlert, Clock3 } from 'lucide-react'
+import { ShoppingCart, ReceiptText, HandCoins, PackagePlus, ClipboardList, RefreshCw, ExternalLink, Search, Check, X, Eye, Loader2, CircleAlert, Clock3 } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLista } from '../lib/hooks'
@@ -213,7 +213,7 @@ function ListaOC({ ocs, decs, puede, onCambio }: { ocs: OC[]; decs: Decision[]; 
         <label className="relative min-w-0 flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input className="campo !pl-9" placeholder="Folio, proveedor, solicitante, CC o partida…" value={q} onChange={e => setQ(e.target.value)} /></label>
         <select className="campo !w-auto" value={estado} onChange={e => setEstado(e.target.value)}><option value="">Todos los estados</option>{Object.entries(ESTADO_OC).map(([k, v]) => <option key={k} value={k}>{v.t}</option>)}</select>
       </div>
-      {vis.length === 0 ? <Vacio titulo={ocs.length ? 'Nada con esos filtros' : 'Todavía no hay órdenes leídas'} texto={ocs.length ? undefined : 'Toca “Actualizar ahora”. Si sigue vacío, falta pegar la llave de enlace en la app (abajo).'} /> : (
+      {vis.length === 0 ? <Vacio titulo={ocs.length ? 'Nada con esos filtros' : 'Todavía no hay órdenes leídas'} texto={ocs.length ? undefined : 'Toca “Actualizar ahora”. Si sigue vacío, revisa la conexión con las apps (abajo).'} /> : (
         <div className="tarjeta overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
             <thead><tr className="border-b border-stone-200 text-left text-[11px] uppercase tracking-wide text-stone-500">
@@ -493,37 +493,16 @@ function RevisarPropuesta({ p, onCerrar, onListo }: { p: Propuesta; onCerrar: ()
 
 /* ───────── Conexión con las apps (administradores) ───────── */
 function Enlace() {
-  const { esSuper } = useAuth()
   const [e, setE] = useState<{ oc_ultimo: string | null; comp_ultimo: string | null; rh_ultimo?: string | null; req_ultimo?: string | null } | null>(null)
-  const [llave, setLlave] = useState<string | null>(null); const [copiado, setCopiado] = useState(false); const [err, setErr] = useState('')
   useEffect(() => { supabase.rpc('compras_estado_enlace').then(({ data }) => setE(data as typeof e)) }, [])
-  async function verLlave() {
-    setErr('')
-    const { data, error } = await supabase.rpc('compras_llave_enlace')
-    if (error) setErr(mensajeError(error)); else setLlave(String(data))
-  }
-  async function copiar() {
-    if (!llave) return
-    try { await navigator.clipboard.writeText(llave); setCopiado(true); setTimeout(() => setCopiado(false), 2000) } catch { /* se puede seleccionar a mano */ }
-  }
   const linea = (t: string, v: string | null | undefined) => {
     const ok = !!v && !/error|respondió/i.test(v)
     return <li className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${ok ? 'bg-emerald-500' : 'bg-amber-500'}`} /><span><b>{t}:</b> {v ? v.replace(/^(\S+ \S+?)(\.\d+)?([-+]\d+)? · /, (_m, f) => new Date(f).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) + ' · ') : 'todavía no se ha leído'}</span></li>
   }
   return (
     <section className="tarjeta mt-8 p-5">
-      <h2 className="flex items-center gap-2 font-semibold"><KeyRound size={17} className="text-marca" />Conexión con las apps</h2>
+      <h2 className="flex items-center gap-2 font-semibold"><RefreshCw size={17} className="text-marca" />Conexión con las apps</h2>
       <ul className="mt-3 space-y-1 text-sm">{linea('Órdenes de Compra', e?.oc_ultimo)}{linea('Requisiciones', e?.req_ultimo)}{linea('Comprobaciones', e?.comp_ultimo)}{linea('Incidencias de RH', e?.rh_ultimo)}</ul>
-      {esSuper && (
-        <div className="mt-4 space-y-2 text-sm text-stone-600">
-          <p>Para conectar, en cada app (Apps Script → Configuración del proyecto → Propiedades del script) agrega la propiedad <code className="rounded bg-stone-100 px-1">ERP_TOKEN</code> con esta llave. Es la misma para todas las apps; no la compartas.</p>
-          {llave ? (
-            <div className="flex flex-wrap items-center gap-2"><code className="min-w-0 select-all break-all rounded-lg bg-stone-100 px-3 py-2 font-mono text-xs">{llave}</code>
-              <button className="btn-sec" onClick={copiar}><Copy size={15} />{copiado ? 'Copiada' : 'Copiar'}</button><button className="btn-sec" onClick={() => setLlave(null)}>Ocultar</button></div>
-          ) : <button className="btn-sec" onClick={verLlave}><Eye size={15} />Ver llave de enlace</button>}
-          {err && <Aviso>{err}</Aviso>}
-        </div>
-      )}
     </section>
   )
 }
