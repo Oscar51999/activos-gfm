@@ -250,28 +250,26 @@ export default function Alta() {
             <span className="min-w-0 flex-1"><span className="block font-semibold">Tomar foto de la etiqueta</span><span className="block text-sm text-stone-500">La IA lee marca, modelo y número de serie, y busca el producto en el catálogo.</span></span>
             <Sparkles size={18} className="shrink-0 text-marca transition group-hover:rotate-12" />
           </button>
-          <div className="mb-4 flex flex-wrap gap-2">
-            <div className="relative min-w-0 flex-1 basis-60">
-              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-              <input className="campo pl-10" autoFocus placeholder="Busca el producto: marca, modelo, tipo…" value={q} onChange={e => setQ(e.target.value)} />
-            </div>
-            <button className="btn-sec" onClick={() => setModal(true)}><Plus size={16} />Producto nuevo</button>
+          <button onClick={() => setModal(true)} className="viva group mb-5 flex w-full items-center gap-4 rounded-2xl bg-gradient-to-b from-[#EBB866] to-[#CF9336] p-5 text-left text-[#120D04] shadow-[0_10px_34px_-10px_rgb(226_166_75/.9)] transition hover:brightness-105 sm:p-6">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-[#120D04]/15"><Plus size={30} strokeWidth={2.5} /></span>
+            <span className="min-w-0 flex-1"><span className="block text-lg font-bold sm:text-xl">Nuevo activo / producto nuevo</span><span className="block text-sm opacity-80">¿No está en la lista de abajo? Créalo aquí con su marca, modelo y foto.</span></span>
+          </button>
+          <div className="relative mb-3">
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+            <input className="campo pl-10" placeholder="O busca un producto que ya existe: marca, modelo, tipo…" value={q} onChange={e => setQ(e.target.value)} />
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {lista.map(p => (
               <button key={p.id} onClick={() => { setProd(p); setPaso(1) }}
-                className={`tarjeta viva group min-w-0 overflow-hidden text-left ${prod?.id === p.id ? '!border-marca ring-2 ring-marca/40' : ''}`}>
-                <FotoActivo fotoModelo={p.foto_path} categoria={p.categorias?.nombre} className="aspect-[4/3] w-full" icono={36} />
-                <div className="p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-marca">{p.marcas?.nombre}</p>
-                  <p className="truncate text-sm font-semibold">{p.nombre}</p>
-                  <p className="truncate text-[11px] text-stone-500">{p.descripcion || p.categorias?.nombre}</p>
-                </div>
+                className={`tarjeta group flex min-w-0 items-center gap-3 p-2 text-left transition hover:border-marca/60 ${prod?.id === p.id ? '!border-marca ring-2 ring-marca/40' : ''}`}>
+                <FotoActivo fotoModelo={p.foto_path} categoria={p.categorias?.nombre} className="h-12 w-12 shrink-0 rounded-lg" icono={20} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[10px] font-semibold uppercase tracking-wider text-marca">{p.marcas?.nombre}</span>
+                  <span className="block truncate text-sm font-semibold">{p.nombre}</span>
+                  <span className="block truncate text-[11px] text-stone-500">{p.descripcion || p.categorias?.nombre}</span>
+                </span>
               </button>
             ))}
-            <button onClick={() => setModal(true)} className="grid min-h-40 place-items-center rounded-2xl border-2 border-dashed border-stone-300 p-4 text-center text-sm text-stone-500 transition hover:border-marca hover:text-marca">
-              <span className="flex flex-col items-center gap-2"><Plus size={24} />¿No está?<br />Créalo aquí</span>
-            </button>
           </div>
         </section>
       )}

@@ -205,7 +205,7 @@ export default function Tablero() {
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {ve('kpis.total') && <Kpi retraso={0} to="/activos" icono={Boxes} titulo="Activos registrados" valor={total} acento />}
             {ve('kpis.valor') && <Kpi retraso={70} to="/activos" icono={Gem} titulo="Valor de referencia" valor={valor} formato={mxn} nota="sin contar bajas" />}
-            {ve('kpis.sinresp') && <Kpi retraso={140} to="/activos?estatus=disponible" icono={UserX} titulo="Sin responsable" valor={sinResponsable} nota="sin resguardo vigente" />}
+            {ve('kpis.sinresp') && <Kpi retraso={140} to="/almacen-activos" icono={UserX} titulo="Sin responsable" valor={sinResponsable} nota="sin resguardo vigente" />}
             {ve('kpis.mtto') && <Kpi retraso={210} to="/activos?estatus=mantenimiento" icono={Wrench} titulo="En mantenimiento" valor={enMtto} />}
           </div>
             ),

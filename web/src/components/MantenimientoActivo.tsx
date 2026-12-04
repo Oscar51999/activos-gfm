@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth'
 import { ESTATUS_OT, DISPARO, type Disparo, type EstatusOT } from '../lib/mantenimiento'
 import { fecha } from '../lib/hooks'
 import { Modal, Campo, Aviso } from './ui'
+import { ESTADO_SERV, textoDias, type Servicio } from './ServicioVehiculos'
 
 type Prog = { plan_id: string; plan: string; disparo: Disparo; intervalo: number; avisar_antes: number; tareas: string[]; fecha_ultimo: string | null; lectura_ultimo: number | null
   lectura_actual: number | null; proxima_fecha: string | null; proxima_lectura: number | null; restante: number; estado: 'vencido' | 'proximo' | 'ok' }
@@ -56,6 +57,7 @@ export default function MantenimientoActivo({ activoId, empresaId, modeloId, cat
   const [lectura, setLectura] = useState<{ tipo: string; valor: number; fecha: string } | null>(null)
   const [editar, setEditar] = useState<Partial<Plan> | null>(null)
   const [leer, setLeer] = useState(false)
+  const [serv, setServ] = useState<Servicio | null>(null)
 
   const cargar = () => {
     supabase.from('v_mantenimiento').select('*').eq('activo_id', activoId).then(({ data }) => setProg((data as Prog[]) ?? []))
@@ -63,6 +65,7 @@ export default function MantenimientoActivo({ activoId, empresaId, modeloId, cat
     q = modeloId ? q.or(`activo_id.eq.${activoId},modelo_id.eq.${modeloId}`) : q.eq('activo_id', activoId)
     q.then(({ data }) => setPlanes((data as Plan[]) ?? []))
     supabase.from('ordenes_trabajo').select('id,folio,tipo,titulo,estatus,created_at,fecha_fin,lectura').eq('activo_id', activoId).order('created_at', { ascending: false }).limit(12).then(({ data }) => setOts((data as OT[]) ?? []))
+    if (clase === 'vehiculo') supabase.from('v_servicio_vehiculos').select('*').eq('activo_id', activoId).maybeSingle().then(({ data }) => setServ(data as Servicio | null))
     supabase.from('lecturas').select('tipo,valor,fecha').eq('activo_id', activoId).order('fecha', { ascending: false }).limit(1).maybeSingle().then(({ data }) => setLectura(data as typeof lectura))
   }
   useEffect(cargar, [activoId, modeloId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -85,6 +88,13 @@ export default function MantenimientoActivo({ activoId, empresaId, modeloId, cat
         </div>
       </div>
 
+      {serv && (
+        <Link to="/mantenimiento?tab=vehiculos" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-stone-200 p-3 hover:border-marca/50">
+          <span className={`cifra text-3xl font-semibold leading-none ${ESTADO_SERV[serv.estado].c}`}>{serv.estado === 'sin_km' ? '—' : (serv.km_restantes ?? 1) <= 0 || serv.dias_restantes <= 0 ? '¡Ya!' : serv.dias_restantes}</span>
+          <span className="min-w-0 flex-1 text-sm"><b className="block">Próximo servicio: {serv.estado === 'sin_km' ? 'registra el kilometraje para calcularlo' : textoDias(serv)}</b>
+            <span className="text-xs text-stone-500">{serv.km_actual != null ? `${n(serv.km_actual)} de ${n(serv.proximo_km)} km` : `Por tiempo: ${textoDias(serv)}`}{serv.km_dia != null ? ` · recorre ${n(serv.km_dia)} km/día` : ''} · aprox. {fecha(serv.fecha_estimada)}</span></span>
+        </Link>
+      )}
       {usaLectura && <p className="mb-4 text-sm text-stone-500">Lectura actual: <b className="cifra text-tinta">{lectura ? `${n(lectura.valor)} ${lectura.tipo}` : 'sin registrar'}</b>{lectura && <span className="text-xs"> · {fecha(lectura.fecha)}</span>}</p>}
 
       {prog.length === 0 ? (

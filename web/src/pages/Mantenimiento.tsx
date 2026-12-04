@@ -10,6 +10,7 @@ import { ESTATUS_OT, DISPARO, type EstatusOT, type Disparo } from '../lib/manten
 import { Cargando, Vacio, Modal, Campo, Aviso, EstatusBadge } from '../components/ui'
 import FotoActivo from '../components/FotoActivo'
 import { fechaCorta } from '../components/Prestamo'
+import ServicioVehiculos from '../components/ServicioVehiculos'
 
 type Prog = { plan_id: string; plan: string; disparo: Disparo; intervalo: number; avisar_antes: number; tareas: string[]; activo_id: string; codigo: string; descripcion: string; empresa_id: string; empresa: string
   estatus: Estatus; marca: string | null; modelo: string | null; modelo_foto: string | null; foto_principal: string | null; categoria: string; numero_economico: string | null
@@ -59,7 +60,7 @@ export default function Mantenimiento() {
   const t = q.trim().toLowerCase()
   const venc = prog.filter(p => p.estado === 'vencido'), prox = prog.filter(p => p.estado === 'proximo')
   const abiertas = ots.filter(o => ['abierta', 'en_proceso', 'espera_refaccion'].includes(o.estatus))
-  const TABS = [['programa', `Programa · ${venc.length + prox.length}`], ['ordenes', `Órdenes · ${abiertas.length}`], ['planes', `Planes · ${planes.length}`]] as const
+  const TABS = [['programa', `Programa · ${venc.length + prox.length}`], ['vehiculos', 'Servicio de vehículos'], ['ordenes', `Órdenes · ${abiertas.length}`], ['planes', `Planes · ${planes.length}`]] as const
 
   return (
     <div>
@@ -108,6 +109,8 @@ export default function Mantenimiento() {
             </div>
           )
         )}
+
+        {tab === 'vehiculos' && <ServicioVehiculos q={q} />}
 
         {tab === 'ordenes' && (
           <div className="grid gap-4 lg:grid-cols-4">

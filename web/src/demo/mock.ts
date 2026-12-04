@@ -550,6 +550,31 @@ function vista(db: DB, t: string): Row[] {
     a_empleado: nombre(byId(db, 'empleados', m.a_empleado_id)), a_ubicacion: byId(db, 'ubicaciones', m.a_ubicacion_id)?.nombre ?? null,
     firmado: m.firma_recibe != null, num_activos: db.movimiento_activos.filter(x => x.movimiento_id === m.id).length,
     capturo: byId(db, 'perfiles', m.created_by)?.nombre ?? null }))
+  if (t === 'v_servicio_vehiculos') {
+    const hoy = Date.now(), dia = 864e5
+    return db.activos.filter(a => !['baja', 'siniestrado'].includes(a.estatus as string) && (() => { const c = byId(db, 'categorias', a.categoria_id); const p = byId(db, 'categorias', c?.padre_id); return c?.nombre === 'Vehículos' || p?.nombre === 'Vehículos' || !!c?.es_vehiculo && !/maquinaria/i.test(String(c?.nombre)) })()).map(a => {
+      const ls = db.lecturas.filter(x => x.activo_id === a.id && x.tipo === 'km').sort((x, y) => String(x.fecha).localeCompare(String(y.fecha)))
+      const ul = ls[ls.length - 1], pr = ls[0]
+      const sv = db.ordenes_trabajo.filter(o => o.activo_id === a.id && o.tipo === 'preventivo' && o.estatus === 'terminada').sort((x, y) => String(y.fecha_fin).localeCompare(String(x.fecha_fin)))[0]
+      const cada_km = 10000, cada_dias = 180
+      const km_actual = ul ? Number(ul.valor) : null
+      const span = ul && pr ? (new Date(String(ul.fecha)).getTime() - new Date(String(pr.fecha)).getTime()) / dia : 0
+      const km_dia = span >= 2 && Number(ul!.valor) > Number(pr!.valor) ? Math.round((Number(ul!.valor) - Number(pr!.valor)) / span * 10) / 10 : null
+      const proximo_km = km_actual == null ? null : sv?.lectura != null ? Number(sv.lectura) + cada_km : (Math.floor(km_actual / cada_km) + 1) * cada_km
+      const base = new Date(String(sv?.fecha_fin ?? pr?.fecha ?? a.fecha_alta).slice(0, 10) + 'T00:00:00').getTime() + cada_dias * dia
+      const dias_por_tiempo = Math.round((base - hoy) / dia)
+      const km_restantes = proximo_km != null && km_actual != null ? proximo_km - km_actual : null
+      const dias_por_km = km_dia && km_restantes != null ? Math.ceil(km_restantes / km_dia) : null
+      const dias_restantes = dias_por_km != null ? Math.min(dias_por_km, dias_por_tiempo) : dias_por_tiempo
+      const mo = byId(db, 'modelos', a.modelo_id), e = byId(db, 'empresas', a.empresa_id)
+      return { activo_id: a.id, codigo: a.codigo, descripcion: a.descripcion, empresa_id: a.empresa_id, empresa: e?.nombre_corto ?? e?.nombre, numero_economico: a.numero_economico, placa: null,
+        responsable: nombre(byId(db, 'empleados', a.responsable_id)), categoria: byId(db, 'categorias', a.categoria_id)?.nombre, marca: byId(db, 'marcas', a.marca_id)?.nombre ?? null, modelo: mo?.nombre ?? null,
+        foto_principal: a.foto_principal, modelo_foto: mo?.foto_path ?? null, km_actual, km_fecha: ul?.fecha ?? null, km_dia, servicio_fecha: sv?.fecha_fin ?? null, servicio_km: sv?.lectura ?? null,
+        cada_km, cada_dias, proximo_km, km_restantes, dias_por_km, dias_por_tiempo, dias_restantes, motivo: dias_por_km != null && dias_por_km <= dias_por_tiempo ? 'km' : 'tiempo',
+        fecha_estimada: new Date(hoy + dias_restantes * dia).toISOString().slice(0, 10),
+        estado: km_actual == null ? 'sin_km' : (km_restantes ?? 1) <= 0 || dias_restantes < 0 ? 'vencido' : (km_restantes ?? 9999) <= 1000 || dias_restantes <= 15 ? 'proximo' : 'ok' }
+    })
+  }
   if (t === 'v_mantenimiento') {
     const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0)
     const out: Row[] = []
@@ -901,6 +926,8 @@ export function instalarDemo(base: string) {
       }
       return json([])
     }
+    if (path.startsWith('/rest/v1/rpc/servicio_regla')) return json({ km: 10000, dias: 180 })
+    if (path.startsWith('/rest/v1/rpc/registrar_servicio_vehiculo')) return json('ok')
     if (path.startsWith('/rest/v1/rpc/tipo_equipo_por_qr')) {
       const a = db.activos.find(x => x.qr === body?.p_qr && x.estatus !== 'baja'); if (!a) return json(null)
       const c = byId(db, 'categorias', a.categoria_id)
