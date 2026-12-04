@@ -186,7 +186,7 @@ function OfrecerAvisos() {
   return (
     <div className="no-print mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-marca/40 bg-marca/10 p-3 text-sm">
       <Bell size={18} className="shrink-0 text-marca" />
-      <span className="min-w-0 flex-1">{ver === 'pedir' ? 'Recibe en este celular los avisos de lo que tienes que autorizar y el recordatorio del kilometraje.' : 'Para recibir avisos en iPhone, agrega la app a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí.'}{msg && <span className="block text-xs text-red-600">{msg}</span>}</span>
+      <span className="min-w-0 flex-1">{ver === 'pedir' ? 'Recibe un aviso en este celular solo cuando llegue una solicitud nueva para ti (requisiciones, compras, comprobaciones, RH).' : 'Para recibir avisos en iPhone, agrega la app a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí.'}{msg && <span className="block text-xs text-red-600">{msg}</span>}</span>
       {ver === 'pedir' && <button className="btn-primario !py-1.5 text-xs" onClick={activar}>Activar avisos</button>}
       <button className="btn-sec !py-1.5 text-xs" onClick={cerrar}>Ahora no</button>
     </div>

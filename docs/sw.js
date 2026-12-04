@@ -2,7 +2,7 @@
    - La app (HTML, JS, CSS, íconos, fuentes) queda guardada para abrir sin señal.
    - Las consultas a la base (GET) se intentan en red y, si no hay señal, se responde con la última copia guardada.
    - Las capturas sin señal las guarda la app (cola en el navegador) y las manda al volver la señal. */
-const VERSION = 'gfm-v7'
+const VERSION = 'gfm-v8'
 const APP = `${VERSION}-app`, DATOS = `${VERSION}-datos`, FUENTES = `${VERSION}-fuentes`
 
 self.addEventListener('install', e => {
@@ -50,7 +50,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {} } catch { d = { cuerpo: e.data ? e.data.text() : '' } }
   e.waitUntil(self.registration.showNotification(d.titulo || 'Control de Activos', {
-    body: d.cuerpo || 'Tienes pendientes por revisar', icon: './icono-192.png', badge: './icono-192.png', data: { url: d.url || './' }, tag: 'gfm-pendientes', renotify: true,
+    body: d.cuerpo || 'Tienes pendientes por revisar', icon: './icono-192.png', badge: './icono-192.png', data: { url: d.url || './' }, tag: 'gfm-solicitudes', renotify: false, silent: false,
   }))
 })
 self.addEventListener('notificationclick', e => {
