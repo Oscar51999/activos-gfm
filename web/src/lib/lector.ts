@@ -108,46 +108,102 @@ function leerCFDI(xml: string): Lectura {
 
 
 // ───────────── Factura de vehículo: TODO el documento es UNA unidad por NIV ─────────────
-// En las facturas de autos cada dato viene en su renglón (MARCA, MODELO, COLOR, MOTOR, NIV…); no son equipos distintos.
-const ETIQUETAS_VEH = ['MARCA', 'SUBMARCA', 'L[IÍ]NEA', 'VERSI[OÓ]N', 'MODELO', 'A[ÑN]O MODELO', 'A[ÑN]O', 'COLOR(?: EXTERIOR)?', 'COLOR INTERIOR', 'N[UÚ]M(?:ERO|\\.)? ?DE ?MOTOR', 'NO\\.? ?(?:DE )?MOTOR', 'MOTOR',
-  'N[UÚ]M(?:ERO|\\.)? ?DE ?SERIE', 'NO\\.? ?(?:DE )?SERIE', 'SERIE', 'NIV', 'VIN', 'CILINDROS', 'TRANSMISI[OÓ]N', 'COMBUSTIBLE', 'PUERTAS', 'CLASE', 'TIPO', 'CAPACIDAD', 'REPUVE', 'PLACAS?',
-  'CLAVE VEHICULAR', 'PEDIMENTO', 'ADUANA', 'KILOMETRAJE', 'CANTIDAD', 'UNIDAD', 'PRECIO', 'IMPORTE', 'VALOR UNITARIO', 'DESCRIPCI[OÓ]N']
-const RE_FIN_VEH = new RegExp(`\\s(?:${ETIQUETAS_VEH.join('|')})\\s*[:.#\\-]`, 'i')
-function campoVeh(T: string, etiquetas: string): string | null {
-  const m = new RegExp(`(?:^|[\\s,;|])(?:${etiquetas})\\s*[:.#\\-]\\s*([^\\n]{1,60})`, 'i').exec(T)
-    ?? new RegExp(`(?:^|\\n)\\s*(?:${etiquetas})\\s+([^\\n]{1,60})`, 'i').exec(T)   // "Marca Nissan" en su propio renglón
-  if (!m) return null
-  const v = limpiar(m[1].split(RE_FIN_VEH)[0]).replace(/[,;|]+$/, '').slice(0, 40)
-  return v && !/^(N\/?A|S\/?N|SIN|-+)$/i.test(v) ? v : null
+// En las facturas de autos cada dato viene en su renglón o en tablas (MARCA, AÑO/MODELO, COLOR, MOTOR, NIV…); no son equipos distintos.
+// Funciona con texto de PDF y con OCR de facturas escaneadas (corrige O→0, I→1 en el NIV y descarta los datos "en letra").
+const EN_LETRA = /\b(CERO|UNO|DOS|TRES|CUATRO|CINCO|SEIS|SIETE|OCHO|NUEVE)\b/
+const TIPOS_VEH = /\b(CAMIONETA|AUTOM[OÓ]VIL|SED[AÁ]N|PICK ?UP|CAMI[OÓ]N|TRACTOCAMI[OÓ]N|MOTOCICLETA|CUATRIMOTO|VAN|SUV|CHASIS CABINA)\b/
+/** NIV de 17 caracteres; el OCR confunde O/0, I/1 y Q/0. */
+function arreglarVin(t: string): string | null {
+  const v = t.toUpperCase().replace(/[O]/g, '0').replace(/[IL](?=\d)/g, '1').replace(/Q/g, '0')
+  return /^[A-HJ-NPR-Z0-9]{17}$/.test(v) && (v.match(/\d/g)?.length ?? 0) >= 6 && /[A-Z]/.test(v) && /\d{4}$/.test(v) ? v : null
+}
+function primero(T: string, res: RegExp[], valido: (v: string) => boolean = () => true): string | null {
+  for (const re of res) for (const m of T.matchAll(new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g'))) {
+    const v = limpiar(m[1] ?? '').replace(/^[\s:;,.\-—–|]+|[\s:;,.\-—–|]+$/g, '')
+    if (v && !EN_LETRA.test(v) && valido(v)) return v
+  }
+  return null
 }
 export function vehiculosDeTexto(texto: string): EquipoLeido[] | null {
-  const T = texto.toUpperCase()
-  const pistas = [/VEH[IÍ]CULO|AUTOM[OÓ]VIL|CAMIONETA|PICK ?UP|CHASIS|CAMI[OÓ]N|TRACTOCAMI[OÓ]N|MOTOCICLETA|CUATRIMOTO/, /\bNIV\b|\bVIN\b|REPUVE|CLAVE VEHICULAR/, /MOTOR/, /CILINDROS|TRANSMISI[OÓ]N|PUERTAS|COMBUSTIBLE/]
+  const T = texto.toUpperCase().replace(/[—–]/g, '-').replace(/[ \t]+/g, ' ')
+  const U = T.replace(/\s*\n\s*/g, ' ')   // todo en un renglón (descripciones partidas)
+  const pistas = [/VEH[IÍ]CULO|AUTOM[OÓ]VIL|CAMIONETA|PICK ?UP|CHASIS|CAMI[OÓ]N|TRACTOCAMI[OÓ]N|MOTOCICLETA|CUATRIMOTO/, /\bNIV\b|\bVIN\b|REPUVE|CLAVE VEHICULAR|PEDIMENTO/, /MOTOR/, /CILINDROS|TRANSMISI[OÓ]N|PUERTAS|COMBUSTIBLE/]
     .filter(re => re.test(T)).length
-  const etiquetados = [...T.matchAll(/(?:\bNIV\b|\bVIN\b|N[UÚ]M(?:ERO|\.)?\s*DE\s*SERIE|NO\.?\s*(?:DE\s*)?SERIE|\bSERIE\b)\s*[:#.\-]?\s*([A-HJ-NPR-Z0-9]{17})\b/g)].map(m => m[1])
-  const sueltos = [...T.matchAll(RE_VIN)].map(m => m[1]).filter(v => /\d/.test(v) && /[A-Z]/.test(v) && /^[A-HJ-NPR-Z0-9]{3}/.test(v) && /\d{4,}$/.test(v))
-  const vins = [...new Set(etiquetados.length ? etiquetados : sueltos)]
-  if (pistas < 2 && !(pistas >= 1 && vins.length)) return null
-  const marca = (() => { const c = campoVeh(T, 'MARCA'); const m = marcaEn(c ?? '') ?? marcaEn(T); return (m ?? c)?.toUpperCase() ?? null })()
-  const linea = campoVeh(T, 'SUBMARCA|L[IÍ]NEA|VERSI[OÓ]N')
-  const modeloTxt = campoVeh(T, 'MODELO')
-  const anio = campoVeh(T, 'A[ÑN]O MODELO|A[ÑN]O')?.match(/\b(19|20)\d{2}\b/)?.[0] ?? modeloTxt?.match(/^\s*((?:19|20)\d{2})\b/)?.[1] ?? null
-  const desdeDescripcion = (() => { // renglón debajo de "Descripción", o lo que sigue a la marca en el mismo renglón
-    const ls = T.split(/\n/).map(limpiar); const i = ls.findIndex(l => /^DESCRIPCI[OÓ]N\b/.test(l))
-    if (i >= 0 && ls[i + 1] && !RE_FIN_VEH.test(' ' + ls[i + 1]) && /[A-Z]{2}/.test(ls[i + 1])) return ls[i + 1].replace(/^\d+\s+\S+\s+\d+\s+/, '').replace(/\s[\d,]+\.\d{2}.*$/, '')
-    if (marca) { const r = new RegExp(`${marca.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&')}[ \\t]+([A-Z0-9][A-Z0-9\\-]*(?:[ \\t]+[A-Z0-9][A-Z0-9\\-]*){0,2})`).exec(T); if (r && !/^(MODELO|LINEA|COLOR|NIV)/.test(r[1])) return r[1] }
-    return null
+  // NIV: primero los que vienen etiquetados, luego cualquier palabra de 17 caracteres que lo parezca
+  const vins = new Set<string>()
+  for (const m of U.matchAll(/(?:\bNIV\b|\bVIN\b|N[UÚ]M(?:ERO|\.)?\s*DE\s*SERIE|NRO\.?\s*DE\s*SERIE|NO\.?\s*(?:DE\s*)?SERIE|\bSERIE\b)\s*[:#.\-]?\s*([A-Z0-9]{17})\b/g)) { const v = arreglarVin(m[1]); if (v) vins.add(v) }
+  if (!vins.size) for (const m of U.matchAll(/\b([A-Z0-9]{17})\b/g)) { const v = arreglarVin(m[1]); if (v && /^[A-Z0-9]{3}/.test(v) && /[A-Z].*\d|\d.*[A-Z]/.test(v.slice(0, 11))) vins.add(v) }
+  if (pistas < 2 && !(pistas >= 1 && vins.size)) return null
+
+  const marca = (() => {
+    const c = primero(U, [/\bMARCA\s*:?\s*([A-Z][A-Z\-]+(?: [A-Z][A-Z\-]+)?)/], v => !/^(AÑO|ANO|MODELO|COLOR|TIPO)/.test(v))
+    const m = marcaEn(c ?? '') ?? marcaEn(U)
+    return (m ?? c?.split(' ')[0])?.toUpperCase() ?? null
   })()
-  const modelo = (linea ?? (modeloTxt && !/^(19|20)\d{2}$/.test(modeloTxt.trim()) ? modeloTxt : null) ?? desdeDescripcion)?.replace(/\b(19|20)\d{2}\b/, '').replace(/\s+/g, ' ').trim().slice(0, 40) || null
-  const color = campoVeh(T, 'COLOR(?: EXTERIOR)?'), motor = campoVeh(T, 'N[UÚ]M(?:ERO|\\.)? ?DE ?MOTOR|NO\\.? ?(?:DE )?MOTOR|MOTOR')
-  const clase = campoVeh(T, 'CLASE|TIPO DE VEH[IÍ]CULO|TIPO'), placa = T.match(RE_PLACA)?.[1] ?? null
-  const cil = campoVeh(T, 'CILINDROS'), trans = campoVeh(T, 'TRANSMISI[OÓ]N'), comb = campoVeh(T, 'COMBUSTIBLE'), repuve = campoVeh(T, 'REPUVE')
-  const tipoTxt = clase && /[A-Z]{4}/.test(clase) && !/^\d/.test(clase) ? clase : /CAMIONETA|PICK ?UP/.test(T) ? 'Camioneta' : /MOTOCICLETA/.test(T) ? 'Motocicleta' : /CAMI[OÓ]N/.test(T) ? 'Camión' : 'Vehículo'
-  const desc = limpiar(`${tipoTxt.charAt(0) + tipoTxt.slice(1).toLowerCase()} ${marca ?? ''} ${modelo ?? ''} ${anio ?? ''}`).slice(0, 70)
-  const notas = [anio && `Año ${anio}`, color && `Color ${color}`, motor && `Motor ${motor}`, cil && `${cil} cilindros`, trans && `Transmisión ${trans}`, comb && `Combustible ${comb}`, repuve && `REPUVE ${repuve}`].filter(Boolean).join(' · ') || null
-  const vehiculo = { anio: anio ? Number(anio) : null, color, numero_motor: motor, version: linea, cilindros: Number(cil?.match(/\d+/)?.[0]) || null, transmision: trans, combustible: comb }
+  const anio = primero(U, [/\bMODELO\s*:?\s*((?:19|20)\d{2})\b/, /A[ÑN]O(?:\s*\/?\s*MODELO)?\s*:?\s*((?:19|20)\d{2})\b/, /CAT[AÁ]LOGO\s*:?\s*\d+\/((?:19|20)\d{2})\b/])
+    ?? (() => { const ls = T.split('\n'); const i = ls.findIndex(l => /A[ÑN]O ?\/ ?MODELO|A[ÑN]O MODELO/.test(l)); return i >= 0 ? ls[i + 1]?.match(/\b((?:19|20)\d{2})\b/)?.[1] ?? null : null })()
+  const parar = '(?=\\s*(?:[.,;|]|\\bCOLOR\\b|\\bTRANSMISI|\\bNO\\.|\\bNRO\\b|\\bN[UÚ]M|\\bCLASE\\b|\\bMARCA\\b|\\bMODELO\\b|\\bA[ÑN]O\\b|\\bNIV\\b|\\bPUERTAS\\b|\\bMOTOR\\b|\\bSERIE\\b|\\s\\d[\\d,]*\\.\\d{2}|$))'
+  const modelo = primero(U, [
+    new RegExp(`\\bMODELO\\s*:?\\s*(?:19|20)\\d{2}\\s+([A-Z0-9][A-Z0-9 \\-/]{2,40}?)${parar}`),      // "MODELO 2027 HILUX DOBLE CABINA SR."
+    new RegExp(`\\b(?:L[IÍ]NEA|SUBMARCA|VERSI[OÓ]N)\\s*:\\s*([A-Z0-9][A-Z0-9 \\-/]{2,40}?)${parar}`),
+    new RegExp(`\\bTIPO\\s*:\\s*([A-Z0-9][A-Z0-9 \\-/]{2,40}?)${parar}`),                         // Toyota: "TIPO: HILUX DOBLE CABINA SR"
+  ], v => /[A-Z]{2}/.test(v) && !/^(NUEVO|USADO|DE |I - |INGRESO|AUTOM|MANUAL|COLOR|NO\.|NRO|N[UÚ]M|TIPO|MARCA)/.test(v) && !(marca && v === marca))?.replace(/\b(19|20)\d{2}\b/, '').trim()
+    ?? (() => { // renglón debajo de "Descripción"
+      const ls = T.split('\n').map(limpiar); const i = ls.findIndex(l => /^DESCRIPCI[OÓ]N\b/.test(l)); const l = i >= 0 ? ls[i + 1] : ''
+      return l && /[A-Z]{2}/.test(l) && !/^(MARCA|MODELO|COLOR|CANT)/.test(l) ? l.replace(/^\d+\s+\S+\s+\S+\s+/, '').replace(/\s[\d,]+\.\d{2}.*$/, '').replace(new RegExp(`^(?:VEH[IÍ]CULO\\s+(?:NUEVO\\s+)?)?(?:MARCA\\s+)?${marca ?? '@@'}\\s+`), '').slice(0, 40) : null
+    })()
+  const color = (primero(U, [/COLOR\s*EXTERIOR\s*:\s*([A-ZÁÉÍÓÚÑ]+(?: [A-ZÁÉÍÓÚÑ]+)?)/, /\bEXTERIOR\s*:\s*([A-ZÁÉÍÓÚÑ]+(?: [A-ZÁÉÍÓÚÑ]+)?)/, /\bCOLOR\s*:\s*([A-ZÁÉÍÓÚÑ]+(?: [A-ZÁÉÍÓÚÑ]+)?)/], v => !/^(EXTERIOR|INTERIOR)$/.test(v))
+    ?? primero(T, [/(?:^|\n)\s*COLOR(?: EXTERIOR)?\s+([A-ZÁÉÍÓÚÑ]{3,}(?: [A-ZÁÉÍÓÚÑ]+)?)\s*(?:\n|$)/], v => !/^(EXTERIOR|INTERIOR)/.test(v))
+    ?? (() => { // tabla "... AÑO/MODELO | COLOR EXTERIOR" → renglón de abajo: "... 2027 PLATA NEGRO"
+      const ls = T.split('\n'); const i = ls.findIndex(l => /COLOR EXTERIOR/.test(l) && /A[ÑN]O/.test(l)); const v = i >= 0 ? ls[i + 1]?.match(/\b(?:19|20)\d{2}\b[\s|]+([A-ZÁÉÍÓÚÑ]{3,})/)?.[1] : null
+      return v ?? null
+    })())?.replace(/\s+(TRANSMISION|NO|INTERIOR).*$/, '') ?? null
+  const motorTabla = (() => { // tabla: "NIV  MOTOR  CLAVE VEHICULAR" en el mismo renglón
+      if (!vins.size) return null
+      for (const l of T.split('\n')) {
+        const toks = l.split(/[\s|]+/).filter(Boolean); const k = toks.findIndex(x => vins.has(arreglarVin(x) ?? ''))
+        if (k < 0) continue
+        const sig: string[] = []
+        for (const x of toks.slice(k + 1)) { if (/^\d{6,}$/.test(x) || sig.length >= 2) break; sig.push(x) }
+        const v = sig.join(' '); if ((v.match(/\d/g)?.length ?? 0) >= 5 && !EN_LETRA.test(v)) return v
+      }
+      return null
+    })()
+  const motor = motorTabla ?? primero(U, [/(?:NO\.?|N[UÚ]M(?:ERO|\.)?|NRO\.?)\s*(?:DE\s*)?MOTOR\s*:?\s*([A-Z0-9][A-Z0-9\-]{1,6}(?:[ \-]?[A-Z]?\d{4,10}[A-Z]{0,2}))/, /\bMOTOR\s*:\s*([A-Z0-9][A-Z0-9\-]{1,6}(?:[ \-]?[A-Z]?\d{4,10}[A-Z]{0,2}))/], v => (v.match(/\d/g)?.length ?? 0) >= 5)
+  const cil = primero(U, [/CILINDROS\s*:?\s*(\d{1,2})\b/])
+  const trans = primero(U, [/TRANSMISI[OÓ]N\s*:?\s*(MANUAL|AUTOM[AÁ]TICA|EST[AÁ]NDAR|CVT|T\/?M|T\/?A)\b/])
+  const comb = primero(U, [/COMBUSTIBLE\s*:?\s*-?\s*(GASOLINA|DI[EÉ]SEL|H[IÍ]BRIDO|EL[EÉ]CTRICO|GAS LP|GAS)\b/]) ?? (/\bDI[EÉ]SEL\b/.test(U) ? 'DIESEL' : /\bGASOLINA\b/.test(U) ? 'GASOLINA' : null)
+  const repuve = primero(U, [/REPUVE\s*:?\s*([A-Z0-9]{6,12})\b/], v => /\d/.test(v) && !/^CATALOGO/.test(v))
+  const pedimento = primero(U, [/PEDIMENTO\s*:?\s*(\d{2}\s?\d{2}\s?\d{4}\s?\d{7})/])
+  const puertas = primero(U, [/PUERTAS\s*:?\s*(\d)\b/])
+  const placa = T.match(RE_PLACA)?.[1] ?? null
+  const tipo = U.match(/\bCLASE\b[^A-Z]*?(?:[A-Z ]+?\s)?\b(CAMIONETA|AUTOM[OÓ]VIL|SED[AÁ]N|CAMI[OÓ]N|MOTOCICLETA)\b/)?.[1] ?? U.match(TIPOS_VEH)?.[1] ?? 'VEHÍCULO'
+  const tipoTxt = tipo.charAt(0) + tipo.slice(1).toLowerCase()
+  const desc = limpiar(`${tipoTxt} ${marca ?? ''} ${modelo ?? ''}`).slice(0, 70)
+  const notas = [anio && `Año ${anio}`, color && `Color ${color}`, motor && `Motor ${motor}`, cil && `${cil} cilindros`, puertas && `${puertas} puertas`, trans && `Transmisión ${trans}`,
+    comb && `Combustible ${comb}`, repuve && `REPUVE ${repuve}`, pedimento && `Pedimento ${pedimento}`].filter(Boolean).join(' · ') || null
+  const vehiculo = { anio: anio ? Number(anio) : null, color, numero_motor: motor, version: modelo, cilindros: Number(cil) || null, transmision: trans, combustible: comb }
   const base: EquipoLeido = { descripcion: desc, marca, modelo: modelo?.toUpperCase() ?? null, serie: null, numero_economico: null, placa: placa?.toUpperCase() ?? null, categoria: 'Vehículos', cantidad: 1, notas, vehiculo }
-  return vins.length ? vins.slice(0, 50).map(v => ({ ...base, serie: v })) : [base]
+  return vins.size ? [...vins].slice(0, 50).map(v => ({ ...base, serie: v })) : [base]
+}
+
+/** Datos generales de la factura (quién vende, a quién, folio, fecha) aunque venga de OCR. */
+function datosFactura(texto: string) {
+  const T = texto.toUpperCase().replace(/[—–]/g, '-')
+  const ls = T.split('\n').map(limpiar)
+  const iRfc = ls.findIndex(l => /\bR[.,]?\s?F[.,]?\s?C\b/.test(l))
+  const emisor = iRfc > 0 ? ls.slice(0, iRfc + 1).map(l => l.replace(/\bR[.,]?\s?F[.,]?\s?C\b.*$/, '').replace(/\s+NUEVO$/, '').replace(/^[^A-Z]+/, '').trim()).filter(l => /[A-Z]{4}/.test(l) && !/FACTURA|^NUEVO$/.test(l)).pop() ?? null : null
+  const cliente = T.match(/\b(?:CLIENTE|CL[A-Z]{3,5}(?=\s*:\s*\d))\s*:\s*(?:\d+\s*-\s*)?([A-ZÁÉÍÓÚÑ0-9 ,.&]{6,90}?)(?=\s{2,}|\s+REPUVE|\s+DOMICILIO|\n|$)/)?.[1]?.replace(/\bOE\b/g, 'DE').trim() ?? null
+  const receptor = T.match(/RECEPTOR\s*:?\s*([A-ZÁÉÍÓÚÑ0-9 ,.&]{6,90}?)(?=\s+RFC|\n|$)/)?.[1]?.trim() ?? null
+  const serieFolio = T.match(/SERIE\s*:?\s*([A-Z]{1,5})\s+FOLIO\s*:?\s*(\d{1,10})/)
+  const fechaIso = T.match(/\b(20\d{2})-(\d{2})-(\d{2})T\d{2}:\d{2}/)
+  const fechaEm = T.match(/FECHA DE EMISI[OÓ]N[^\n]*\n?[^\n]*?\b(\d{2})\/(\d{2})\/(20\d{2})/)
+  return {
+    proveedor: emisor ? { nombre: emisor.replace(/\s+-\s*$/, ''), rfc: null } : null,
+    empresa: cliente || receptor ? { razon_social: cliente ?? receptor, rfc: null } : null,
+    folio: serieFolio ? `${serieFolio[1]} ${serieFolio[2]}` : null,
+    fecha: fechaEm ? `${fechaEm[3]}-${fechaEm[2]}-${fechaEm[1]}` : fechaIso ? fechaIso.slice(1, 4).join('-') : null,
+  }
 }
 
 // ───────────── Texto libre (PDF, OCR, TXT) ─────────────
@@ -179,7 +235,8 @@ export function equiposDeTexto(texto: string): Lectura {
   const folio = texto.match(/\bfolio\s*(?:fiscal)?\s*[:#]?\s*([A-Z]{0,4}[\- ]?\d{1,10})\b/i)?.[1] ?? null
   const fecha = texto.match(/\b(20\d{2})[-/](\d{2})[-/](\d{2})\b/)?.slice(1).join('-') ?? (() => { const m = texto.match(/\b(\d{2})[-/](\d{2})[-/](20\d{2})\b/); return m ? `${m[3]}-${m[2]}-${m[1]}` : null })()
   const tipo = /factura|cfdi|comprobante fiscal/i.test(texto) ? 'factura' : /bit[aá]cora/i.test(texto) ? 'bitacora' : /remisi[oó]n/i.test(texto) ? 'remision' : 'lista'
-  return { metodo: 'texto', tipo_documento: tipo, empresa: null, proveedor: null, folio, fecha, equipos, observaciones: null, confianza: equipos.length ? 'media' : 'baja', rfcs, texto }
+  const df = datosFactura(texto)
+  return { metodo: 'texto', tipo_documento: tipo, empresa: df.empresa, proveedor: df.proveedor, folio: df.folio ?? folio, fecha: df.fecha ?? fecha, equipos, observaciones: null, confianza: equipos.length ? 'media' : 'baja', rfcs, texto }
 }
 
 // ───────────── Excel / CSV ─────────────

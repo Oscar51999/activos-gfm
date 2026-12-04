@@ -9,7 +9,7 @@ import { useAuth } from '../lib/auth'
 import { nombreEmpleado } from '../lib/hooks'
 import { Aviso, Campo } from '../components/ui'
 
-type Renglon = { k: number; incluir: boolean; descripcion: string; marca: string; modelo: string; serie: string; eco: string; placa: string; categoria_id: string; cantidad: number; notas?: string | null; vehiculo?: EquipoLeido['vehiculo'] }
+type Renglon = { k: number; incluir: boolean; descripcion: string; marca: string; modelo: string; serie: string; eco: string; placa: string; categoria_id: string; cantidad: number; notas?: string | null; vehiculo?: EquipoLeido['vehiculo']; existe?: { id: string; codigo: string } | null }
 type Empleado = { id: string; nombres: string; apellidos: string | null; puesto: string | null; empresa_id: string; empresas: { nombre: string; nombre_corto: string | null } | null }
 type Empresa = { id: string; nombre: string; nombre_corto: string | null; rfc: string | null; razon_social: string | null }
 type Cat = { id: string; nombre: string; es_vehiculo: boolean }
@@ -71,6 +71,12 @@ export default function AltaInteligente() {
       notas: e.notas ?? null, vehiculo: e.vehiculo ?? null,
     }))
     setDoc({ ...d, nombre: f.name, metodo }); setFilas(fs); setEmpresa(empresaDe(d, empresas))
+    // ¿ya está dado de alta? (misma serie / NIV) → se marca y no se incluye
+    const series = fs.map(x => x.serie.trim()).filter(Boolean)
+    if (series.length) supabase.from('activos').select('id,codigo,serie').in('serie', series).then(({ data }) => {
+      const ya = new Map(((data ?? []) as { id: string; codigo: string; serie: string }[]).map(a => [a.serie.toUpperCase(), a]))
+      if (ya.size) setFilas(xs => xs.map(x => { const a = ya.get(x.serie.trim().toUpperCase()); return a ? { ...x, incluir: false, existe: { id: a.id, codigo: a.codigo } } : x }))
+    })
     if (!fs.length) setError('No encontré equipos en el archivo. Agrégalos a mano abajo, prueba con el XML de la factura o con “Leer con IA”.')
   }
 
@@ -235,10 +241,11 @@ export default function AltaInteligente() {
                   return (
                     <div key={f.k} className={`grid grid-cols-2 gap-2 p-4 sm:grid-cols-4 ${f.incluir ? '' : 'opacity-45'}`}>
                       <label className="col-span-full flex items-center gap-2">
-                        <input type="checkbox" checked={f.incluir} onChange={e => cambiar(f.k, { incluir: e.target.checked })} />
+                        <input type="checkbox" checked={f.incluir} disabled={!!f.existe} onChange={e => cambiar(f.k, { incluir: e.target.checked })} />
                         <input className="campo !py-1.5 font-medium" value={f.descripcion} onChange={e => cambiar(f.k, { descripcion: e.target.value })} placeholder="Qué es" aria-label="Descripción" />
                         <button className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-stone-400 hover:text-red-700" onClick={() => setFilas(fs => fs.filter(x => x.k !== f.k))} aria-label="Quitar"><Trash2 size={15} /></button>
                       </label>
+                      {f.existe && <p className="col-span-full rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800 ring-1 ring-amber-200">Este número de serie ya está dado de alta como <a className="font-semibold underline" href={`#/activos/${f.existe.id}`}>{f.existe.codigo}</a>; no se va a duplicar.</p>}
                       <Campo label="Marca"><input className="campo !py-1.5" value={f.marca} onChange={e => cambiar(f.k, { marca: e.target.value })} /></Campo>
                       <Campo label="Modelo"><input className="campo !py-1.5" value={f.modelo} onChange={e => cambiar(f.k, { modelo: e.target.value })} /></Campo>
                       <Campo label="Serie" className="col-span-2"><input className="campo !py-1.5 font-mono" value={f.serie} onChange={e => cambiar(f.k, { serie: e.target.value })} placeholder={f.cantidad > 1 ? 'Varias: déjalo vacío' : ''} /></Campo>
