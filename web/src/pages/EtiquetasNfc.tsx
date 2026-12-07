@@ -11,7 +11,7 @@ import { BotonNfcCelular, ligarNfc, GrabarDatosNfc } from '../components/Nfc'
 type A = { id: string; codigo: string; descripcion: string; serie: string | null; numero_economico: string | null; marca: string | null; modelo: string | null; categoria: string; ubicacion: string | null; responsable: string | null
   empresa: string; foto_principal: string | null; modelo_foto: string | null; nfc_uid: string | null; qr: string | null; nfc_grabado_at?: string | null }
 type Estado = 'sin' | 'sin_grabar' | 'grabados' | 'todos'
-const ESTADOS: [Estado, string][] = [['sin', 'Sin sticker'], ['sin_grabar', 'Ligados sin grabar'], ['grabados', 'Grabados'], ['todos', 'Todos']]
+const ESTADOS: [Estado, string][] = [['sin', 'Sin sticker'], ['sin_grabar', 'Por grabar o actualizar'], ['grabados', 'Grabados'], ['todos', 'Todos']]
 type Hecho = { id: string; codigo: string; uid: string }
 
 /** Estación NFC: liga el sticker al activo, graba sus datos (enlace + texto) y lleva el control de cuáles faltan. */
@@ -180,7 +180,7 @@ export default function EtiquetasNfc() {
                 <div className="relative">
                   <FotoActivo foto={x.foto_principal} fotoModelo={x.modelo_foto} categoria={x.categoria} className="aspect-[4/3] w-full" icono={34} />
                   <span className={`absolute right-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${x.nfc_grabado_at ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : x.nfc_uid ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-stone-50 text-stone-500 ring-stone-200'}`}>
-                    {x.nfc_grabado_at ? <CheckCircle2 size={11} /> : <Nfc size={11} />}{x.nfc_grabado_at ? 'Grabado' : x.nfc_uid ? 'Ligado, sin grabar' : 'Sin sticker'}
+                    {x.nfc_grabado_at ? <CheckCircle2 size={11} /> : <Nfc size={11} />}{x.nfc_grabado_at ? 'Grabado' : x.nfc_uid ? 'Por grabar' : 'Sin sticker'}
                   </span>
                 </div>
                 <div className="space-y-0.5 p-3">

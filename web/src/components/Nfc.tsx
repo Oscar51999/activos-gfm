@@ -132,8 +132,8 @@ type ParaGrabar = { id: string; codigo: string; qr: string | null; descripcion: 
 
 /** Texto corto que va en el sticker junto al enlace (cabe en un NTAG213). */
 export function textoSticker(a: ParaGrabar) {
-  const t = [a.codigo, [a.marca, a.modelo].filter(Boolean).join(' ') || a.descripcion, a.serie && `S/N ${a.serie}`, a.empresa].filter(Boolean).join(' | ')
-  return t.length > 70 ? t.slice(0, 69) + '…' : t
+  const t = [a.codigo, [a.marca, a.modelo].filter(Boolean).join(' ') || a.descripcion, a.serie && `S/N ${a.serie}`, `Resp: ${a.responsable || 'Almacén'}`, a.empresa].filter(Boolean).join(' | ')
+  return t.length > 90 ? t.slice(0, 89) + '…' : t
 }
 
 function CampoCopiar({ etiqueta, valor }: { etiqueta: string; valor: string }) {
@@ -184,7 +184,7 @@ export function GrabarDatosNfc({ activo, onGrabado }: { activo: ParaGrabar; onGr
         <p className="text-sm font-semibold">Datos para grabar en el sticker</p>
         {activo.nfc_grabado_at
           ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200"><CheckCircle2 size={12} />Grabado {new Date(activo.nfc_grabado_at).toLocaleDateString('es-MX')}</span>
-          : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-200">Sin grabar</span>}
+          : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-200">Por grabar o actualizar</span>}
       </div>
       <CampoCopiar etiqueta="1 · Enlace (registro URL)" valor={url} />
       <CampoCopiar etiqueta="2 · Texto (registro de texto, opcional)" valor={texto} />
