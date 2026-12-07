@@ -53,6 +53,7 @@ const grupos: { titulo: string; items: Entrada[] }[] = [
     { to: '/tickets', icono: Headset, texto: 'Mesa de ayuda' },
     { to: '/combustible', icono: Fuel, texto: 'Combustible' },
     { to: '/costo-vehiculos', icono: Receipt, texto: 'Costo por vehículo' },
+    { to: '/documentos-vehiculos', icono: FileSignature, texto: 'Documentos de vehículos' },
     { to: '/viajes', icono: Route, texto: 'Bitácora de viajes' },
     { to: '/huella-carbono', icono: Leaf, texto: 'Huella de carbono' },
     { to: '/licencias', icono: KeyRound, texto: 'Licencias y cuentas' },
@@ -126,7 +127,7 @@ function Instalar({ mini }: { mini: boolean }) {
   )
 }
 
-type Notis = { oc_por_autorizar: number; comp_por_revisar: number; sol_pendientes: number; propuestas: number; rh_por_registrar?: number; req_pendientes?: number; decisiones_error: number; km_pendiente?: number; bajas_con_equipo?: number }
+type Notis = { oc_por_autorizar: number; comp_por_revisar: number; sol_pendientes: number; propuestas: number; rh_por_registrar?: number; req_pendientes?: number; decisiones_error: number; km_pendiente?: number; bajas_con_equipo?: number; docs_vehiculos?: number }
 /** Campana con lo que espera una decisión tuya (órdenes de compra, comprobaciones, solicitudes de recurso y propuestas de alta). */
 function Campana() {
   const loc = useLocation()
@@ -149,6 +150,7 @@ function Campana() {
     { k: n.decisiones_error, t: 'decisiones que no llegaron a la app', to: '/compras' },
     { k: n.bajas_con_equipo ?? 0, t: 'ex-empleados con equipo por recibir', to: '/bajas-con-equipo' },
     { k: n.km_pendiente ?? 0, t: 'vehículo(s) tuyo(s) sin kilometraje esta semana', to: '/mis-equipos?km=1' },
+    { k: n.docs_vehiculos ?? 0, t: 'vehículo(s) con documentos por registrar (póliza, revista…)', to: '/documentos-vehiculos' },
   ].filter(x => x.k > 0)
   const total = items.reduce((s, x) => s + x.k, 0)
   return (

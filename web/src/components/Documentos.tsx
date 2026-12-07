@@ -54,6 +54,8 @@ export const SUBTIPOS: Record<string, string[]> = {
   seguro_danos: ['Edificio e instalaciones', 'Contenidos', 'Pérdida de rentas', 'Fenómenos hidrometeorológicos y terremoto', 'Responsabilidad civil', 'Robo', 'Rotura de cristales', 'Todo riesgo'],
 }
 /** Expediente básico de un inmueble: lo mínimo que debe tener. */
+/** Expediente mínimo de un vehículo (mismo orden que privado.ajustes 'docs_vehiculo'). */
+export const BASICOS_VEHICULO = ['factura', 'poliza_seguro', 'tarjeta_circulacion', 'revista_vehicular', 'tenencia']
 export const BASICOS_INMUEBLE = ['escritura', 'registro_publico', 'predial', 'uso_suelo', 'pc_dictamen', 'poliza_seguro']
 
 export type Documento = { id: string; empresa_id: string; activo_id: string | null; empleado_id: string | null; inmueble_id?: string | null; subtipo?: string | null; tipo: TipoDoc; numero: string | null; emisor: string | null
@@ -112,12 +114,12 @@ export function DocumentosPanel({ empresaId, activoId, empleadoId, inmuebleId, e
           {vigentes.map(d => <FilaDoc key={d.id} d={d} puedeEditar={puedeEditar} onRenovar={() => setModal({ doc: d, renovar: true })} onEditar={() => setModal({ doc: d })} />)}
         </ul>
       )}
-      {inmuebleId && docs && puedeEditar && (() => {
-        const faltan = BASICOS_INMUEBLE.filter(t => !vigentes.some(d => d.tipo === t || (t === 'poliza_seguro' && d.tipo === 'seguro_danos')))
+      {(inmuebleId || (activoId && esVehiculo)) && docs && (() => {
+        const faltan = (inmuebleId ? BASICOS_INMUEBLE : BASICOS_VEHICULO).filter(t => !vigentes.some(d => d.tipo === t || (t === 'poliza_seguro' && d.tipo === 'seguro_danos')))
         return faltan.length > 0 && (
           <div className="mt-4 rounded-xl border border-dashed border-amber-200 bg-amber-50/40 p-3">
-            <p className="mb-2 text-[11px] uppercase tracking-wider text-amber-800">Falta en el expediente básico</p>
-            <div className="flex flex-wrap gap-1.5">{faltan.map(t => { const X = TIPOS_DOC[t]; return <button key={t} onClick={() => setModal({ tipo: t })} className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-2.5 py-1 text-xs text-stone-600 hover:border-marca hover:text-marca"><X.icono size={13} />{X.texto}<Plus size={12} /></button> })}</div>
+            <p className="mb-2 text-[11px] uppercase tracking-wider text-amber-800">{inmuebleId ? 'Falta en el expediente básico' : `Le faltan ${faltan.length} documento(s) por registrar`}</p>
+            <div className="flex flex-wrap gap-1.5">{faltan.map(t => { const X = TIPOS_DOC[t]; return <button key={t} disabled={!puedeEditar} onClick={() => setModal({ tipo: t })} className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-2.5 py-1 text-xs text-stone-600 hover:border-marca hover:text-marca"><X.icono size={13} />{X.texto}<Plus size={12} /></button> })}</div>
           </div>
         )
       })()}

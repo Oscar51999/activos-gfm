@@ -942,6 +942,16 @@ export function instalarDemo(base: string) {
     if (path.startsWith('/rest/v1/rpc/bajas_con_equipo')) return json([{ empleado_id: 'em3', nombre: 'Karmina López', empresa: 'Firme México', fecha_baja: hace(3).slice(0, 10), motivo: 'Renuncia', activos: 2, detalle: 'ACT-000003 Laptop Dell · ACT-000011 Monitor LG' }])
     if (path.startsWith('/rest/v1/rpc/precios_combustible')) return json({ gasolina: 24.5, diesel: 26 })
     if (path.startsWith('/rest/v1/rpc/push_clave_publica')) return json(null)
+    if (path.startsWith('/rest/v1/rpc/vehiculos_documentos_faltantes')) {
+      const req = ['factura', 'poliza_seguro', 'tarjeta_circulacion', 'revista_vehicular', 'tenencia']
+      return json(db.activos.filter(a => { const c = byId(db, 'categorias', a.categoria_id); return [c?.nombre, byId(db, 'categorias', c?.padre_id)?.nombre].includes('Vehículos') }).map(a => {
+        const docs = db.documentos.filter(d => d.activo_id === a.id && d.vigente !== false)
+        const vencidos = req.filter(t => docs.some(d => d.tipo === t && d.fecha_vencimiento && String(d.fecha_vencimiento) < new Date().toISOString().slice(0, 10)))
+        const faltan = req.filter(t => !docs.some(d => d.tipo === t && !(d.fecha_vencimiento && String(d.fecha_vencimiento) < new Date().toISOString().slice(0, 10))))
+        return { activo_id: a.id, codigo: a.codigo, numero_economico: a.numero_economico, descripcion: a.descripcion, placa: byId(db, 'activo_vehiculo', a.id)?.placa ?? null,
+          empresa: byId(db, 'empresas', a.empresa_id)?.nombre_corto, responsable: nombre(byId(db, 'empleados', a.responsable_id)), faltan, vencidos }
+      }))
+    }
     if (path.startsWith('/rest/v1/rpc/costo_vehiculos')) return json(db.activos.filter(a => /veh/i.test(String(byId(db, 'categorias', a.categoria_id)?.nombre))).map((a, i) => { const km = [3200, 5400, 900, 2100][i % 4], lts = km / [11, 9, 6, 10][i % 4], gas = Math.round(lts * 24.5), serv = i % 3 === 0 ? 4800 : 0
       return { activo_id: a.id, codigo: a.codigo, descripcion: a.descripcion, marca: byId(db, 'marcas', a.marca_id)?.nombre ?? null, modelo: byId(db, 'modelos', a.modelo_id)?.nombre ?? null, placa: null, empresa: 'Firme México', responsable: nombre(byId(db, 'empleados', a.responsable_id)),
         km_recorridos: km, litros: Math.round(lts * 10) / 10, gasto_combustible: gas, combustible_estimado: i % 2 === 0, gasto_servicios: serv || null, servicios: serv ? 1 : 0, costo_total: gas + serv, costo_km: Math.round((gas + serv) / km * 100) / 100, km_litro: Math.round(km / lts * 10) / 10 } }))

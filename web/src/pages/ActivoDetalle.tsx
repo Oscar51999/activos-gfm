@@ -60,6 +60,12 @@ export default function ActivoDetalle() {
   const [reportar, setReportar] = useState(false)
   const [nfc, setNfc] = useState(false)
   const [verFirmas, setVerFirmas] = useState(false)
+  // ?docs=1 (desde "Documentos de vehículos"): baja directo a la sección de documentos
+  useEffect(() => {
+    if (!a || !window.location.hash.includes('docs=1')) return
+    const t = setTimeout(() => document.getElementById('documentos-activo')?.scrollIntoView({ behavior: 'smooth' }), 400)
+    return () => clearTimeout(t)
+  }, [a])
   const [estadoFirmas, setEstadoFirmas] = useState<Map<string, { firma_entrega_ok: boolean; firma_recibe_ok: boolean }>>(new Map())
   useEffect(() => {
     const ids = resg.map(x => x.movimiento_id)
@@ -254,7 +260,7 @@ export default function ActivoDetalle() {
 
           {tipoEquipo(a.categoria, a.es_vehiculo) !== 'otro' && <PiezasCriticas activoId={a.id} modeloId={(a as unknown as { modelo_id: string | null }).modelo_id} empresaId={(a as unknown as { empresa_id: string }).empresa_id} />}
 
-          <DocumentosPanel empresaId={(a as unknown as { empresa_id: string }).empresa_id} activoId={a.id} esVehiculo={a.es_vehiculo} />
+          <div id="documentos-activo" className="scroll-mt-24"><DocumentosPanel empresaId={(a as unknown as { empresa_id: string }).empresa_id} activoId={a.id} esVehiculo={a.es_vehiculo} /></div>
 
           <section className="tarjeta p-5">
             <div className="mb-4 flex items-center justify-between">
