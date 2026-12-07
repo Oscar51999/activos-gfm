@@ -18,12 +18,12 @@ type Prog = { plan_id: string; plan: string; disparo: Disparo; intervalo: number
 type OT = { id: string; folio: string; activo_id: string; empresa_id: string; tipo: 'preventivo' | 'correctivo'; plan_id: string | null; reporte_id: string | null; titulo: string; descripcion: string | null
   prioridad: 'baja' | 'media' | 'alta'; estatus: EstatusOT; proveedor_id: string | null; responsable: string | null; fecha_programada: string | null; fecha_inicio: string | null; fecha_fin: string | null
   lectura: number | null; costo?: number | null; checklist: { tarea: string; hecho: boolean }[]; fotos_antes: string[]; fotos_despues: string[]; refacciones: string | null; notas_cierre: string | null; created_at: string; dano_id?: string | null; causa_id?: string | null; accion_id?: string | null; paro?: boolean
-  activos?: { codigo: string; descripcion: string; estatus: Estatus; responsable_id: string | null; foto_principal: string | null; modelos: { nombre: string; foto_path: string | null } | null; marcas: { nombre: string } | null; categorias: { nombre: string } | null } | null
+  activos?: { codigo: string; numero_economico?: string | null; descripcion: string; estatus: Estatus; responsable_id: string | null; foto_principal: string | null; modelos: { nombre: string; foto_path: string | null } | null; marcas: { nombre: string } | null; categorias: { nombre: string } | null } | null
   proveedores?: { nombre: string } | null }
 type Plan = { id: string; nombre: string; modelo_id: string | null; activo_id: string | null; disparo: Disparo; intervalo: number; avisar_antes: number; tareas: string[]; activo: boolean
   modelos?: { nombre: string; marcas: { nombre: string } | null } | null; activos?: { codigo: string; descripcion: string } | null }
 
-const SEL_OT = '*, activos(codigo,descripcion,estatus,responsable_id,foto_principal,modelos(nombre,foto_path),marcas(nombre),categorias(nombre)), proveedores(nombre)'
+const SEL_OT = '*, activos(codigo,numero_economico,descripcion,estatus,responsable_id,foto_principal,modelos(nombre,foto_path),marcas(nombre),categorias(nombre)), proveedores(nombre)'
 const n = (x: number) => Math.round(x).toLocaleString('es-MX')
 function textoRestante(p: Prog) {
   const u = p.disparo === 'dias' ? 'día' : p.disparo === 'km' ? 'km' : 'hora'
@@ -115,7 +115,7 @@ export default function Mantenimiento() {
         {tab === 'ordenes' && (
           <div className="grid gap-4 lg:grid-cols-4">
             {(['abierta', 'en_proceso', 'espera_refaccion', 'terminada'] as EstatusOT[]).map(est => {
-              const col = ots.filter(o => o.estatus === est && (!t || [o.folio, o.titulo, o.activos?.codigo, o.activos?.descripcion, o.activos?.modelos?.nombre].some(x => x?.toLowerCase().includes(t)))).slice(0, est === 'terminada' ? 12 : 100)
+              const col = ots.filter(o => o.estatus === est && (!t || [o.folio, o.titulo, o.activos?.codigo, o.activos?.numero_economico, o.activos?.descripcion, o.activos?.modelos?.nombre].some(x => x?.toLowerCase().includes(t)))).slice(0, est === 'terminada' ? 12 : 100)
               return (
                 <section key={est} className="min-w-0">
                   <h2 className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.14em] text-stone-500"><span className="h-2 w-2 rounded-full" style={{ background: ESTATUS_OT[est].color, boxShadow: `0 0 8px ${ESTATUS_OT[est].color}` }} />{ESTATUS_OT[est].texto} · {col.length}</h2>
@@ -171,14 +171,14 @@ export default function Mantenimiento() {
 
 function NuevaOT({ inicial, onCerrar }: { inicial: Partial<OT>; onCerrar: () => void }) {
   const nav = useNavigate()
-  const [acts, setActs] = useState<{ id: string; codigo: string; descripcion: string; marca: string | null; modelo: string | null; empresa_id: string; estatus: Estatus }[]>([])
+  const [acts, setActs] = useState<{ id: string; codigo: string; numero_economico?: string | null; descripcion: string; marca: string | null; modelo: string | null; empresa_id: string; estatus: Estatus }[]>([])
   const [talleres, setTalleres] = useState<{ id: string; nombre: string }[]>([])
   const [f, setF] = useState({ activo_id: inicial.activo_id ?? '', tipo: inicial.tipo ?? 'correctivo', titulo: inicial.titulo ?? '', descripcion: '', prioridad: 'media', proveedor_id: '', responsable: '', fecha_programada: new Date().toISOString().slice(0, 10) })
   const [tareas, setTareas] = useState((inicial.checklist ?? []).map(c => c.tarea).join('\n'))
   const [q, setQ] = useState('')
   const [error, setError] = useState('')
   useEffect(() => {
-    supabase.from('v_activos').select('id,codigo,descripcion,marca,modelo,empresa_id,estatus').neq('estatus', 'baja').order('codigo').limit(5000).then(({ data }) => setActs((data as never) ?? []))
+    supabase.from('v_activos').select('id,codigo,numero_economico,descripcion,marca,modelo,empresa_id,estatus').neq('estatus', 'baja').order('codigo').limit(5000).then(({ data }) => setActs((data as never) ?? []))
     supabase.from('proveedores').select('id,nombre').eq('activo', true).order('nombre').then(({ data }) => setTalleres((data as never) ?? []))
     if (inicial.reporte_id) supabase.from('reportes').select('descripcion,prioridad').eq('id', inicial.reporte_id).single().then(({ data }) => {
       const r = data as { descripcion: string; prioridad: string } | null
@@ -207,8 +207,8 @@ function NuevaOT({ inicial, onCerrar }: { inicial: Partial<OT>; onCerrar: () => 
         ) : (
           <div>
             <span className="etiqueta">Equipo *</span>
-            <input className="campo mb-2" placeholder="Busca por código, marca, modelo…" value={q} onChange={e => setQ(e.target.value)} autoFocus />
-            <ul className="max-h-48 space-y-1 overflow-y-auto">{acts.filter(a => !t || [a.codigo, a.descripcion, a.marca, a.modelo].some(x => x?.toLowerCase().includes(t))).slice(0, 30).map(a => (
+            <input className="campo mb-2" placeholder="Busca por código, No. económico, marca, modelo…" value={q} onChange={e => setQ(e.target.value)} autoFocus />
+            <ul className="max-h-48 space-y-1 overflow-y-auto">{acts.filter(a => !t || [a.codigo, a.numero_economico, a.descripcion, a.marca, a.modelo].some(x => x?.toLowerCase().includes(t))).slice(0, 30).map(a => (
               <li key={a.id}><button onClick={() => setF({ ...f, activo_id: a.id })} className="flex w-full items-center gap-3 rounded-lg border border-stone-200 px-3 py-1.5 text-left text-sm hover:border-marca"><span className="font-mono text-xs text-marca">{a.codigo}</span><span className="truncate">{[a.marca, a.modelo].filter(Boolean).join(' ') || a.descripcion}</span></button></li>
             ))}</ul>
           </div>

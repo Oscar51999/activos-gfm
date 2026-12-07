@@ -117,7 +117,7 @@ export default function EtiquetasNfc() {
 
       <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         <label className="relative lg:col-span-2"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-          <input className="campo !pl-9" placeholder="Buscar código, serie, responsable…" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} /></label>
+          <input className="campo !pl-9" placeholder="Buscar código, No. económico, serie, responsable…" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} /></label>
         <select className="campo" value={f.empresa} onChange={e => setF({ ...f, empresa: e.target.value, ubicacion: '' })}><option value="">Todas las empresas</option>{empresas.items.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select>
         <select className="campo" value={f.categoria} onChange={e => setF({ ...f, categoria: e.target.value })}><option value="">Todas las categorías</option>{categorias.items.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select>
         <select className="campo" value={f.ubicacion} onChange={e => setF({ ...f, ubicacion: e.target.value })}><option value="">Todas las ubicaciones</option>{ubis.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}</select>

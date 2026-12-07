@@ -10,7 +10,7 @@ import type { EmpresaLogo } from '../lib/logos'
 
 type Emp = EmpresaLogo & { id: string }
 type Tre = { id: string; folio: string; de_empresa_id: string; a_empresa_id: string; a_ubicacion_id: string | null; activos: string[]; motivo: string | null; estatus: 'pendiente' | 'aprobado' | 'rechazado'; respuesta: string | null; created_at: string; resuelto_at: string | null }
-type Act = { id: string; codigo: string; descripcion: string; marca: string | null; modelo: string | null; serie: string | null; estatus: Estatus; empresa_id: string; categoria: string; foto_principal: string | null; modelo_foto: string | null }
+type Act = { id: string; codigo: string; descripcion: string; marca: string | null; modelo: string | null; serie: string | null; numero_economico?: string | null; estatus: Estatus; empresa_id: string; categoria: string; foto_principal: string | null; modelo_foto: string | null }
 
 /** Traspasos de activos entre empresas del grupo, con aprobación de un administrador. */
 export default function Traspasos() {
@@ -28,7 +28,7 @@ export default function Traspasos() {
     supabase.from('traspasos_empresa').select('*').order('created_at', { ascending: false }).then(({ data }) => {
       const l = (data as Tre[]) ?? []; setLista(l)
       const ids = [...new Set(l.flatMap(t => t.activos))]
-      if (ids.length) supabase.from('v_activos').select('id,codigo,descripcion,marca,modelo,serie,estatus,empresa_id,categoria,foto_principal,modelo_foto').in('id', ids).then(({ data: a }) => setActs(Object.fromEntries(((a as Act[]) ?? []).map(x => [x.id, x]))))
+      if (ids.length) supabase.from('v_activos').select('id,codigo,descripcion,marca,modelo,serie,numero_economico,estatus,empresa_id,categoria,foto_principal,modelo_foto').in('id', ids).then(({ data: a }) => setActs(Object.fromEntries(((a as Act[]) ?? []).map(x => [x.id, x]))))
     })
   }
   useEffect(() => {
@@ -121,7 +121,7 @@ function NuevoTraspaso({ empresas, activoInicial, onCerrar, onListo }: { empresa
   }, [activoInicial])
   useEffect(() => {
     if (!de) { setActs([]); return }
-    supabase.from('v_activos').select('id,codigo,descripcion,marca,modelo,serie,estatus,empresa_id,categoria,foto_principal,modelo_foto').eq('empresa_id', de).in('estatus', ['disponible', 'mantenimiento', 'asignado']).order('codigo').then(({ data }) => setActs((data as Act[]) ?? []))
+    supabase.from('v_activos').select('id,codigo,descripcion,marca,modelo,serie,numero_economico,estatus,empresa_id,categoria,foto_principal,modelo_foto').eq('empresa_id', de).in('estatus', ['disponible', 'mantenimiento', 'asignado']).order('codigo').then(({ data }) => setActs((data as Act[]) ?? []))
   }, [de])
   const t = q.trim().toLowerCase()
   async function enviar() {
@@ -142,7 +142,7 @@ function NuevoTraspaso({ empresas, activoInicial, onCerrar, onListo }: { empresa
           <div>
             <div className="mb-2 flex items-center justify-between"><span className="etiqueta mb-0">Activos ({sel.size})</span>
               <div className="relative w-56"><Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-400" /><input className="campo !py-1.5 pl-8 text-xs" placeholder="Buscar…" value={q} onChange={e => setQ(e.target.value)} /></div></div>
-            <ul className="max-h-64 space-y-1 overflow-y-auto">{acts.filter(x => !t || [x.codigo, x.descripcion, x.marca, x.modelo, x.serie].some(y => y?.toLowerCase().includes(t))).map(x => (
+            <ul className="max-h-64 space-y-1 overflow-y-auto">{acts.filter(x => !t || [x.codigo, x.descripcion, x.marca, x.modelo, x.serie, x.numero_economico].some(y => y?.toLowerCase().includes(t))).map(x => (
               <li key={x.id}><label className={`flex items-center gap-3 rounded-lg border px-2 py-1.5 ${x.estatus === 'asignado' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-stone-50'} ${sel.has(x.id) ? 'border-marca/60' : 'border-stone-200'}`}>
                 <input type="checkbox" className="accent-[#E2A64B]" disabled={x.estatus === 'asignado'} checked={sel.has(x.id)} onChange={() => setSel(s => { const n = new Set(s); if (n.has(x.id)) n.delete(x.id); else n.add(x.id); return n })} />
                 <span className="font-mono text-[11px] text-marca">{x.codigo}</span><span className="min-w-0 flex-1 truncate text-sm">{[x.marca, x.modelo].filter(Boolean).join(' ') || x.descripcion}</span><EstatusBadge estatus={x.estatus} />

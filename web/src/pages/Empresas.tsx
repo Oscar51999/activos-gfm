@@ -13,7 +13,7 @@ import { ListaEmpleados, Avatar } from '../components/Empleados'
 import { TipoBadge } from './Movimientos'
 
 export type Empresa = EmpresaLogo & { id: string; razon_social: string | null; rfc: string | null; activo: boolean }
-type Act = { id: string; codigo: string; descripcion: string; serie: string | null; estatus: Estatus; empresa_id: string; categoria: string; marca: string | null; modelo: string | null
+type Act = { id: string; codigo: string; descripcion: string; serie: string | null; numero_economico?: string | null; placa?: string | null; estatus: Estatus; empresa_id: string; categoria: string; marca: string | null; modelo: string | null
   ubicacion: string | null; ubicacion_id: string | null; responsable: string | null; responsable_id: string | null; valor_referencia: number | null; foto_principal: string | null; modelo_foto: string | null }
 
 const COLOR: Record<Estatus, string> = { disponible: '#34D399', asignado: '#38BDF8', mantenimiento: '#E2A64B', siniestrado: '#FF5A5F', baja: '#6B7280' }
@@ -294,7 +294,7 @@ export function EmpresaDetalle() {
             </div>
             {acts.length === 0 ? <div className="tarjeta"><Vacio titulo="Sin activos" texto="Da de alta los activos de esta empresa." /></div> : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {acts.filter(a => !t || [a.codigo, a.descripcion, a.serie, a.marca, a.modelo, a.responsable, a.ubicacion].some(x => x?.toLowerCase().includes(t))).map(a => (
+                {acts.filter(a => !t || [a.codigo, a.descripcion, a.serie, a.numero_economico, a.placa, a.marca, a.modelo, a.responsable, a.ubicacion].some(x => x?.toLowerCase().includes(t))).map(a => (
                   <Link key={a.id} to={`/activos/${a.id}`} className="tarjeta viva group min-w-0 overflow-hidden">
                     <div className="relative"><FotoActivo foto={a.foto_principal} fotoModelo={a.modelo_foto} categoria={a.categoria} className="aspect-[4/3] w-full" icono={32} />
                       <span className="absolute left-2 top-2"><EstatusBadge estatus={a.estatus} /></span></div>

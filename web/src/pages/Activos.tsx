@@ -161,7 +161,7 @@ export default function Activos() {
         <div className="grid gap-3 border-b border-stone-200 p-3 sm:grid-cols-2 lg:grid-cols-6">
           <div className="relative sm:col-span-2">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-            <input className="campo pl-9" placeholder="Código, descripción, serie, placa, responsable…" value={texto} onChange={e => setTexto(e.target.value)} />
+            <input className="campo pl-9" placeholder="Código, No. económico, descripción, serie, placa, responsable…" value={texto} onChange={e => setTexto(e.target.value)} />
           </div>
           <select className="campo" value={f.empresa} onChange={e => { setF('empresa', e.target.value) }}>
             <option value="">Todas las empresas</option>{empresas.items.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}

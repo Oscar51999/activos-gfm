@@ -6,9 +6,9 @@ import { useAuth } from '../lib/auth'
 import { Modal, Aviso } from './ui'
 import FotoActivo from './FotoActivo'
 
-type Mini = { id: string; codigo: string; descripcion: string; marca: string | null; modelo: string | null; serie: string | null; estatus: string; empresa_id: string; modelo_foto: string | null; foto_principal: string | null; categoria: string | null; ubicacion: string | null }
+type Mini = { id: string; codigo: string; descripcion: string; marca: string | null; modelo: string | null; serie: string | null; numero_economico?: string | null; estatus: string; empresa_id: string; modelo_foto: string | null; foto_principal: string | null; categoria: string | null; ubicacion: string | null }
 type Montaje = { id: string; componente_id: string; equipo_id: string; montado_at: string; desmontado_at: string | null; notas: string | null }
-const SEL = 'id,codigo,descripcion,marca,modelo,serie,estatus,empresa_id,modelo_foto,foto_principal,categoria,ubicacion'
+const SEL = 'id,codigo,descripcion,marca,modelo,serie,numero_economico,estatus,empresa_id,modelo_foto,foto_principal,categoria,ubicacion'
 const nombre = (a: Mini) => [a.marca, a.modelo].filter(Boolean).join(' ') || a.descripcion
 const fecha = (f: string) => new Date(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: '2-digit' })
 
@@ -108,7 +108,7 @@ function MontarModal({ activoId, empresaId, onCerrar, onListo }: { activoId: str
       setLibres(new Set(filas.filter(f => !f.montado_en && !padres.has(f.id)).map(f => f.id)))
     })
   }, [activoId, empresaId])
-  const vis = useMemo(() => lista.filter(a => libres.has(a.id) && (!q || [a.codigo, a.descripcion, a.marca, a.modelo, a.serie].some(x => x?.toLowerCase().includes(q.toLowerCase())))).slice(0, 60), [lista, libres, q])
+  const vis = useMemo(() => lista.filter(a => libres.has(a.id) && (!q || [a.codigo, a.descripcion, a.marca, a.modelo, a.serie, a.numero_economico].some(x => x?.toLowerCase().includes(q.toLowerCase())))).slice(0, 60), [lista, libres, q])
 
   async function guardar() {
     if (!sel.length) return setError('Elige al menos un componente.')

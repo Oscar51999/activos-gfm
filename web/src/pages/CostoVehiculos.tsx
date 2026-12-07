@@ -7,7 +7,7 @@ import { libroExcel, descargar } from '../lib/excel'
 import { puedeExportar } from '../lib/seguridad'
 import { Encabezado, Cargando, Vacio, Modal, Campo, Aviso } from '../components/ui'
 
-type C = { activo_id: string; codigo: string; descripcion: string; marca: string | null; modelo: string | null; placa: string | null; empresa: string; responsable: string | null
+type C = { activo_id: string; codigo: string; numero_economico?: string | null; descripcion: string; marca: string | null; modelo: string | null; placa: string | null; empresa: string; responsable: string | null
   km_recorridos: number | null; litros: number | null; gasto_combustible: number | null; combustible_estimado: boolean; gasto_servicios: number | null; servicios: number
   costo_total: number | null; costo_km: number | null; km_litro: number | null }
 const $ = (x: number | null | undefined, d = 0) => x == null ? '—' : x.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: d, maximumFractionDigits: d })
@@ -31,12 +31,17 @@ export default function CostoVehiculos() {
   const [cfg, setCfg] = useState(false)
   const cargar = () => {
     setL(null)
-    supabase.rpc('costo_vehiculos', { p_desde: rango[0], p_hasta: rango[1] }).then(({ data }) => setL((data as C[]) ?? []))
+    supabase.rpc('costo_vehiculos', { p_desde: rango[0], p_hasta: rango[1] }).then(async ({ data }) => {
+      const l = (data as C[]) ?? []
+      const { data: e } = l.length ? await supabase.from('activos').select('id,numero_economico').in('id', l.map(c => c.activo_id)) : { data: [] }
+      const eco = new Map(((e as { id: string; numero_economico: string | null }[]) ?? []).map(x => [x.id, x.numero_economico]))
+      setL(l.map(c => ({ ...c, numero_economico: eco.get(c.activo_id) ?? null })))
+    })
     supabase.rpc('precios_combustible').then(({ data }) => data && setPrecios(data as { gasolina: number; diesel: number }))
   }
   useEffect(cargar, [rango]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const vis = useMemo(() => { const t = q.trim().toLowerCase(); return (l ?? []).filter(c => !t || [c.codigo, c.descripcion, c.marca, c.modelo, c.placa, c.responsable, c.empresa].some(x => x?.toLowerCase().includes(t))) }, [l, q])
+  const vis = useMemo(() => { const t = q.trim().toLowerCase(); return (l ?? []).filter(c => !t || [c.codigo, c.numero_economico, c.descripcion, c.marca, c.modelo, c.placa, c.responsable, c.empresa].some(x => x?.toLowerCase().includes(t))) }, [l, q])
   const con = vis.filter(c => c.costo_total || c.km_recorridos)
   const tot = con.reduce((s, c) => ({ gas: s.gas + (c.gasto_combustible ?? 0), serv: s.serv + (c.gasto_servicios ?? 0), km: s.km + (c.km_recorridos ?? 0) }), { gas: 0, serv: 0, km: 0 })
   const ckmFlota = tot.km > 0 ? (tot.gas + tot.serv) / tot.km : null

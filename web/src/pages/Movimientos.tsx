@@ -37,7 +37,14 @@ export default function Movimientos() {
       if (firma === 'recibe') qy = qy.eq('firma_recibe_ok', false).eq('cancelado', false)
       if (firma === 'entrega') qy = qy.eq('firma_entrega_ok', false).eq('cancelado', false)
       const t = q.replace(/[%,()"]/g, ' ').trim()
-      if (t) qy = qy.or(`folio.ilike.%${t}%,a_empleado.ilike.%${t}%,recibe_nombre.ilike.%${t}%,entrega_nombre.ilike.%${t}%,a_ubicacion.ilike.%${t}%`)
+      if (t) {
+        // también por el activo: No. económico, código, serie o placa
+        const { data: ac } = await supabase.from('v_activos').select('id').or(`numero_economico.ilike.%${t}%,codigo.ilike.%${t}%,serie.ilike.%${t}%,placa.ilike.%${t}%`).limit(200)
+        const ids = ((ac as { id: string }[]) ?? []).map(x => x.id)
+        const { data: mv } = ids.length ? await supabase.from('movimiento_activos').select('movimiento_id').in('activo_id', ids).limit(500) : { data: [] }
+        const movs = [...new Set(((mv as { movimiento_id: string }[]) ?? []).map(x => x.movimiento_id))]
+        qy = qy.or(`folio.ilike.%${t}%,a_empleado.ilike.%${t}%,recibe_nombre.ilike.%${t}%,entrega_nombre.ilike.%${t}%,a_ubicacion.ilike.%${t}%${movs.length ? `,id.in.(${movs.join(',')})` : ''}`)
+      }
       const { data, error } = await qy
       if (error) setError(mensajeError(error))
       setFilas((data as Mov[]) ?? [])
@@ -53,7 +60,7 @@ export default function Movimientos() {
         <div className="grid gap-3 border-b border-stone-200 p-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="relative sm:col-span-2">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-            <input className="campo pl-9" placeholder="Folio, empleado, ubicación…" value={q} onChange={e => setQ(e.target.value)} />
+            <input className="campo pl-9" placeholder="Folio, empleado, ubicación, No. económico…" value={q} onChange={e => setQ(e.target.value)} />
           </div>
           <select className="campo" value={tipo} onChange={e => setTipo(e.target.value)}>
             <option value="">Todos los tipos</option>{Object.entries(TIPOS_MOV).map(([k, v]) => <option key={k} value={k}>{v.texto}</option>)}

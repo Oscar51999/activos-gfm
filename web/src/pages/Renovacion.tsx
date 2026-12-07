@@ -42,7 +42,7 @@ export default function Renovacion() {
   }, [l, hoy])
   const vis = useMemo(() => (l ?? []).filter(r => (!estado || r.estado_vida === estado) && (!cat || r.categoria === cat)
     && (anioSel == null || (anioSel < hoy ? (anio(r.fin_vida) ?? 9999) < hoy : anio(r.fin_vida) === anioSel))
-    && (!q || `${r.codigo} ${r.descripcion} ${r.serie ?? ''} ${r.responsable ?? ''} ${r.marca ?? ''} ${r.modelo ?? ''}`.toLowerCase().includes(q.toLowerCase()))), [l, q, estado, cat, anioSel, hoy])
+    && (!q || `${r.codigo} ${r.numero_economico ?? ''} ${r.descripcion} ${r.serie ?? ''} ${r.responsable ?? ''} ${r.marca ?? ''} ${r.modelo ?? ''}`.toLowerCase().includes(q.toLowerCase()))), [l, q, estado, cat, anioSel, hoy])
   if (!l) return <Cargando />
   const cuenta = (e: string) => l.filter(r => r.estado_vida === e).length
 

@@ -8,7 +8,7 @@ import { BuscarActivo, type ActivoMini } from '../components/Buscadores'
 
 export type Ticket = { id: string; creado: string | null; nombre: string | null; area: string | null; categoria: string | null; urgencia: string | null; contacto: string | null
   descripcion: string | null; estado: string | null; notas: string | null; empresa_txt: string | null; ubicacion_txt: string | null; imagenes: number
-  activo_id: string | null; ligado_manual: boolean; activos?: { codigo: string; descripcion: string } | null }
+  activo_id: string | null; ligado_manual: boolean; activos?: { codigo: string; descripcion: string; numero_economico?: string | null } | null }
 
 export const URL_MESA = 'https://mesadeayuda.gfmexico.mx/panel.html'
 export const ESTADO_TK: Record<string, { t: string; c: string }> = {
@@ -27,7 +27,7 @@ export default function Tickets() {
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null)
   const [sinc, setSinc] = useState(false)
 
-  const cargar = () => supabase.from('tickets_ayuda').select('*, activos(codigo,descripcion)').order('creado', { ascending: false, nullsFirst: false }).limit(2000)
+  const cargar = () => supabase.from('tickets_ayuda').select('*, activos(codigo,descripcion,numero_economico)').order('creado', { ascending: false, nullsFirst: false }).limit(2000)
     .then(({ data, error }) => { if (error) setMsg({ ok: false, t: mensajeError(error) }); setLista((data as Ticket[]) ?? []) })
   useEffect(() => { cargar() }, [])
 
@@ -43,7 +43,7 @@ export default function Tickets() {
   const vis = useMemo(() => (lista ?? []).filter(t =>
     (f.estado === 'abiertos' ? abierto(t) : !f.estado || t.estado === f.estado)
     && (!f.ligado || (f.ligado === 'si' ? !!t.activo_id : !t.activo_id))
-    && (!f.q || [t.id, t.nombre, t.descripcion, t.categoria, t.area, t.activos?.codigo, t.activos?.descripcion].some(x => x?.toLowerCase().includes(f.q.toLowerCase())))), [lista, f])
+    && (!f.q || [t.id, t.nombre, t.descripcion, t.categoria, t.area, t.activos?.codigo, t.activos?.numero_economico, t.activos?.descripcion].some(x => x?.toLowerCase().includes(f.q.toLowerCase())))), [lista, f])
 
   const ranking = useMemo(() => {
     const m = new Map<string, { id: string; codigo: string; descripcion: string; n: number; abiertos: number }>()

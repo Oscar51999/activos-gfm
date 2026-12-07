@@ -212,7 +212,7 @@ function EditarContrato({ c, empresas, onCerrar, onListo }: { c: Contrato | null
         </div>
         <div className="rounded-xl border border-stone-200 p-3">
           <p className="mb-2 text-sm font-medium">Equipos que cubre ({equipos.length})</p>
-          <BuscarActivo valor={buscar} onElegir={setBuscar} placeholder="Agregar equipo por código, serie o placa…" />
+          <BuscarActivo valor={buscar} onElegir={setBuscar} placeholder="Agregar equipo por código, No. económico, serie o placa…" />
           {equipos.length > 0 && <ul className="mt-2 flex flex-wrap gap-2">{equipos.map(x => (
             <li key={x.id} className="inline-flex items-center gap-1 rounded-full bg-stone-100 py-0.5 pl-2.5 pr-1 text-xs"><span className="font-mono text-marca">{x.codigo}</span> {x.descripcion}
               <button type="button" aria-label="Quitar" className="rounded-full p-0.5 hover:bg-stone-200" onClick={() => setEquipos(l => l.filter(y => y.id !== x.id))}><X size={12} /></button></li>))}</ul>}

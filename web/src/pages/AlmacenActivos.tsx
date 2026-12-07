@@ -73,7 +73,7 @@ export default function AlmacenActivos() {
 
       <div className="mb-4 flex flex-wrap gap-2">
         <label className="relative min-w-0 flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-          <input className="campo !pl-9" placeholder="Buscar código, descripción, serie, placa…" value={q} onChange={e => setQ(e.target.value)} /></label>
+          <input className="campo !pl-9" placeholder="Buscar código, No. económico, descripción, serie, placa…" value={q} onChange={e => setQ(e.target.value)} /></label>
         <select className="campo !w-auto" value={empresa} onChange={e => { setEmpresa(e.target.value); setSel([]) }}>
           <option value="">Todas las empresas</option>{empresas.items.map(e => <option key={e.id} value={e.id}>{(e.nombre_corto as string) || e.nombre}</option>)}</select>
       </div>
