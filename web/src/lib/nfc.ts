@@ -55,6 +55,16 @@ export function leerConCelular(onLeer: (uid: string, texto: string | null) => vo
   return () => ctrl.abort()
 }
 
+/**
+ * Graba los datos del activo en el sticker: el enlace (abre la ficha) y un texto corto con código, equipo y empresa.
+ * Si el sticker es chico (NTAG213 = 144 bytes) y no cabe todo, graba solo el enlace. Regresa qué quedó grabado.
+ */
+export async function grabarDatos(url: string, texto: string): Promise<'todo' | 'enlace'> {
+  const r = new (window as unknown as { NDEFReader: new () => NDEFReaderT }).NDEFReader()
+  try { await r.write({ records: [{ recordType: 'url', data: url }, { recordType: 'text', lang: 'es', data: texto }] }); return 'todo' }
+  catch (e) { if ((e as Error).name === 'NotAllowedError' || (e as Error).name === 'AbortError') throw e; await r.write({ records: [{ recordType: 'url', data: url }] }); return 'enlace' }
+}
+
 /** Graba el enlace del activo dentro del sticker: cualquier celular que lo toque abre su ficha. */
 export async function grabarEnlace(url: string) {
   const r = new (window as unknown as { NDEFReader: new () => NDEFReaderT }).NDEFReader()

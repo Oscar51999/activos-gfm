@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Nfc, Smartphone, Trash2, Link2, CheckCircle2, Copy } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
-import { formasNfc, normalNfc, hayNfcCelular, leerConCelular, grabarEnlace } from '../lib/nfc'
+import { formasNfc, normalNfc, hayNfcCelular, leerConCelular, grabarEnlace, grabarDatos } from '../lib/nfc'
 import { urlQR } from '../lib/qr'
 import { Aviso } from './ui'
 
@@ -124,6 +124,81 @@ export function LigarNfc({ activo, onCambio }: { activo: { id: string; codigo: s
         ? <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700"><CheckCircle2 size={16} />{msg.t}</p>
         : <Aviso tipo={msg.tipo === 'error' ? 'error' : 'info'}>{msg.t}{msg.otro && <> <Link className="underline" to={`/activos/${msg.otro.id}`}>Ver {msg.otro.codigo}</Link></>}</Aviso>)}
       <p className="text-[11px] text-stone-400">El lector NFC funciona como teclado: escribe el número del chip y da Enter. Si tu lector no da Enter, presiona “Ligar”. En Android también puedes usar el NFC del propio celular (Chrome).</p>
+    </div>
+  )
+}
+
+type ParaGrabar = { id: string; codigo: string; qr: string | null; descripcion: string; marca?: string | null; modelo?: string | null; serie?: string | null; empresa?: string | null; responsable?: string | null; nfc_uid?: string | null; nfc_grabado_at?: string | null }
+
+/** Texto corto que va en el sticker junto al enlace (cabe en un NTAG213). */
+export function textoSticker(a: ParaGrabar) {
+  const t = [a.codigo, [a.marca, a.modelo].filter(Boolean).join(' ') || a.descripcion, a.serie && `S/N ${a.serie}`, a.empresa].filter(Boolean).join(' | ')
+  return t.length > 70 ? t.slice(0, 69) + '…' : t
+}
+
+function CampoCopiar({ etiqueta, valor }: { etiqueta: string; valor: string }) {
+  const [ok, setOk] = useState(false)
+  const ref = useRef<HTMLInputElement>(null)
+  async function copiar() {
+    try { await navigator.clipboard.writeText(valor); setOk(true) }
+    catch { ref.current?.select(); try { document.execCommand('copy'); setOk(true) } catch { /* lo copia a mano */ } }
+    setTimeout(() => setOk(false), 2000)
+  }
+  return (
+    <div>
+      <p className="mb-1 text-[11px] uppercase tracking-wider text-stone-500">{etiqueta}</p>
+      <div className="flex gap-2">
+        <input ref={ref} readOnly className="campo font-mono text-xs" value={valor} onFocus={e => e.currentTarget.select()} />
+        <button type="button" className="btn-sec shrink-0 !px-3" onClick={copiar}>{ok ? <CheckCircle2 size={15} /> : <Copy size={15} />}{ok ? 'Copiado' : 'Copiar'}</button>
+      </div>
+    </div>
+  )
+}
+
+/** Qué grabar en el sticker: con el NFC del celular (Chrome Android) o copiándolo a NFC Tools; y marcarlo como grabado. */
+export function GrabarDatosNfc({ activo, onGrabado }: { activo: ParaGrabar; onGrabado: (cuando: string | null) => void }) {
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null)
+  const [grabando, setGrabando] = useState(false)
+  useEffect(() => setMsg(null), [activo.id])
+  if (!activo.qr) return null
+  const url = urlQR(activo.qr), texto = textoSticker(activo)
+
+  async function marcar(si: boolean) {
+    const cuando = si ? new Date().toISOString() : null
+    const { error } = await supabase.from('activos').update({ nfc_grabado_at: cuando }).eq('id', activo.id)
+    if (error) { setMsg({ ok: false, t: mensajeError(error) }); return false }
+    onGrabado(cuando); return true
+  }
+  async function grabar() {
+    setGrabando(true); setMsg({ ok: true, t: 'Acerca el sticker a la parte de atrás del celular…' })
+    try {
+      const r = await grabarDatos(url, texto)
+      if (await marcar(true)) setMsg({ ok: true, t: r === 'todo' ? 'Grabado: enlace y datos del activo.' : 'El sticker es chico: se grabó solo el enlace (suficiente para abrir la ficha).' })
+    } catch (e) { setMsg({ ok: false, t: (e as Error).name === 'NotAllowedError' ? 'Da permiso de NFC al navegador.' : 'No se pudo grabar. Revisa que el sticker no esté bloqueado y acércalo otra vez.' }) }
+    setGrabando(false)
+  }
+
+  return (
+    <div className="space-y-3 rounded-xl border border-stone-200 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold">Datos para grabar en el sticker</p>
+        {activo.nfc_grabado_at
+          ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200"><CheckCircle2 size={12} />Grabado {new Date(activo.nfc_grabado_at).toLocaleDateString('es-MX')}</span>
+          : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-200">Sin grabar</span>}
+      </div>
+      <CampoCopiar etiqueta="1 · Enlace (registro URL)" valor={url} />
+      <CampoCopiar etiqueta="2 · Texto (registro de texto, opcional)" valor={texto} />
+      <div className="flex flex-wrap gap-2">
+        {hayNfcCelular() && <button type="button" className="btn-primario" disabled={grabando} onClick={grabar}><Link2 size={16} />Grabar con este celular</button>}
+        {activo.nfc_grabado_at
+          ? <button type="button" className="btn-sec" onClick={() => marcar(false).then(ok => ok && setMsg(null))}>Marcar como no grabado</button>
+          : <button type="button" className="btn-sec" onClick={() => marcar(true).then(ok => ok && setMsg({ ok: true, t: 'Marcado como grabado.' }))}><CheckCircle2 size={16} />Ya lo grabé con NFC Tools</button>}
+      </div>
+      {msg && <p className={`text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.t}</p>}
+      <p className="text-[11px] leading-relaxed text-stone-400">
+        Con <b>NFC Tools</b>: Escribir → Agregar un registro → <b>URL/URI</b> → pega el enlace → (opcional) Agregar un registro → <b>Texto</b> → pega el texto → Escribir → acerca el sticker.
+        Para ligarlo: en NFC Tools toca Leer, copia el <b>Número de serie</b> y pégalo en el campo de arriba.
+      </p>
     </div>
   )
 }

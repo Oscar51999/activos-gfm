@@ -6,19 +6,22 @@ import { useLista } from '../lib/hooks'
 import { useAuth } from '../lib/auth'
 import { Encabezado, Cargando, Vacio, Aviso } from '../components/ui'
 import FotoActivo from '../components/FotoActivo'
-import { BotonNfcCelular, ligarNfc } from '../components/Nfc'
+import { BotonNfcCelular, ligarNfc, GrabarDatosNfc } from '../components/Nfc'
 
 type A = { id: string; codigo: string; descripcion: string; serie: string | null; numero_economico: string | null; marca: string | null; modelo: string | null; categoria: string; ubicacion: string | null; responsable: string | null
-  empresa: string; foto_principal: string | null; modelo_foto: string | null; nfc_uid: string | null }
+  empresa: string; foto_principal: string | null; modelo_foto: string | null; nfc_uid: string | null; qr: string | null; nfc_grabado_at?: string | null }
+type Estado = 'sin' | 'sin_grabar' | 'grabados' | 'todos'
+const ESTADOS: [Estado, string][] = [['sin', 'Sin sticker'], ['sin_grabar', 'Ligados sin grabar'], ['grabados', 'Grabados'], ['todos', 'Todos']]
 type Hecho = { id: string; codigo: string; uid: string }
 
-/** Ligar stickers NFC en serie: el sistema te pone un activo, acercas un sticker al lector y pasa al siguiente. */
+/** Estación NFC: liga el sticker al activo, graba sus datos (enlace + texto) y lleva el control de cuáles faltan. */
 export default function EtiquetasNfc() {
   const { puedeEditar } = useAuth()
   const empresas = useLista('empresas')
   const categorias = useLista('categorias', 'id,nombre')
   const ubicaciones = useLista('ubicaciones', 'id,nombre,empresa_id')
-  const [f, setF] = useState({ empresa: '', categoria: '', ubicacion: '', q: '', todos: false })
+  const [f, setF] = useState({ empresa: '', categoria: '', ubicacion: '', q: '', estado: 'sin' as Estado })
+  const [resumen, setResumen] = useState<Record<Estado, number> | null>(null)
   const [lista, setLista] = useState<A[] | null>(null)
   const [actual, setActual] = useState<string | null>(null)
   const [texto, setTexto] = useState('')
@@ -28,19 +31,40 @@ export default function EtiquetasNfc() {
   const input = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    let q = supabase.from('v_activos').select('id,codigo,descripcion,serie,numero_economico,marca,modelo,categoria,ubicacion,responsable,empresa,foto_principal,modelo_foto,nfc_uid').neq('estatus', 'baja').order('codigo')
-    if (!f.todos) q = q.is('nfc_uid', null)
+    let q = supabase.from('v_activos').select('id,codigo,descripcion,serie,numero_economico,marca,modelo,categoria,ubicacion,responsable,empresa,foto_principal,modelo_foto,nfc_uid,qr').neq('estatus', 'baja').order('codigo')
+    if (f.estado === 'sin') q = q.is('nfc_uid', null)
+    else if (f.estado !== 'todos') q = q.not('nfc_uid', 'is', null)
     if (f.empresa) q = q.eq('empresa_id', f.empresa)
     if (f.categoria) q = q.eq('categoria_id', f.categoria)
     if (f.ubicacion) q = q.eq('ubicacion_id', f.ubicacion)
     const t = f.q.replace(/[,()"%]/g, '').trim()
     if (t) q = q.or(`codigo.ilike.%${t}%,descripcion.ilike.%${t}%,serie.ilike.%${t}%,numero_economico.ilike.%${t}%,responsable.ilike.%${t}%`)
-    const h = setTimeout(() => q.limit(500).then(({ data, error }) => {
+    const h = setTimeout(async () => {
+      const { data, error } = await q.limit(1000)
       if (error) { setError(mensajeError(error)); return }
-      const l = (data as A[]) ?? []; setLista(l); setActual(x => (x && l.some(a => a.id === x)) ? x : l[0]?.id ?? null)
-    }), 250)
+      let l = (data as A[]) ?? []
+      const ids = l.filter(x => x.nfc_uid).map(x => x.id)
+      const grab = new Map<string, string | null>()
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data: g } = await supabase.from('activos').select('id,nfc_grabado_at').in('id', ids.slice(i, i + 200))
+        ;((g as { id: string; nfc_grabado_at: string | null }[]) ?? []).forEach(x => grab.set(x.id, x.nfc_grabado_at))
+      }
+      l = l.map(x => ({ ...x, nfc_grabado_at: grab.get(x.id) ?? null }))
+      if (f.estado === 'sin_grabar') l = l.filter(x => !x.nfc_grabado_at)
+      if (f.estado === 'grabados') l = l.filter(x => x.nfc_grabado_at)
+      setLista(l); setActual(x => (x && l.some(a => a.id === x)) ? x : l[0]?.id ?? null)
+    }, 250)
     return () => clearTimeout(h)
   }, [f])
+
+  useEffect(() => {
+    let q = supabase.from('activos').select('nfc_uid,nfc_grabado_at').neq('estatus', 'baja')
+    if (f.empresa) q = q.eq('empresa_id', f.empresa)
+    q.limit(20000).then(({ data }) => {
+      const l = (data as { nfc_uid: string | null; nfc_grabado_at: string | null }[]) ?? []
+      setResumen({ sin: l.filter(x => !x.nfc_uid).length, sin_grabar: l.filter(x => x.nfc_uid && !x.nfc_grabado_at).length, grabados: l.filter(x => x.nfc_uid && x.nfc_grabado_at).length, todos: l.length })
+    })
+  }, [f.empresa, hechos.length, lista])
 
   const a = useMemo(() => lista?.find(x => x.id === actual) ?? null, [lista, actual])
   const pendientes = lista?.filter(x => !x.nfc_uid).length ?? 0
@@ -62,10 +86,10 @@ export default function EtiquetasNfc() {
       try { navigator.vibrate?.([60, 40, 60]) } catch { /* */ }
       return
     }
-    setMsg({ ok: true, t: `${a.codigo} quedó con el sticker ${r.uid}` })
+    const cambio = a.nfc_uid !== r.uid
+    setMsg({ ok: true, t: `${a.codigo} quedó con el sticker ${r.uid}. ${cambio || !a.nfc_grabado_at ? 'Ahora graba sus datos abajo.' : ''}` })
     setHechos(h => [{ id: a.id, codigo: a.codigo, uid: r.uid! }, ...h])
-    setLista(l => l!.map(x => x.id === a.id ? { ...x, nfc_uid: r.uid! } : x))
-    siguiente(a.id)
+    setLista(l => l!.map(x => x.id === a.id ? { ...x, nfc_uid: r.uid!, nfc_grabado_at: cambio ? null : x.nfc_grabado_at } : x))
   }
 
   async function deshacer(h: Hecho) {
@@ -81,7 +105,14 @@ export default function EtiquetasNfc() {
 
   return (
     <div>
-      <Encabezado titulo="Etiquetas NFC" sub="Pega el sticker en el equipo, acércalo al lector y queda ligado. El sistema pasa solo al siguiente activo." />
+      <Encabezado titulo="Etiquetas NFC" sub="Estación NFC: liga el sticker al equipo, graba sus datos y lleva el control de cuáles faltan." />
+      <div className="mb-4 flex flex-wrap gap-2">
+        {ESTADOS.map(([k, t]) => (
+          <button key={k} onClick={() => setF({ ...f, estado: k })} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs ring-1 ring-inset ${f.estado === k ? 'bg-marca/15 text-marca ring-marca/40' : 'text-stone-500 ring-stone-200 hover:text-tinta'}`}>
+            {t}{resumen && <span className="tabular-nums opacity-80">· {resumen[k]}</span>}
+          </button>
+        ))}
+      </div>
       {error && <div className="mb-4"><Aviso>{error}</Aviso></div>}
 
       <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
@@ -91,7 +122,6 @@ export default function EtiquetasNfc() {
         <select className="campo" value={f.categoria} onChange={e => setF({ ...f, categoria: e.target.value })}><option value="">Todas las categorías</option>{categorias.items.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select>
         <select className="campo" value={f.ubicacion} onChange={e => setF({ ...f, ubicacion: e.target.value })}><option value="">Todas las ubicaciones</option>{ubis.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}</select>
       </div>
-      <label className="mb-5 inline-flex items-center gap-2 text-sm text-stone-600"><input type="checkbox" checked={f.todos} onChange={e => setF({ ...f, todos: e.target.checked })} />Mostrar también los que ya tienen sticker (para cambiarlo)</label>
 
       {!lista ? <Cargando /> : (
         <>
@@ -111,7 +141,7 @@ export default function EtiquetasNfc() {
                 </div>
                 <form onSubmit={e => { e.preventDefault(); ligar(texto) }} className="flex gap-2">
                   <span className="relative flex-1"><Nfc size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-marca" />
-                    <input ref={input} autoFocus autoComplete="off" className="campo !pl-10 font-mono" placeholder="Acerca el sticker al lector…" value={texto} onChange={e => setTexto(e.target.value)} /></span>
+                    <input ref={input} autoFocus autoComplete="off" className="campo !pl-10 font-mono" placeholder="Número del sticker (lector, o pégalo de NFC Tools)…" value={texto} onChange={e => setTexto(e.target.value)} /></span>
                   <button className="btn-primario">Ligar</button>
                   <button type="button" className="btn-sec" title="Saltar este activo" onClick={() => { siguiente(a.id); setMsg(null) }}><SkipForward size={16} /></button>
                 </form>
@@ -122,9 +152,11 @@ export default function EtiquetasNfc() {
                     <span>{msg.t}{msg.otro && <> <Link className="underline" to={`/activos/${msg.otro.id}`}>Ver {msg.otro.codigo}</Link></>}</span>
                   </div>
                 )}
-                <p className="mt-4 text-[11px] text-stone-400">Si el cursor se sale del campo, haz clic en él antes de acercar el siguiente sticker. El lector escribe el número y da Enter solo.</p>
+                <div className="mt-4"><GrabarDatosNfc activo={a} onGrabado={cuando => setLista(l => l!.map(x => x.id === a.id ? { ...x, nfc_grabado_at: cuando } : x))} /></div>
+                <div className="mt-3 flex justify-end"><button type="button" className="btn-sec" onClick={() => { siguiente(a.id); setMsg(null) }}>Siguiente equipo<SkipForward size={16} /></button></div>
+                <p className="mt-3 text-[11px] text-stone-400">Escribe o pega el número del sticker (o acércalo al lector USB/Bluetooth, que lo escribe y da Enter solo). Sin NFC en el equipo puedes leerlo con NFC Tools en un celular y pegarlo aquí.</p>
               </>
-            ) : <Vacio titulo={pendientes === 0 && lista.length ? '¡Todos tienen sticker!' : 'No hay activos con estos filtros'} texto="Cambia los filtros o marca “Mostrar también los que ya tienen sticker”." />}
+            ) : <Vacio titulo={pendientes === 0 && lista.length ? '¡Todos tienen sticker!' : 'No hay activos con estos filtros'} texto="Cambia los filtros o el estado de arriba." />}
           </section>
 
           <aside className="space-y-4">
@@ -147,8 +179,8 @@ export default function EtiquetasNfc() {
                 className={`tarjeta group overflow-hidden text-left transition hover:-translate-y-0.5 hover:border-marca/60 ${x.id === actual ? '!border-marca ring-2 ring-marca/40' : ''}`}>
                 <div className="relative">
                   <FotoActivo foto={x.foto_principal} fotoModelo={x.modelo_foto} categoria={x.categoria} className="aspect-[4/3] w-full" icono={34} />
-                  <span className={`absolute right-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${x.nfc_uid ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-stone-50 text-stone-500 ring-stone-200'}`}>
-                    {x.nfc_uid ? <CheckCircle2 size={11} /> : <Nfc size={11} />}{x.nfc_uid ? 'Con sticker' : 'Sin sticker'}
+                  <span className={`absolute right-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${x.nfc_grabado_at ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : x.nfc_uid ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-stone-50 text-stone-500 ring-stone-200'}`}>
+                    {x.nfc_grabado_at ? <CheckCircle2 size={11} /> : <Nfc size={11} />}{x.nfc_grabado_at ? 'Grabado' : x.nfc_uid ? 'Ligado, sin grabar' : 'Sin sticker'}
                   </span>
                 </div>
                 <div className="space-y-0.5 p-3">
