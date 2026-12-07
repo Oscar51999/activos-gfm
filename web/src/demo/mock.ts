@@ -551,7 +551,16 @@ function vista(db: DB, t: string): Row[] {
   if (t === 'v_movimientos') return db.movimientos.map(m => ({ ...m, empresa: byId(db, 'empresas', m.empresa_id)?.nombre,
     a_empleado: nombre(byId(db, 'empleados', m.a_empleado_id)), a_ubicacion: byId(db, 'ubicaciones', m.a_ubicacion_id)?.nombre ?? null,
     firmado: m.firma_recibe != null, num_activos: db.movimiento_activos.filter(x => x.movimiento_id === m.id).length,
-    capturo: byId(db, 'perfiles', m.created_by)?.nombre ?? null }))
+    capturo: byId(db, 'perfiles', m.created_by)?.nombre ?? null,
+    firma_recibe_ok: m.firma_recibe != null || m.documento != null, firma_entrega_ok: m.firma_entrega != null || m.documento != null,
+    firmado_ambas: (m.firma_recibe != null && m.firma_entrega != null) || m.documento != null }))
+  if (t === 'v_activo_resguardo') {
+    const movs = vista(db, 'v_movimientos') as Row[]
+    return (db.activos as Row[]).map((a): Row | null => {
+      const v = movs.filter(m => !m.cancelado && db.movimiento_activos.some(x => x.movimiento_id === m.id && x.activo_id === a.id)).sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)))[0]
+      return v ? { activo_id: a.id, movimiento_id: v.id, folio: v.folio, tipo: v.tipo, fecha: v.fecha, firma_entrega_ok: v.firma_entrega_ok, firma_recibe_ok: v.firma_recibe_ok, firmado_ambas: v.firmado_ambas } : null
+    }).filter((x): x is Row => x !== null)
+  }
   if (t === 'v_servicio_vehiculos') {
     const hoy = Date.now(), dia = 864e5
     return db.activos.filter(a => !['baja', 'siniestrado'].includes(a.estatus as string) && (() => { const c = byId(db, 'categorias', a.categoria_id); const p = byId(db, 'categorias', c?.padre_id); return c?.nombre === 'Vehículos' || p?.nombre === 'Vehículos' || !!c?.es_vehiculo && !/maquinaria/i.test(String(c?.nombre)) })()).map(a => {

@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Plus, Search, PenLine } from 'lucide-react'
+import { Firmas } from '../components/Firmas'
 import { supabase, mensajeError, TIPOS_MOV, type TipoMov } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLista } from '../lib/hooks'
 import { Encabezado, Cargando, Vacio, Aviso } from '../components/ui'
 
 type Mov = { id: string; folio: string; tipo: TipoMov; fecha: string; empresa: string; a_empleado: string | null; a_ubicacion: string | null
-  recibe_nombre: string | null; entrega_nombre: string | null; firmado: boolean; num_activos: number }
+  recibe_nombre: string | null; entrega_nombre: string | null; firmado: boolean; num_activos: number; firma_recibe_ok?: boolean; firma_entrega_ok?: boolean; firmado_ambas?: boolean; cancelado?: boolean }
+
 
 export function TipoBadge({ tipo }: { tipo: TipoMov }) {
   const t = TIPOS_MOV[tipo]
@@ -22,7 +24,7 @@ export default function Movimientos() {
   const [q, setQ] = useState('')
   const [tipo, setTipo] = useState('')
   const [empresa, setEmpresa] = useState('')
-  const [sinFirma, setSinFirma] = useState(false)
+  const [firma, setFirma] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -30,7 +32,10 @@ export default function Movimientos() {
       let qy = supabase.from('v_movimientos').select('*').order('fecha', { ascending: false }).limit(200)
       if (tipo) qy = qy.eq('tipo', tipo)
       if (empresa) qy = qy.eq('empresa_id', empresa)
-      if (sinFirma) qy = qy.eq('firmado', false)
+      if (firma === 'ambas') qy = qy.eq('firmado_ambas', true)
+      if (firma === 'falta') qy = qy.eq('firmado_ambas', false).eq('cancelado', false)
+      if (firma === 'recibe') qy = qy.eq('firma_recibe_ok', false).eq('cancelado', false)
+      if (firma === 'entrega') qy = qy.eq('firma_entrega_ok', false).eq('cancelado', false)
       const t = q.replace(/[%,()"]/g, ' ').trim()
       if (t) qy = qy.or(`folio.ilike.%${t}%,a_empleado.ilike.%${t}%,recibe_nombre.ilike.%${t}%,entrega_nombre.ilike.%${t}%,a_ubicacion.ilike.%${t}%`)
       const { data, error } = await qy
@@ -38,7 +43,7 @@ export default function Movimientos() {
       setFilas((data as Mov[]) ?? [])
     }, 250)
     return () => clearTimeout(h)
-  }, [q, tipo, empresa, sinFirma])
+  }, [q, tipo, empresa, firma])
 
   return (
     <div>
@@ -56,7 +61,10 @@ export default function Movimientos() {
           <select className="campo" value={empresa} onChange={e => setEmpresa(e.target.value)}>
             <option value="">Todas las empresas</option>{empresas.items.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
           </select>
-          <label className="flex items-center gap-2 text-sm text-stone-600"><input type="checkbox" checked={sinFirma} onChange={e => setSinFirma(e.target.checked)} />Solo sin firma</label>
+          <select className="campo" value={firma} onChange={e => setFirma(e.target.value)}>
+            <option value="">Todas las firmas</option><option value="ambas">Firmados por ambas partes</option><option value="falta">Falta alguna firma</option>
+            <option value="recibe">Falta firma de quien recibe</option><option value="entrega">Falta firma de quien entrega</option>
+          </select>
         </div>
         {error && <div className="p-3"><Aviso>{error}</Aviso></div>}
         {!filas ? <div className="px-4"><Cargando /></div> : filas.length === 0 ? (
@@ -67,7 +75,7 @@ export default function Movimientos() {
             <table className="w-full text-sm">
               <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-stone-500">
                 <tr><th className="px-4 py-2.5 font-medium">Folio</th><th className="px-4 py-2.5 font-medium">Fecha</th><th className="px-4 py-2.5 font-medium">Tipo</th>
-                  <th className="px-4 py-2.5 font-medium">Entrega → Recibe</th><th className="px-4 py-2.5 font-medium">Destino</th><th className="px-4 py-2.5 text-right font-medium">Activos</th><th className="px-4 py-2.5 font-medium">Firma</th></tr>
+                  <th className="px-4 py-2.5 font-medium">Entrega → Recibe</th><th className="px-4 py-2.5 font-medium">Destino</th><th className="px-4 py-2.5 text-right font-medium">Activos</th><th className="px-4 py-2.5 font-medium">Firmas</th></tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {filas.map(m => (
@@ -78,7 +86,7 @@ export default function Movimientos() {
                     <td className="px-4 py-2.5">{m.entrega_nombre ?? '—'} <span className="text-stone-400">→</span> {m.recibe_nombre ?? m.a_empleado ?? '—'}</td>
                     <td className="px-4 py-2.5"><p>{m.a_ubicacion ?? '—'}</p><p className="text-xs text-stone-500">{m.empresa}</p></td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{m.num_activos}</td>
-                    <td className="px-4 py-2.5">{m.firmado ? <span className="text-emerald-700">Firmado</span> : <span className="inline-flex items-center gap-1 text-amber-700"><PenLine size={13} />Pendiente</span>}</td>
+                    <td className="px-4 py-2.5">{m.firma_recibe_ok === undefined ? (m.firmado ? <span className="text-emerald-700">Firmado</span> : <span className="inline-flex items-center gap-1 text-amber-700"><PenLine size={13} />Pendiente</span>) : <Firmas m={m} />}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Printer, PenLine, Upload, FileText, Send } from 'lucide-react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Printer, PenLine, Upload, FileText, Send, CheckCircle2 } from 'lucide-react'
 import { supabase, mensajeError, BUCKET, type TipoMov } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { nombreEmpleado } from '../lib/hooks'
@@ -37,6 +37,8 @@ export default function MovimientoDetalle() {
   const [m, setM] = useState<Mov | null>(null)
   const [lineas, setLineas] = useState<Linea[]>([])
   const [firmas, setFirmas] = useState<{ recibe?: string; entrega?: string }>({})
+  const [sp, setSp] = useSearchParams()
+  const impreso = useRef(false)
   const [error, setError] = useState('')
   const [firmando, setFirmando] = useState(false)
   const [remoto, setRemoto] = useState<string | null>(null)
@@ -102,6 +104,14 @@ export default function MovimientoDetalle() {
     if (m?.documento) window.open(await urlFirmada(m.documento), '_blank')
   }
 
+  // Desde la lista de activos (Firmas → Imprimir): abre el resguardo e imprime solo, ya con las firmas cargadas.
+  useEffect(() => {
+    if (!m || impreso.current || sp.get('imprimir') !== '1') return
+    impreso.current = true
+    const t = setTimeout(() => { window.print(); const n = new URLSearchParams(sp); n.delete('imprimir'); setSp(n, { replace: true }) }, 1200)
+    return () => clearTimeout(t)
+  }, [m, firmas, sp, setSp])
+
   if (error && !m) return <Aviso>{error}</Aviso>
   if (!m) return <Cargando />
 
@@ -110,6 +120,8 @@ export default function MovimientoDetalle() {
   const fecha = new Date(m.fecha)
   const fechaLarga = fecha.toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })
   const sinFirma = !m.firma_recibe && !m.documento
+  const okRecibe = !!m.firma_recibe || !!m.documento
+  const okEntrega = !!m.firma_entrega || !!m.documento || m.firma_recibe === FIRMA_ANTERIOR
   const firmadoPapel = !m.firma_recibe && !!m.documento
 
   return (
@@ -131,6 +143,11 @@ export default function MovimientoDetalle() {
         </div>
       </div>
       {m.fecha_devolucion && m.tipo !== 'devolucion' && <div className="no-print mb-4"><PrestamoBadge fecha={m.fecha_devolucion} /></div>}
+      <div className={`no-print mb-4 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm ${okRecibe && okEntrega ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+        <b>{okRecibe && okEntrega ? 'Firmado por ambas partes' : 'Faltan firmas'}</b>
+        <span className="inline-flex items-center gap-1">{okEntrega ? <CheckCircle2 size={15} /> : <PenLine size={15} />}Entrega{m.entrega_nombre ? `: ${m.entrega_nombre}` : ''} — {okEntrega ? 'firmó' : 'pendiente'}</span>
+        <span className="inline-flex items-center gap-1">{okRecibe ? <CheckCircle2 size={15} /> : <PenLine size={15} />}Recibe{(m.recibe_nombre || empleado) ? `: ${m.recibe_nombre || empleado}` : ''} — {okRecibe ? 'firmó' : 'pendiente'}</span>
+      </div>
       {sinFirma && <div className="no-print mb-4"><Aviso tipo="info">Falta la firma de quien recibe. Puedes mandarle un enlace para que firme desde su celular, firmar aquí en pantalla o imprimir, firmar a mano y subir la carta escaneada.</Aviso></div>}
       {firmadoPapel && <div className="no-print mb-4"><Aviso tipo="ok">{okDoc ? 'Listo: la carta escaneada quedó como firma y el resguardo ya cuenta como firmado.' : 'Firmado en papel: la carta firmada está escaneada y guardada.'} <button className="underline" onClick={verDocumento}>Ver carta</button></Aviso></div>}
       {m.firmado_remoto_at && <div className="no-print mb-4"><Aviso tipo="ok">Firmado a distancia desde el celular el {new Date(m.firmado_remoto_at).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}</Aviso></div>}

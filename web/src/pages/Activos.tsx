@@ -10,6 +10,9 @@ import { OpcionesCategoria } from '../components/CatalogoEnLinea'
 import { libroExcel, descargar } from '../lib/excel'
 import { pdfTabla } from '../lib/pdf'
 import { iconoCategoria } from '../components/FotoActivo'
+import { Firmas } from '../components/Firmas'
+
+type Resg = { activo_id: string; movimiento_id: string; folio: string; firma_entrega_ok: boolean; firma_recibe_ok: boolean }
 
 export type ActivoFila = {
   id: string; codigo: string; qr: string; descripcion: string; serie: string | null; numero_economico: string | null
@@ -23,6 +26,7 @@ export default function Activos() {
   const { puedeEditar } = useAuth()
   const nav = useNavigate()
   const [sp, setSp] = useSearchParams()
+  const [resg, setResg] = useState<Map<string, Resg>>(new Map())
   const empresas = useLista('empresas')
   const categorias = useLista('categorias', 'id,nombre,padre_id')
   const marcas = useLista('marcas')
@@ -87,7 +91,10 @@ export default function Activos() {
     consulta(true).range(desde, desde + POR_PAGINA - 1).then(({ data, count, error }) => {
       if (!vivo) return
       if (error) setError(mensajeError(error))
-      setFilas((data as ActivoFila[]) ?? []); setTotal(count ?? 0)
+      const l = (data as ActivoFila[]) ?? []
+      setFilas(l); setTotal(count ?? 0)
+      if (l.length) supabase.from('v_activo_resguardo').select('activo_id,movimiento_id,folio,firma_entrega_ok,firma_recibe_ok').in('activo_id', l.map(x => x.id))
+        .then(({ data: rs }) => { if (vivo) setResg(new Map(((rs as Resg[]) ?? []).map(x => [x.activo_id, x]))) })
     })
     return () => { vivo = false }
   }, [consulta, f.pagina])
@@ -202,7 +209,7 @@ export default function Activos() {
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Código</th><th className="px-4 py-2.5 font-medium">Activo</th>
                   <th className="px-4 py-2.5 font-medium">No. econ. / Serie</th><th className="px-4 py-2.5 font-medium">Ubicación</th>
-                  <th className="px-4 py-2.5 font-medium">Responsable</th><th className="px-4 py-2.5 font-medium">Estatus</th>
+                  <th className="px-4 py-2.5 font-medium">Responsable</th><th className="px-4 py-2.5 font-medium">Estatus</th><th className="px-4 py-2.5 font-medium">Firmas</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -220,6 +227,14 @@ export default function Activos() {
                     <td className="px-4 py-2.5"><p>{r.ubicacion ?? '—'}</p><p className="text-xs text-stone-500">{r.empresa}</p></td>
                     <td className="px-4 py-2.5">{r.responsable || '—'}</td>
                     <td className="px-4 py-2.5"><EstatusBadge estatus={r.estatus} /></td>
+                    <td className="px-4 py-2.5" onClick={e => e.stopPropagation()}>{(() => { const g = resg.get(r.id); return g ? (
+                      <div className="space-y-1">
+                        <Firmas m={g} />
+                        <div className="flex items-center gap-2 text-xs">
+                          <Link to={`/resguardos/${g.movimiento_id}`} className="inline-flex items-center gap-1 text-marca hover:underline"><FileText size={12} />{g.folio}</Link>
+                          <Link to={`/resguardos/${g.movimiento_id}?imprimir=1`} className="inline-flex items-center gap-1 text-stone-500 hover:text-marca" title="Imprimir resguardo"><Printer size={12} />Imprimir</Link>
+                        </div>
+                      </div>) : <span className="text-xs text-stone-400">Sin resguardo</span> })()}</td>
                   </tr>
                 ))}
               </tbody>

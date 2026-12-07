@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { ArrowLeft, Pencil, Printer, Trash2, Camera, MapPin, User, Building2, UserPlus, Undo2, ArrowLeftRight, Siren, Archive, Car, CalendarClock, ShieldCheck, Nfc, Route, Images, Star } from 'lucide-react'
+import { ArrowLeft, Pencil, Printer, Trash2, Camera, MapPin, User, Building2, UserPlus, Undo2, ArrowLeftRight, Siren, Archive, Car, CalendarClock, ShieldCheck, Nfc, Route, Images, Star, PenLine, FileText } from 'lucide-react'
 import { LigarNfc } from '../components/Nfc'
 import ReportarFalla, { TIPOS_REPORTE, type TipoReporte } from '../components/ReportarFalla'
 import { PrestamoBadge } from '../components/Prestamo'
@@ -26,6 +26,7 @@ import { urlQR } from '../lib/qr'
 import { EstatusBadge, Cargando, Aviso, Modal } from '../components/ui'
 import type { ActivoFila } from './Activos'
 import { TipoBadge } from './Movimientos'
+import { Firmas } from '../components/Firmas'
 import type { TipoMov } from '../lib/supabase'
 
 type Detalle = ActivoFila & { garantia_hasta?: string | null; garantia_proveedor?: string | null; reservable?: boolean; valor_referencia: number | null; fecha_alta: string; foto_principal: string | null; updated_at: string; es_vehiculo: boolean; rfid_epc?: string | null; nfc_uid?: string | null; qr?: string; posicion?: string | null; clase_abc?: string | null }
@@ -58,6 +59,14 @@ export default function ActivoDetalle() {
   const [error, setError] = useState('')
   const [reportar, setReportar] = useState(false)
   const [nfc, setNfc] = useState(false)
+  const [verFirmas, setVerFirmas] = useState(false)
+  const [estadoFirmas, setEstadoFirmas] = useState<Map<string, { firma_entrega_ok: boolean; firma_recibe_ok: boolean }>>(new Map())
+  useEffect(() => {
+    const ids = resg.map(x => x.movimiento_id)
+    if (!ids.length) { setEstadoFirmas(new Map()); return }
+    supabase.from('v_movimientos').select('id,firma_entrega_ok,firma_recibe_ok').in('id', ids)
+      .then(({ data }) => setEstadoFirmas(new Map(((data as { id: string; firma_entrega_ok: boolean; firma_recibe_ok: boolean }[]) ?? []).map(x => [x.id, x]))))
+  }, [resg])
   const [prestamo, setPrestamo] = useState<string | null>(null)
   const [reportes, setReportes] = useState<{ id: string; folio: string; tipo: TipoReporte; descripcion: string; estatus: string; created_at: string }[]>([])
   const { perfil: perfilRep } = useAuth()
@@ -144,6 +153,7 @@ export default function ActivoDetalle() {
           {puedeResguardar && ['asignado', 'disponible', 'mantenimiento'].includes(a.estatus) && <Link className="btn-sec" to={`/resguardos/nuevo?tipo=traspaso&activos=${a.id}`}><ArrowLeftRight size={16} />Traspasar</Link>}
           <button className="btn-sec" onClick={() => setReportar(true)}><Siren size={16} />Reportar problema</button>
           <Link className="btn-sec" to={`/etiquetas?ids=${a.id}`}><Printer size={16} />Etiqueta</Link>
+          <button className="btn-sec" onClick={() => setVerFirmas(true)}><PenLine size={16} />Firmas{(() => { const u = resg.find(x => x.movimientos && !x.movimientos.cancelado); const e = u && estadoFirmas.get(u.movimiento_id); return e ? <span className={`ml-1 size-2 rounded-full ${e.firma_entrega_ok && e.firma_recibe_ok ? 'bg-emerald-500' : 'bg-amber-500'}`} /> : null })()}</button>
           {puedeEditar && <button className="btn-sec" onClick={() => setNfc(true)}><Nfc size={16} />{a.nfc_uid ? 'Sticker NFC' : 'Ligar NFC'}</button>}
           {puedeEditar && a.estatus !== 'asignado' && a.estatus !== 'baja' && <Link className="btn-sec" to={`/traspasos?activo=${a.id}`}><Building2 size={16} />Otra empresa</Link>}
           {a.reservable && a.estatus !== 'baja' && <Link className="btn-sec" to={`/reservas?activo=${a.id}`}><CalendarClock size={16} />Reservar</Link>}
@@ -161,6 +171,24 @@ export default function ActivoDetalle() {
           {reportes.slice(0, 2).map(r => <span key={r.id} className="mt-1 block truncate text-xs"><span className="font-mono">{r.folio}</span> · {TIPOS_REPORTE[r.tipo]?.texto}: {r.descripcion}</span>)}
         </Link>
       )}
+      {verFirmas && <Modal abierto titulo={`Firmas · ${a.codigo}`} onCerrar={() => setVerFirmas(false)} ancho="max-w-2xl">
+        {resg.filter(x => x.movimientos).length === 0 ? <p className="text-sm text-stone-500">Este activo todavía no tiene resguardos.</p> : (
+          <ul className="divide-y divide-stone-200">
+            {resg.filter(x => x.movimientos).map((x, i) => { const mv = x.movimientos!; const e = estadoFirmas.get(x.movimiento_id); return (
+              <li key={x.movimiento_id} className={`flex flex-wrap items-center gap-3 py-3 ${mv.cancelado ? 'opacity-50' : ''}`}>
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm">{mv.folio}</span><TipoBadge tipo={mv.tipo} />{i === 0 && !mv.cancelado && <span className="text-[11px] text-marca">Vigente</span>}{mv.cancelado && <span className="text-[11px] text-red-600">Cancelado</span>}</p>
+                  <p className="text-xs text-stone-500">{fecha(mv.fecha)} · {mv.entrega_nombre ?? '—'} → {mv.recibe_nombre ?? '—'}</p>
+                  {e && <div className="mt-1"><Firmas m={e} /></div>}
+                </div>
+                <div className="flex gap-2">
+                  <Link className="btn-sec !px-3 !py-1.5 text-xs" to={`/resguardos/${x.movimiento_id}`}><FileText size={14} />Ver documento</Link>
+                  <Link className="btn-primario !px-3 !py-1.5 text-xs" to={`/resguardos/${x.movimiento_id}?imprimir=1`}><Printer size={14} />Imprimir</Link>
+                </div>
+              </li>) })}
+          </ul>)}
+        <p className="mt-3 text-[11px] text-stone-400">Verde = firmó. En el documento puedes firmar en pantalla, mandar el enlace para firmar desde el celular o subir la carta firmada en papel.</p>
+      </Modal>}
       {nfc && <Modal abierto titulo={`Sticker NFC · ${a.codigo}`} onCerrar={() => setNfc(false)} ancho="max-w-lg">
         <LigarNfc activo={a} onCambio={uid => setA({ ...a, nfc_uid: uid })} />
       </Modal>}
