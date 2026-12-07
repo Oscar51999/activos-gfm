@@ -20,9 +20,14 @@ const TIPO_DOC: Record<string, string> = { factura: 'Factura', bitacora: 'Bitác
 
 function categoriaDe(nombre: string | null, cats: Cat[]): string {
   const n = norm(nombre)
-  const sin: Record<string, string> = { telefonia: 'equipodecomunicacion', comunicacion: 'equipodecomunicacion', computo: 'equipodecomputo', topografia: 'equipodetopografia', vehiculo: 'vehiculos', maquinaria: 'maquinariapesada' }
-  const objetivo = Object.entries(sin).find(([k]) => n.includes(k))?.[1] ?? n
-  return (cats.find(c => norm(c.nombre) === objetivo) ?? cats.find(c => n && norm(c.nombre).includes(n)) ?? cats.find(c => norm(c.nombre) === 'equipomenor') ?? cats[0])?.id ?? ''
+  // Nombres viejos o genéricos → categoría actual de Bienes Patrimoniales.
+  const sin: [string, string][] = [['vehiculos', 'vehiculosoperativos'], ['vehiculo', 'vehiculosoperativos'], ['telefonia', 'celulares'], ['comunicacion', 'equipoinformatico'],
+    ['computo', 'equipoinformatico'], ['laptop', 'computadoraslaptopycpu'], ['topografi', 'equipotopografico'], ['maquinariapesada', 'maquinariapesada'],
+    ['maquinaria', 'maquinariapesada'], ['herramienta', 'maquinarialigerayequipomenor'], ['equipomenor', 'maquinarialigerayequipomenor'], ['remolque', 'remolquesyrv'], ['camion', 'camionesincluyepipa']]
+  const exacta = cats.find(c => norm(c.nombre) === n)
+  if (exacta) return exacta.id
+  const objetivo = sin.find(([k]) => n.includes(k))?.[1] ?? n
+  return (cats.find(c => norm(c.nombre) === objetivo) ?? cats.find(c => n && norm(c.nombre).includes(n)) ?? cats.find(c => norm(c.nombre) === 'maquinarialigerayequipomenor') ?? cats[0])?.id ?? ''
 }
 function empresaDe(doc: DocumentoLeido & { rfcs?: string[] }, empresas: Empresa[]): string {
   const rfc = norm(doc.empresa?.rfc), rs = norm(doc.empresa?.razon_social)

@@ -40,7 +40,7 @@ export function claseEquipo(categoria?: string | null, esVehiculo?: boolean | nu
   const c = (categoria ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   if (/maquinaria|retro|excavadora|motoconf|compact|cargador|grua/.test(c)) return 'maquinaria'
   if (esVehiculo || /vehic|pick|sedan|suv|camion|moto/.test(c)) return 'vehiculo'
-  if (/computo|laptop|escritorio|monitor|impresora|tablet|red|break|proyector/.test(c)) return 'computo'
+  if (/computo|informatic|computadora|laptop|escritorio|monitor|impresora|tablet|redes|break|proyector|servidor|cctv/.test(c)) return 'computo'
   return 'otro'
 }
 const UNIDAD: Record<Disparo, string> = { dias: 'días', km: 'km', horas: 'horas' }

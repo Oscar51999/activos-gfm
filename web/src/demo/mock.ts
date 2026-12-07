@@ -49,14 +49,16 @@ export function crearDatos() {
     E('e8', 'Inmobiliaria Atardecer de La Paz', 'Atardecer', '#F28C38', 'app:atardecer'),
   ]
   const categorias = [
-    { id: 'c1', nombre: 'Vehículos', es_vehiculo: true }, { id: 'c2', nombre: 'Maquinaria pesada', es_vehiculo: true },
-    { id: 'c3', nombre: 'Herramienta', es_vehiculo: false }, { id: 'c4', nombre: 'Equipo de cómputo', es_vehiculo: false },
-    { id: 'c5', nombre: 'Equipo de topografía', es_vehiculo: false }, { id: 'c6', nombre: 'Equipo menor', es_vehiculo: false },
-    { id: 'c7', nombre: 'Telefonía', es_vehiculo: false }, { id: 'c8', nombre: 'Seguridad', es_vehiculo: false },
+    { id: 'c1', nombre: 'Vehículos', es_vehiculo: true }, { id: 'c2', nombre: 'Maquinaria Pesada', es_vehiculo: true },
+    { id: 'c3', nombre: 'Maquinaria Ligera y Equipo Menor', es_vehiculo: false }, { id: 'c4', nombre: 'Equipo Informático', es_vehiculo: false },
+    { id: 'c5', nombre: 'Equipo Topográfico', es_vehiculo: false }, { id: 'c6', nombre: 'Infraestructura Temporal', es_vehiculo: false },
+    { id: 'c7', nombre: 'Mobiliario', es_vehiculo: false }, { id: 'c8', nombre: 'Bienes en Custodia', es_vehiculo: false },
+    { id: 'c9', nombre: 'Remolques', es_vehiculo: true }, { id: 'c10', nombre: 'Activos Intangibles', es_vehiculo: false }, { id: 'c11', nombre: 'Equipo de carreras', es_vehiculo: false },
   ].map(c => ({ ...c, activo: true, padre_id: null as string | null, vida_util_anios: ({ c1: 6, c2: 10, c3: 4, c4: 4, c5: 7, c7: 3, c8: 2 } as Record<string, number>)[c.id] as number | null ?? null }))
   // subtipos (como en el sistema real)
-  ;[['c4', 'Laptops'], ['c4', 'Monitores'], ['c4', 'Impresoras y multifuncionales'], ['c1', 'Pick-up'], ['c1', 'Sedán'], ['c2', 'Retroexcavadoras'], ['c3', 'Herramienta eléctrica'], ['c5', 'Estaciones totales']]
-    .forEach(([p, n], i) => categorias.push({ id: 'cs' + i, nombre: n, es_vehiculo: p === 'c1' || p === 'c2', activo: true, padre_id: p, vida_util_anios: null }))
+  ;[['c4', 'Computadoras (lap top y CPU)'], ['c4', 'Monitores'], ['c4', 'Impresoras'], ['c1', 'Vehículos operativos'], ['c1', 'Vehículos administrativos'], ['c2', 'Retroexcavadoras'], ['c3', 'Herramienta eléctrica'], ['c5', 'Estaciones totales'],
+    ['c4', 'Celulares'], ['c1', 'Directivos'], ['c9', 'Remolques y RV'], ['c10', 'ERP'], ['c10', 'Dominios y correos institucionales'], ['c11', 'RZR'], ['c11', 'Chase'], ['c8', 'Equipo rentado']]
+    .forEach(([p, n], i) => categorias.push({ id: 'cs' + i, nombre: n, es_vehiculo: ['c1', 'c2', 'c9'].includes(p) || n === 'RZR' || n === 'Chase', activo: true, padre_id: p, vida_util_anios: null }))
   const marcas = ['Nissan', 'Toyota', 'Caterpillar', 'John Deere', 'Bosch', 'Makita', 'Lenovo', 'Leica', 'Honda', 'Samsung', 'HP', '3M', 'DeWalt'].map((n, i) => ({ id: 'm' + i, nombre: n, activo: true }))
   const M = (n: string) => marcas.find(m => m.nombre === n)!.id
   const P = (id: string, marca: string, nombre: string, cat: string, desc: string, dib: keyof typeof DIBUJOS, color: string) =>
@@ -68,13 +70,13 @@ export function crearDatos() {
     P('mo3', 'John Deere', '310L', 'c2', 'Retroexcavadora', 'retro', '#facc15'),
     P('mo4', 'Lenovo', 'ThinkPad E14', 'c4', 'Laptop 14” i5 16 GB', 'laptop', '#cbd5e1'),
     P('mo5', 'Leica', 'TS07', 'c5', 'Estación total', 'estacion', '#fbbf24'),
-    P('mo6', 'Honda', 'EU22i', 'c6', 'Generador portátil inverter 2.2 kW', 'generador', '#f87171'),
+    P('mo6', 'Honda', 'EU22i', 'c3', 'Generador portátil inverter 2.2 kW', 'generador', '#f87171'),
     P('mo7', 'Bosch', 'GBH 2-28', 'c3', 'Rotomartillo SDS Plus', 'taladro', '#60a5fa'),
     P('mo8', 'Makita', 'GA4530', 'c3', 'Esmeriladora angular 4½”', 'esmeril', '#2dd4bf'),
     P('mo9', 'Bosch', 'GLL 3-80', 'c5', 'Nivel láser de líneas', 'laser', '#4ade80'),
-    P('mo10', 'Samsung', 'Galaxy A55', 'c7', 'Celular corporativo', 'celular', '#a5b4fc'),
+    P('mo10', 'Samsung', 'Galaxy A55', 'c4', 'Celular corporativo', 'celular', '#a5b4fc'),
     P('mo11', 'HP', 'LaserJet M428', 'c4', 'Impresora multifuncional', 'impresora', '#e2e8f0'),
-    P('mo12', '3M', 'H-700', 'c8', 'Casco de seguridad', 'casco', '#fde047'),
+    P('mo12', '3M', 'H-700', 'c3', 'Casco de seguridad', 'casco', '#fde047'),
     P('mo13', 'DeWalt', 'DCD771', 'c3', 'Taladro atornillador inalámbrico', 'taladro', '#facc15'),
     P('mo14', 'Caterpillar', 'H65E', 'c2', 'Martillo hidráulico para retro', 'martillo', '#E2A64B'),
     P('mo15', 'John Deere', 'Cucharón 24"', 'c2', 'Cucharón de excavación 24 pulgadas', 'cucharon', '#facc15'),

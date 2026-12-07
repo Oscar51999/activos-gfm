@@ -12,7 +12,7 @@ export type Disparo = keyof typeof DISPARO
 export type TipoEquipo = 'vehiculo' | 'maquinaria' | 'otro'
 export function tipoEquipo(categoria?: string | null, esVehiculo?: boolean | null): TipoEquipo {
   const c = (categoria ?? '').toLowerCase()
-  if (c.includes('maquinaria')) return 'maquinaria'
+  if (/maquinaria|excavadora|motoconf|vibrocompact|compactador|cargador|gr[uú]a|montacarga/.test(c)) return 'maquinaria'
   if (esVehiculo || c.includes('vehíc') || c.includes('vehic')) return 'vehiculo'
   return 'otro'
 }

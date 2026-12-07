@@ -21,7 +21,7 @@ export type Inmueble = { id: string; codigo: string; empresa_id: string; nombre:
   encargado?: { nombres: string; apellidos: string | null } | null; obra?: { clave: string; nombre: string } | null
   empresas?: { nombre: string; nombre_corto: string | null; color: string | null } | null }
 
-export const TIPOS_INM: Record<string, string> = { terreno: 'Terreno', oficina: 'Oficina corporativa', bodega: 'Bodega', taller: 'Taller', campamento: 'Campamento', patio: 'Campamento de maquinaria', casa_personal: 'Casa para personal', edificacion_proceso: 'Edificación en proceso' }
+export const TIPOS_INM: Record<string, string> = { terreno: 'Terreno', oficina: 'Oficina corporativa', bodega: 'Bodega', taller: 'Taller', campamento: 'Campamento', patio: 'Patio de maquinaria', casa_personal: 'Casa para personal', edificacion_proceso: 'Edificación en proceso' }
 /** Separadores de la página: oficinas y campamentos llevan datos distintos. */
 export const GRUPOS_INM = [
   { k: 'oficinas', t: 'Oficinas', tipos: ['oficina'], icono: Building2 },

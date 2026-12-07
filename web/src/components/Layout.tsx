@@ -30,6 +30,7 @@ const grupos: { titulo: string; items: Entrada[] }[] = [
     { to: '/reservas', icono: CalendarClock, texto: 'Reservas de equipo' },
     { to: '/preguntar', icono: Sparkles, texto: 'Pregúntale' },
     { to: '/empresas', icono: Building2, texto: 'Empresas' },
+    { to: '/bienes', icono: Landmark, texto: 'Bienes Patrimoniales' },
     { to: '/activos', icono: Boxes, texto: 'Activos' },
     { to: '/almacen-activos', icono: PackageOpen, texto: 'Almacén de activos' },
     { to: '/catalogo', icono: PackageSearch, texto: 'Catálogo' },

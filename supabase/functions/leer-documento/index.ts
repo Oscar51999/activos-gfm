@@ -29,7 +29,16 @@ Reglas:
 - Un renglón por equipo distinto. Si el documento trae varias series del mismo modelo, pon un renglón por serie con cantidad 1.
   Si trae cantidad mayor a 1 sin series, deja un renglón con esa cantidad y serie null.
 - "serie": S/N, número de serie, IMEI o VIN (vehículos). Cópialo exacto.
-- "categoria": una de: Vehículos, Maquinaria pesada, Herramienta, Equipo de cómputo, Equipo de comunicación, Equipo de topografía, Equipo menor, Mobiliario.
+- "categoria": la subcategoría MÁS precisa de esta lista (cópiala exacta):
+  Vehículos operativos, Vehículos administrativos, Directivos, Camiones (incluye pipa), Tractocamiones, Transporte de personal;
+  Remolques y RV; Excavadoras, Retroexcavadoras, Motoconformadoras, Vibrocompactadores, Maquinaria Pesada;
+  Compresores, Generadores, Bailarinas, Bombas, Herramienta manual, Herramienta eléctrica, Equipo neumático, Equipos de soldadura, Cortadoras,
+  Compactadoras ligeras, Vibradores, Escaleras, Maquinaria Ligera y Equipo Menor;
+  Estaciones totales, Niveles, GPS RTK, Drones, Escáner láser, Colimador, Ecosondas, Equipo Topográfico;
+  Computadoras (lap top y CPU), Servidores, Tablets, Celulares, Radios, Impresoras, CCTV, Redes, Monitores, No-break y energía, Proyectores y pantallas, Equipo Informático;
+  Escritorios, Sillas, Archiveros, Salas de juntas, Aires acondicionados, Electrodomésticos, Mobiliario;
+  Oficinas móviles, Contenedores, Cercados, Campamentos temporales, Instalaciones provisionales;
+  Chase, RZR, Carros competencia (equipo de carreras).
 - "descripcion": nombre corto en español de qué es (ej. "Laptop 14 pulgadas", "Camioneta pick-up doble cabina", "Estación total").
 - "modelo": el modelo comercial (ej. "THINKPAD E14 GEN 5", "HILUX DOBLE CABINA", "TS07"). "marca": solo la marca (ej. "LENOVO", "TOYOTA", "LEICA"). Marca y modelo SIEMPRE en MAYÚSCULAS.
 - "vehiculo": solo para vehículos y maquinaria con motor; en lo demás pon null.
@@ -53,12 +62,12 @@ const VIN = /^[A-HJ-NPR-Z0-9]{17}$/
 /** Red de seguridad: si la IA partió una factura de vehículo en varios renglones, se juntan en una unidad por NIV. */
 function unirVehiculos(eqs: Eq[]): Eq[] {
   const conVin = eqs.filter(e => VIN.test(String(e.serie ?? '').replace(/\s+/g, '').toUpperCase()))
-  const vehic = eqs.some(e => /veh[ií]culo/i.test(String(e.categoria ?? ''))) || conVin.length > 0
+  const vehic = eqs.some(e => /veh[ií]culo|cami[oó]n|tracto|directivo|remolque|rzr|chase|transporte de personal/i.test(String(e.categoria ?? ''))) || conVin.length > 0
   if (!vehic || eqs.length < 2) return eqs
   const vins = [...new Set(conVin.map(e => String(e.serie).replace(/\s+/g, '').toUpperCase()))]
   const sueltos = eqs.filter(e => !conVin.includes(e))
   // solo se juntan los renglones sin serie que parecen datos del vehículo (o de la misma marca / categoría)
-  const datos = sueltos.filter(e => /veh[ií]culo/i.test(String(e.categoria ?? '')) || !e.categoria || (conVin[0] && e.marca && conVin[0].marca && String(e.marca).toUpperCase() === String(conVin[0].marca).toUpperCase()))
+  const datos = sueltos.filter(e => /veh[ií]culo|cami[oó]n|tracto|directivo|remolque|rzr|chase|transporte de personal/i.test(String(e.categoria ?? '')) || !e.categoria || (conVin[0] && e.marca && conVin[0].marca && String(e.marca).toUpperCase() === String(conVin[0].marca).toUpperCase()))
   const otros = sueltos.filter(e => !datos.includes(e))
   if (!datos.length) return eqs
   const extra = datos.map(e => [e.descripcion, e.modelo, e.notas].filter(Boolean).join(' ')).filter(Boolean).join(' · ').slice(0, 400)

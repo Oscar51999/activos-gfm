@@ -166,7 +166,7 @@ export function ImportarEmpleadosExcel({ abierto, onCerrar, onListo, empresaId }
 }
 
 // ─────────────────────── Activos (plantilla según la categoría) ───────────────────────
-const esComputo = (n: string) => /c[oó]mputo|laptop|computadora|escritorio|servidor|tablet|monitor|impresora/i.test(n)
+const esComputo = (n: string) => /c[oó]mputo|inform[aá]tic|laptop|computadora|escritorio|servidor|tablet|monitor|impresora/i.test(n)
 const esTelefonia = (n: string) => /tel[eé]fon|celular|radio|smartphone/i.test(n)
 const esMaquinaria = (n: string) => /maquinaria|retro|excavadora|cargador|compactador|grúa|grua|montacargas|tractor/i.test(n)
 const EXTRA_NOTAS: Record<string, string> = { procesador: 'Procesador', ram: 'Memoria RAM', disco: 'Almacenamiento', so: 'Sistema operativo', imei: 'IMEI', linea: 'Número de línea', compania: 'Compañía' }

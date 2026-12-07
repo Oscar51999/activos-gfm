@@ -17,13 +17,58 @@ const MARCAS = ['Lenovo', 'HP', 'Hewlett Packard', 'Dell', 'Apple', 'Samsung', '
   'Bosch', 'Makita', 'DeWalt', 'Milwaukee', 'Hilti', 'Truper', 'Stihl', 'Husqvarna', 'Black & Decker', 'Ryobi', 'Metabo', 'Urrea', 'Pretul', 'Lincoln Electric', 'Miller', 'Infra',
   'Leica', 'Trimble', 'Topcon', 'Sokkia', 'Spectra', 'South', 'Nikon', 'DJI']
 const CATS: [RegExp, string][] = [
-  [/\b(camioneta|pick ?up|autom[oó]vil|veh[ií]culo|cami[oó]n|tracto|chasis|sedan|vin\b|niv\b)/i, 'Vehículos'],
-  [/\b(retroexcavadora|excavadora|motoconformadora|motoniveladora|compactador|vibrocompactador|rodillo|cargador frontal|minicargador|bulldozer|tractor|gr[uú]a|montacargas|pavimentadora|plataforma elevadora)/i, 'Maquinaria pesada'],
-  [/\b(estaci[oó]n total|teodolito|nivel autom|nivel [oó]ptico|gps|gnss|receptor rtk|colectora|prisma|dron|drone)/i, 'Equipo de topografía'],
-  [/\b(radio|celular|smartphone|tel[eé]fono|iphone|repetidor|antena|walkie)/i, 'Equipo de comunicación'],
-  [/\b(laptop|computadora port[aá]til|notebook|computadora|cpu|desktop|monitor|impresora|multifuncional|tablet|ipad|servidor|no ?break|ups|switch|router|access point|disco duro|ssd|proyector|esc[aá]ner)/i, 'Equipo de cómputo'],
-  [/\b(taladro|rotomartillo|esmeril|amoladora|sierra|pulidora|atornillador|demoledor|soldadora|cortadora|compresor|generador|planta de luz|bomba|vibrador|revolvedora)/i, 'Herramienta'],
-  [/\b(silla|escritorio|archivero|mesa|librero|locker|anaquel|estante)/i, 'Mobiliario'],
+  // Bienes Patrimoniales: se devuelve la subcategoría más precisa (Alta inteligente la busca por nombre).
+  [/\b(tractocami[oó]n|tracto ?cami[oó]n|tracto\b|quinta rueda)/i, 'Tractocamiones'],
+  [/\b(pipa|cami[oó]n(?!eta)|chasis cabina|volteo)/i, 'Camiones (incluye pipa)'],
+  [/\b(remolque|semirremolque|caja seca|trailer|motorhome|casa rodante)/i, 'Remolques y RV'],
+  [/\b(rzr|razor|utv|side ?by ?side)/i, 'RZR'],
+  [/\b(camioneta|pick ?up|autom[oó]vil|veh[ií]culo|sedan|suv|van|vin\b|niv\b)/i, 'Vehículos operativos'],
+  [/\b(retroexcavadora)/i, 'Retroexcavadoras'],
+  [/\b(excavadora)/i, 'Excavadoras'],
+  [/\b(motoconformadora|motoniveladora)/i, 'Motoconformadoras'],
+  [/\b(placa (vibratoria|compactadora)|compactadora ligera|apisonador)/i, 'Compactadoras ligeras'],
+  [/\b(bailarina)/i, 'Bailarinas'],
+  [/\b(vibrocompactador|compactador|rodillo)/i, 'Vibrocompactadores'],
+  [/\b(cargador frontal|minicargador|bulldozer|tractor|gr[uú]a|montacargas|pavimentadora|plataforma elevadora)/i, 'Maquinaria Pesada'],
+  [/\b(colimador)/i, 'Colimador'],
+  [/\b(ecosonda)/i, 'Ecosondas'],
+  [/\b(esc[aá]ner l[aá]ser|lidar|slam)/i, 'Escáner láser'],
+  [/\b(estaci[oó]n total|teodolito)/i, 'Estaciones totales'],
+  [/\b(nivel autom|nivel [oó]ptico|nivel digital|nivel l[aá]ser)/i, 'Niveles'],
+  [/\b(gps|gnss|receptor rtk|rtk|colectora)/i, 'GPS RTK'],
+  [/\b(dron|drone|zenmuse)/i, 'Drones'],
+  [/\b(prisma|bast[oó]n|tr[ií]pode)/i, 'Equipo Topográfico'],
+  [/\b(radio|walkie)/i, 'Radios'],
+  [/\b(celular|smartphone|tel[eé]fono|iphone)/i, 'Celulares'],
+  [/\b(c[aá]mara de seguridad|cctv|dvr|nvr|videovigilancia)/i, 'CCTV'],
+  [/\b(switch|router|access point|repetidor|antena|firewall)/i, 'Redes'],
+  [/\b(servidor)/i, 'Servidores'],
+  [/\b(laptop|computadora|notebook|cpu|desktop|all ?in ?one)/i, 'Computadoras (lap top y CPU)'],
+  [/\b(monitor)/i, 'Monitores'],
+  [/\b(impresora|multifuncional|plotter)/i, 'Impresoras'],
+  [/\b(tablet|ipad)/i, 'Tablets'],
+  [/\b(no ?break|ups)/i, 'No-break y energía'],
+  [/\b(proyector)/i, 'Proyectores y pantallas'],
+  [/\b(disco duro|ssd|esc[aá]ner)/i, 'Equipo Informático'],
+  [/\b(compresor)/i, 'Compresores'],
+  [/\b(generador|planta de luz)/i, 'Generadores'],
+  [/\b(bomba)/i, 'Bombas'],
+  [/\b(soldadora)/i, 'Equipos de soldadura'],
+  [/\b(cortadora)/i, 'Cortadoras'],
+  [/\b(vibrador)/i, 'Vibradores'],
+  [/\b(escalera)/i, 'Escaleras'],
+  [/\b(neum[aá]tic)/i, 'Equipo neumático'],
+  [/\b(taladro|rotomartillo|esmeril|amoladora|sierra|pulidora|atornillador|demoledor)/i, 'Herramienta eléctrica'],
+  [/\b(revolvedora|hidrolavadora)/i, 'Maquinaria Ligera y Equipo Menor'],
+  [/\b(aire acondicionado|minisplit|mini split)/i, 'Aires acondicionados'],
+  [/\b(refrigerador|microondas|cafetera|frigobar|despachador de agua|enfriador)/i, 'Electrodomésticos'],
+  [/\b(silla)/i, 'Sillas'],
+  [/\b(escritorio)/i, 'Escritorios'],
+  [/\b(archivero|librero)/i, 'Archiveros'],
+  [/\b(mesa de juntas|sala de juntas)/i, 'Salas de juntas'],
+  [/\b(mesa|locker|anaquel|estante)/i, 'Mobiliario'],
+  [/\b(contenedor)/i, 'Contenedores'],
+  [/\b(oficina m[oó]vil|caseta)/i, 'Oficinas móviles'],
 ]
 const SERVICIO = /\b(flete|env[ií]o|servicio|instalaci[oó]n|mano de obra|garant[ií]a|licencia|suscripci[oó]n|mantenimiento|renta|arrendamiento|capacitaci[oó]n|anticipo|descuento|seguro|maniobra|cable|t[oó]ner|cartucho|papel)\b/i
 const RE_SERIE = /(?:\bS\s?[/I1l|]\s?N\b|S\.N\.|\bSN\b|N[º°o]?\.?\s*(?:DE\s*)?SERIE|\bSERIE\b|\bSERIAL\b|IMEI|\bVIN\b|\bNIV\b)\s*[:#.\-]?\s*([A-Z0-9][A-Z0-9\-]{3,24})/gi
@@ -183,7 +228,7 @@ export function vehiculosDeTexto(texto: string): EquipoLeido[] | null {
   const notas = [anio && `Año ${anio}`, color && `Color ${color}`, motor && `Motor ${motor}`, cil && `${cil} cilindros`, puertas && `${puertas} puertas`, trans && `Transmisión ${trans}`,
     comb && `Combustible ${comb}`, repuve && `REPUVE ${repuve}`, pedimento && `Pedimento ${pedimento}`].filter(Boolean).join(' · ') || null
   const vehiculo = { anio: anio ? Number(anio) : null, color, numero_motor: motor, version: modelo, cilindros: Number(cil) || null, transmision: trans, combustible: comb }
-  const base: EquipoLeido = { descripcion: desc, marca, modelo: modelo?.toUpperCase() ?? null, serie: null, numero_economico: null, placa: placa?.toUpperCase() ?? null, categoria: 'Vehículos', cantidad: 1, notas, vehiculo }
+  const base: EquipoLeido = { descripcion: desc, marca, modelo: modelo?.toUpperCase() ?? null, serie: null, numero_economico: null, placa: placa?.toUpperCase() ?? null, categoria: categoriaPorTexto(desc) ?? 'Vehículos operativos', cantidad: 1, notas, vehiculo }
   return vins.size ? [...vins].slice(0, 50).map(v => ({ ...base, serie: v })) : [base]
 }
 
