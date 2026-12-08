@@ -422,7 +422,7 @@ export function crearDatos() {
     { id: 'u-2', nombre: 'María Fernanda Ruiz', email: 'mruiz@grupofirme.mx', rol: 'consulta', activo: false, todas_empresas: false, empleado_id: null, created_at: hace(1) },
     { id: 'u-3', nombre: 'Luis Adrián Avilés', email: 'laviles@grupofirme.mx', rol: 'supervisor', activo: true, todas_empresas: false, empleado_id: 'em2', created_at: hace(20), avisos: ['vehiculos', 'mantenimiento'], avisos_correo: null, avisos_activos: true },
   ]
-  const db: DB = { empresas, sucursales: [], departamentos, empleados, ubicaciones, categorias, marcas, modelos, proveedores, activos, activo_vehiculo, activo_fotos,
+  const db: DB = { multas_siniestros: [], empresas, sucursales: [], departamentos, empleados, ubicaciones, categorias, marcas, modelos, proveedores, activos, activo_vehiculo, activo_fotos,
     movimientos, movimiento_activos, reportes, inventarios, inventario_lecturas, documentos, kits, kit_items, confirmaciones, traspasos_empresa, planes_mantenimiento, lecturas, ordenes_trabajo, checklists, inmuebles, consumibles, montajes, codigos_falla, requisitos_operacion, vales_salida, movimientos_consumible, solicitudes, perfiles, posiciones, consumible_posiciones, mermas, piezas_criticas, conteos_ciclicos, centros_costo, perfil_empresas: [{ perfil_id: 'u-3', empresa_id: 'e1' }], bitacora: [], actividades: [
       { id: 'ac1', equipo_id: 'eq1', titulo: 'Configurar laptops nuevas de Vanguardia', grupo: 'Equipos', descripcion: null, estatus: 'en_curso', prioridad: 'alta', responsable_id: 'u-demo', empresa_id: null, fecha_inicio: new Date().toISOString().slice(0, 10), fecha_fin: new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10), avance: 40, orden: 1, created_at: hace(2), participantes: ['u-3'] },
       { id: 'ac2', titulo: 'Instalar access point en Entrepiedras', grupo: 'Redes', descripcion: 'Torre 2', estatus: 'pendiente', prioridad: 'media', responsable_id: 'u-3', empresa_id: null, fecha_inicio: null, fecha_fin: new Date(Date.now() + 6 * 864e5).toISOString().slice(0, 10), avance: 0, orden: 2, created_at: hace(1) },
@@ -554,6 +554,9 @@ function vista(db: DB, t: string): Row[] {
     capturo: byId(db, 'perfiles', m.created_by)?.nombre ?? null,
     firma_recibe_ok: m.firma_recibe != null || m.documento != null, firma_entrega_ok: m.firma_entrega != null || m.documento != null,
     firmado_ambas: (m.firma_recibe != null && m.firma_entrega != null) || m.documento != null }))
+  if (t === 'v_multas_siniestros') return (db.multas_siniestros ?? []).map(m => { const a = byId(db, 'activos', m.activo_id)
+    return { ...m, codigo: a?.codigo, activo_descripcion: a?.descripcion, numero_economico: a?.numero_economico, placa: null, marca: byId(db, 'marcas', a?.marca_id)?.nombre ?? null,
+      modelo: byId(db, 'modelos', a?.modelo_id)?.nombre ?? null, empresa: byId(db, 'empresas', m.empresa_id)?.nombre_corto, responsable: nombre(byId(db, 'empleados', m.responsable_id)) } })
   if (t === 'v_activo_resguardo') {
     const movs = vista(db, 'v_movimientos') as Row[]
     return (db.activos as Row[]).map((a): Row | null => {
@@ -942,6 +945,18 @@ export function instalarDemo(base: string) {
     if (path.startsWith('/rest/v1/rpc/bajas_con_equipo')) return json([{ empleado_id: 'em3', nombre: 'Karmina López', empresa: 'Firme México', fecha_baja: hace(3).slice(0, 10), motivo: 'Renuncia', activos: 2, detalle: 'ACT-000003 Laptop Dell · ACT-000011 Monitor LG' }])
     if (path.startsWith('/rest/v1/rpc/precios_combustible')) return json({ gasolina: 24.5, diesel: 26 })
     if (path.startsWith('/rest/v1/rpc/push_clave_publica')) return json(null)
+    if (path.startsWith('/rest/v1/rpc/mis_documentos_por_vencer')) return json([])
+    if (path.startsWith('/rest/v1/rpc/responsable_en')) return json(byId(db, 'activos', body?.p_activo)?.responsable_id ?? null)
+    if (path.startsWith('/rest/v1/rpc/entrega_vehiculo')) { for (const [k, v] of Object.entries(body?.p_datos ?? {})) { const l = db.movimiento_activos.find(x => x.movimiento_id === body.p_mov && x.activo_id === k); if (l) l.entrega = v } return json(1) }
+    if (path.startsWith('/rest/v1/rpc/enviar_reporte_mensual_ahora')) return json(2)
+    if (path.startsWith('/rest/v1/rpc/reporte_mensual')) {
+      const act = db.activos.filter(a => a.estatus !== 'baja')
+      const emp = db.empresas.map(e => { const l = act.filter(a => a.empresa_id === e.id); return { empresa: e.nombre_corto, total: l.length, asignados: l.filter(a => a.estatus === 'asignado').length, disponibles: l.filter(a => a.estatus === 'disponible').length, mantenimiento: l.filter(a => a.estatus === 'mantenimiento').length, valor: l.reduce((s, a) => s + Number(a.valor_referencia ?? 0), 0) || null } }).filter(e => e.total)
+      return json({ desde: body.p_desde, hasta: body.p_hasta, generado: new Date().toISOString(), empresas: emp, altas: 3, altas_lista: act.slice(0, 3).map(a => ({ codigo: a.codigo, descripcion: a.descripcion })), bajas: 1, bajas_lista: [{ codigo: 'ACT-000030', descripcion: 'Esmeriladora angular', motivo: 'dano_irreparable' }],
+        resguardos: { asignaciones: 6, devoluciones: 2, traspasos: 1, sin_firma: 3 }, vehiculos: { total: 4, costo: 48250, combustible: 39100, servicios: 6800, multas: 2350, km: 8650, litros: 1010,
+          top: [{ codigo: 'ACT-000002', vehiculo: 'Toyota Hilux 4×4', placa: 'CZ-5678-B', costo: 18400, costo_km: 5.9 }, { codigo: 'ACT-000001', vehiculo: 'Nissan NP300', placa: 'CZ-1234-A', costo: 14100, costo_km: 4.1 }], servicio_vencido: 1, servicio_proximo: 2, sin_documentos: 4 },
+        documentos: { vencidos: 4, por_vencer: 6 }, multas: { n: 2, monto: 2350, pendientes: 1 }, reportes_abiertos: 3 })
+    }
     if (path.startsWith('/rest/v1/rpc/vehiculos_documentos_faltantes')) {
       const req = ['factura', 'poliza_seguro', 'tarjeta_circulacion', 'revista_vehicular', 'tenencia']
       return json(db.activos.filter(a => { const c = byId(db, 'categorias', a.categoria_id); return [c?.nombre, byId(db, 'categorias', c?.padre_id)?.nombre].includes('Vehículos') }).map(a => {

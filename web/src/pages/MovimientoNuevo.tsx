@@ -10,9 +10,11 @@ import FirmaPad, { type FirmaPadRef } from '../components/FirmaPad'
 import { revisarRequisitos, type Falta } from '../lib/requisitos'
 import { IdCard, Camera } from 'lucide-react'
 import { fotoADataUrl } from '../components/Buscadores'
+import { EntregaVehiculoForm, entregaVacia, LADOS, type Entrega } from '../components/EntregaVehiculo'
+import { tipoEquipo } from '../lib/mantenimiento'
 
 type Act = { id: string; codigo: string; descripcion: string; estatus: Estatus; serie: string | null; numero_economico: string | null
-  responsable: string | null; ubicacion: string | null; empresa_id: string; marca: string | null; modelo: string | null }
+  responsable: string | null; ubicacion: string | null; empresa_id: string; marca: string | null; modelo: string | null; categoria?: string | null; es_vehiculo?: boolean | null }
 
 const ELEGIBLES: Record<TipoMov, Estatus[]> = {
   asignacion: ['disponible'],
@@ -39,6 +41,8 @@ export default function MovimientoNuevo() {
   const [sel, setSel] = useState<Act[]>([])
   const [estados, setEstados] = useState<Record<string, string>>({})
   const [fotosEstado, setFotosEstado] = useState<Record<string, string[]>>({})
+  const [entregas, setEntregas] = useState<Record<string, Entrega>>({})
+  const esVeh = (a: Act) => tipoEquipo(a.categoria, a.es_vehiculo) === 'vehiculo'
   const [busca, setBusca] = useState('')
   const [resultados, setResultados] = useState<Act[]>([])
   const [aEmpleado, setAEmpleado] = useState('')
@@ -121,6 +125,11 @@ export default function MovimientoNuevo() {
     e.preventDefault()
     setError('')
     if (!sel.length) { setError('Agrega al menos un activo.'); return }
+    const vehs = sel.filter(esVeh)
+    const sinKm = vehs.filter(a => !entregas[a.id]?.km)
+    if (sinKm.length) { setError(`Captura el kilometraje de ${sinKm.map(a => a.codigo).join(', ')} (${tipo === 'devolucion' ? 'recepción' : 'entrega'} del vehículo).`); return }
+    const sinFotos = vehs.filter(a => Object.keys(entregas[a.id]?.fotos ?? {}).length < LADOS.length)
+    if (sinFotos.length && !confirm(`Faltan fotos de los 4 lados en ${sinFotos.map(a => a.codigo).join(', ')}. Sin fotos no hay cómo probar golpes previos. ¿Guardar de todos modos?`)) return
     if (bloqueado) { setError('La persona no tiene el documento vigente que pide este equipo. Agrégalo en su expediente o pide a un administrador que autorice.'); return }
     if (tipo === 'asignacion' && firmaRecibe.current?.vacio()) {
       if (!confirm('No hay firma de quien recibe. ¿Guardar de todos modos? Podrás firmar después desde la carta.')) return
@@ -145,6 +154,8 @@ export default function MovimientoNuevo() {
       if (Object.keys(cambios).length) await supabase.from('movimientos').update(cambios).eq('id', id)
       const conFotos = Object.fromEntries(Object.entries(fotosEstado).filter(([k, v]) => v.length && sel.some(a => a.id === k)))
       if (Object.keys(conFotos).length) await supabase.rpc('fotos_movimiento', { p_mov: id, p_fotos: conFotos })
+      const ent = Object.fromEntries(sel.filter(esVeh).map(a => [a.id, entregas[a.id] ?? entregaVacia()]))
+      if (Object.keys(ent).length) { const r = await supabase.rpc('entrega_vehiculo', { p_mov: id, p_datos: ent }); if (r.error) console.warn(r.error) }
       nav(`/resguardos/${id}`, { replace: true })
     } catch (err) {
       setError(mensajeError(err)); setGuardando(false)
@@ -194,6 +205,7 @@ export default function MovimientoNuevo() {
                     {(fotosEstado[a.id]?.length ?? 0) > 0 && <div className="flex gap-1.5 sm:col-span-3">{fotosEstado[a.id].map((f, k) => <span key={k} className="relative"><img src={f} alt="" className="h-14 w-16 rounded-md object-cover" /><button type="button" className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-black/70 text-white" onClick={() => setFotosEstado(s => ({ ...s, [a.id]: s[a.id].filter((_, j) => j !== k) }))} aria-label="Quitar foto"><X size={10} /></button></span>)}</div>}
                     <button type="button" className="justify-self-end rounded p-1 text-stone-400 hover:bg-stone-100 hover:text-rojo" aria-label="Quitar"
                       onClick={() => setSel(s => s.filter(x => x.id !== a.id))}><X size={16} /></button>
+                    {esVeh(a) && <EntregaVehiculoForm valor={entregas[a.id] ?? entregaVacia()} recibir={tipo === 'devolucion'} onCambio={v => setEntregas(s => ({ ...s, [a.id]: v }))} />}
                   </li>
                 ))}
               </ul>

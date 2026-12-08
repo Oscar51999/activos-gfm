@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Camera, Gauge, Check, Sparkles, CarFront } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
 import { leerOdometro } from '../lib/ia'
@@ -67,5 +68,25 @@ function Uno({ v, onListo }: { v: V; onListo: () => void }) {
       {ok && <p className="mt-2 text-xs text-emerald-700">{ok}</p>}
       {err && <div className="mt-2"><Aviso>{err}</Aviso></div>}
     </div>
+  )
+}
+
+const NOMBRE_DOC: Record<string, string> = { poliza_seguro: 'Póliza de seguro', tarjeta_circulacion: 'Tarjeta de circulación', revista_vehicular: 'Revista vehicular', tenencia: 'Tenencia / refrendo', verificacion: 'Verificación', garantia: 'Garantía', calibracion: 'Calibración', permiso: 'Permiso' }
+
+/** Documentos de mis vehículos/equipos que vencen en 15 días o ya vencieron. */
+export function MisDocumentosPorVencer() {
+  const [l, setL] = useState<{ documento_id: string; activo_id: string; codigo: string; tipo: string; fecha_vencimiento: string; dias: number }[] | null>(null)
+  useEffect(() => { supabase.rpc('mis_documentos_por_vencer').then(({ data }) => setL((data as typeof l) ?? [])) }, [])
+  if (!l?.length) return null
+  return (
+    <section className="tarjeta mb-6 border-amber-300 p-4">
+      <h2 className="mb-2 text-sm font-semibold text-amber-800">Documentos de tu vehículo por vencer</h2>
+      <ul className="space-y-1.5">{l.map(d => (
+        <li key={d.documento_id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <Link to={`/activos/${d.activo_id}`} className="hover:text-marca">{NOMBRE_DOC[d.tipo] ?? 'Documento'} · <span className="font-mono text-xs">{d.codigo}</span></Link>
+          <span className={`text-xs font-medium ${d.dias < 0 ? 'text-red-600' : 'text-amber-700'}`}>{d.dias < 0 ? `Venció hace ${-d.dias} día(s)` : d.dias === 0 ? 'Vence hoy' : `Vence en ${d.dias} día(s)`}</span>
+        </li>))}</ul>
+      <p className="mt-2 text-[11px] text-stone-500">Avísale a TICS o llévalo a renovar; cuando se registre el nuevo, este aviso desaparece.</p>
+    </section>
   )
 }

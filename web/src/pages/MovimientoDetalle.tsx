@@ -5,6 +5,7 @@ import { supabase, mensajeError, BUCKET, type TipoMov } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { nombreEmpleado } from '../lib/hooks'
 import { urlFirmada } from '../lib/fotos'
+import { EntregaVehiculoVista } from '../components/EntregaVehiculo'
 import { Cargando, Aviso, Modal } from '../components/ui'
 import FirmaPad, { type FirmaPadRef } from '../components/FirmaPad'
 import { TipoBadge } from './Movimientos'
@@ -15,7 +16,7 @@ import EnviarEnlace, { urlPublica } from '../components/Enlace'
 /** Resguardos que ya venían firmados del ERP anterior (no hay imagen de firma). */
 const FIRMA_ANTERIOR = 'erp-anterior'
 
-type Linea = { activo_id: string; estado_fisico: string | null; fotos?: string[]; estatus_anterior: string
+type Linea = { activo_id: string; estado_fisico: string | null; fotos?: string[]; entrega?: { km?: string | null; combustible?: string | null; notas?: string | null; fotos?: Record<string, string> } | null; estatus_anterior: string
   activos: { codigo: string; descripcion: string; serie: string | null; numero_economico: string | null; marcas: { nombre: string } | null; modelos: { nombre: string } | null } | null
   resp_ant: { nombres: string; apellidos: string | null } | null; ubic_ant: { nombre: string } | null }
 type Mov = { id: string; folio: string; tipo: TipoMov; fecha: string; empresa_id: string; notas: string | null; entrega_nombre: string | null; recibe_nombre: string | null
@@ -58,7 +59,7 @@ export default function MovimientoDetalle() {
   async function cargar() {
     const [rm, rl] = await Promise.all([
       supabase.from('movimientos').select('*, empresas(nombre,razon_social), empleado:a_empleado_id(nombres,apellidos,puesto), ubicacion:a_ubicacion_id(nombre)').eq('id', id!).single(),
-      supabase.from('movimiento_activos').select('activo_id,estado_fisico,fotos,estatus_anterior, activos(codigo,descripcion,serie,numero_economico,marcas(nombre),modelos(nombre)), resp_ant:responsable_anterior_id(nombres,apellidos), ubic_ant:ubicacion_anterior_id(nombre)').eq('movimiento_id', id!),
+      supabase.from('movimiento_activos').select('activo_id,estado_fisico,fotos,entrega,estatus_anterior, activos(codigo,descripcion,serie,numero_economico,marcas(nombre),modelos(nombre)), resp_ant:responsable_anterior_id(nombres,apellidos), ubic_ant:ubicacion_anterior_id(nombre)').eq('movimiento_id', id!),
     ])
     if (rm.error) { setError(mensajeError(rm.error)); return }
     const mov = rm.data as unknown as Mov
@@ -218,6 +219,15 @@ export default function MovimientoDetalle() {
             {lineas.filter(l => l.fotos?.length).map(l => (
               <div key={l.activo_id} className="mb-2"><p className="mb-1 text-xs"><span className="font-mono">{l.activos?.codigo}</span> · {l.activos?.descripcion}</p>
                 <div className="grid grid-cols-4 gap-2">{l.fotos!.map((f, i) => <img key={i} src={f} alt="" className="aspect-[4/3] w-full rounded object-cover ring-1 ring-stone-300" />)}</div></div>
+            ))}
+          </div>
+        )}
+
+        {lineas.some(l => l.entrega) && (
+          <div className="mb-6">
+            <p className="mb-2 font-semibold">{m.tipo === 'devolucion' ? 'Recepción' : 'Entrega'} del vehículo</p>
+            {lineas.filter(l => l.entrega).map(l => (
+              <div key={l.activo_id} className="mb-3"><p className="text-xs"><span className="font-mono">{l.activos?.codigo}</span> · {l.activos?.descripcion}</p><EntregaVehiculoVista e={l.entrega!} /></div>
             ))}
           </div>
         )}

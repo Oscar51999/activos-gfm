@@ -38,6 +38,9 @@ import Mantenimiento, { OrdenTrabajo } from './pages/Mantenimiento'
 import Almacen from './pages/Almacen'
 import AlmacenActivos from './pages/AlmacenActivos'
 import DocumentosVehiculos from './pages/DocumentosVehiculos'
+import CargaDocumentos from './pages/CargaDocumentos'
+import Multas from './pages/Multas'
+import ReporteMensual from './pages/ReporteMensual'
 import BienesPatrimoniales from './pages/BienesPatrimoniales'
 import BajasConEquipo from './pages/BajasConEquipo'
 import CostoVehiculos from './pages/CostoVehiculos'
@@ -181,6 +184,9 @@ function Rutas() {
         <Route path="bajas-con-equipo" element={<BajasConEquipo />} />
         <Route path="costo-vehiculos" element={<CostoVehiculos />} />
         <Route path="documentos-vehiculos" element={<DocumentosVehiculos />} />
+        <Route path="carga-documentos" element={<CargaDocumentos />} />
+        <Route path="multas" element={<Multas />} />
+        <Route path="reporte-mensual" element={<ReporteMensual />} />
         <Route path="solicitudes" element={<Solicitudes />} />
         <Route path="mapa" element={<Mapa />} />
         <Route path="inmuebles" element={<Inmuebles />} />

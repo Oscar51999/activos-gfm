@@ -57,6 +57,13 @@ No uses el odómetro parcial (TRIP A/B), ni la velocidad, ni las RPM, ni la auto
 Si el tablero muestra millas (mi/MILES), conviértelo a km y dilo en "nota".
 Devuelve SOLO JSON: {"km": 123456, "unidad": "km|mi", "confianza": "alta|media|baja", "nota": ""}. Si no se ve claro, "km": null.`
 
+const DOC_VEHICULAR = `Es un documento de un vehículo de una empresa mexicana (póliza de seguro, revista vehicular / físico-mecánica, tarjeta de circulación,
+tenencia o refrendo, verificación, factura o alta de placas). Devuelve SOLO JSON:
+{"tipo": "poliza_seguro|revista_vehicular|tarjeta_circulacion|tenencia|verificacion|factura|alta_placas|otro", "numero": "número de póliza o folio",
+ "emisor": "aseguradora o dependencia", "fecha_emision": "AAAA-MM-DD", "fecha_vencimiento": "AAAA-MM-DD (fin de vigencia; tenencia = 31 de diciembre del ejercicio; null si no vence)",
+ "vin": "NIV/serie de 17 caracteres", "placa": "placas", "economico": "número económico si aparece", "nota": "algo que deba revisar una persona, o vacío"}
+No inventes datos: lo que no aparezca va en null.`
+
 type Eq = { descripcion?: string | null; marca?: string | null; modelo?: string | null; serie?: string | null; categoria?: string | null; notas?: string | null; vehiculo?: Record<string, unknown> | null }
 const VIN = /^[A-HJ-NPR-Z0-9]{17}$/
 /** Red de seguridad: si la IA partió una factura de vehículo en varios renglones, se juntan en una unidad por NIV. */
@@ -99,7 +106,7 @@ Deno.serve(async (req) => {
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model: Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-sonnet-4-5', max_tokens: 4000,
-        messages: [{ role: 'user', content: [bloque, { type: 'text', text: modo === 'odometro' ? ODOMETRO : INSTRUCCIONES + (nota ? `\n\nNota de quien sube el documento: ${String(nota).slice(0, 500)}` : '') }] }],
+        messages: [{ role: 'user', content: [bloque, { type: 'text', text: modo === 'odometro' ? ODOMETRO : modo === 'documento_vehicular' ? DOC_VEHICULAR : INSTRUCCIONES + (nota ? `\n\nNota de quien sube el documento: ${String(nota).slice(0, 500)}` : '') }] }],
       }),
     })
     if (!r.ok) return json({ error: `El servicio de lectura respondió ${r.status}.`, detalle: (await r.text()).slice(0, 300) }, 502)
@@ -108,6 +115,7 @@ Deno.serve(async (req) => {
     const j = texto.match(/\{[\s\S]*\}/)
     if (!j) return json({ error: 'No encontré equipos en el documento.', texto: texto.slice(0, 500) }, 422)
     const datos = JSON.parse(j[0])
+    if (modo === 'documento_vehicular') return json(datos)
     if (modo === 'odometro') {
       const km = Number(String(datos.km ?? '').replace(/[^\d.]/g, ''))
       return json({ km: Number.isFinite(km) && km > 0 ? Math.round(km) : null, unidad: datos.unidad ?? 'km', confianza: datos.confianza ?? 'media', nota: datos.nota ?? null })

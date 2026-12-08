@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Search, Check, X, AlertTriangle, FileSignature } from 'lucide-react'
+import { Search, Check, X, AlertTriangle, FileSignature, UploadCloud } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
 import { Encabezado, Cargando, Vacio, Aviso } from '../components/ui'
 import { TIPOS_DOC, BASICOS_VEHICULO } from '../components/Documentos'
@@ -32,7 +32,8 @@ export default function DocumentosVehiculos() {
 
   return (
     <div>
-      <Encabezado titulo="Documentos de vehículos" sub="Lo que le falta registrar a cada unidad. Un documento vencido también cuenta como faltante." />
+      <Encabezado titulo="Documentos de vehículos" sub="Lo que le falta registrar a cada unidad. Un documento vencido también cuenta como faltante."
+        acciones={<Link to="/carga-documentos" className="btn-primario"><UploadCloud size={16} />Carga masiva</Link>} />
       {error && <div className="mb-4"><Aviso>{error}</Aviso></div>}
       {!l ? <Cargando /> : l.length === 0 ? <div className="tarjeta"><Vacio titulo="Sin vehículos" texto="No hay vehículos activos en tus empresas." /></div> : (
         <>

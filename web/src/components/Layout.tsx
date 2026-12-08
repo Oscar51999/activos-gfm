@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, Link } from 'react-router-dom'
 import {
   LayoutDashboard, Boxes, ClipboardSignature, MapPin, Users, Tags, Building2, Truck, UserCog, ScanLine, LogOut,
-  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff, ScanFace, ClipboardList, PackageOpen,
+  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff, ScanFace, ClipboardList, PackageOpen, Gavel,
 } from 'lucide-react'
 import { hayBiometria, esMovil, ofrecerCara, noOfrecerCara, activarCara } from '../lib/biometria'
 import { soportaPush, permisoPush, activarPush, refrescarPush, esIOS, instalada } from '../lib/push'
@@ -54,6 +54,8 @@ const grupos: { titulo: string; items: Entrada[] }[] = [
     { to: '/combustible', icono: Fuel, texto: 'Combustible' },
     { to: '/costo-vehiculos', icono: Receipt, texto: 'Costo por vehículo' },
     { to: '/documentos-vehiculos', icono: FileSignature, texto: 'Documentos de vehículos' },
+    { to: '/multas', icono: Gavel, texto: 'Multas y siniestros' },
+    { to: '/reporte-mensual', icono: BarChart3, texto: 'Reporte mensual' },
     { to: '/viajes', icono: Route, texto: 'Bitácora de viajes' },
     { to: '/huella-carbono', icono: Leaf, texto: 'Huella de carbono' },
     { to: '/licencias', icono: KeyRound, texto: 'Licencias y cuentas' },
@@ -127,7 +129,7 @@ function Instalar({ mini }: { mini: boolean }) {
   )
 }
 
-type Notis = { oc_por_autorizar: number; comp_por_revisar: number; sol_pendientes: number; propuestas: number; rh_por_registrar?: number; req_pendientes?: number; decisiones_error: number; km_pendiente?: number; bajas_con_equipo?: number; docs_vehiculos?: number }
+type Notis = { oc_por_autorizar: number; comp_por_revisar: number; sol_pendientes: number; propuestas: number; rh_por_registrar?: number; req_pendientes?: number; decisiones_error: number; km_pendiente?: number; bajas_con_equipo?: number; docs_vehiculos?: number; mis_docs?: number; multas_pendientes?: number }
 /** Campana con lo que espera una decisión tuya (órdenes de compra, comprobaciones, solicitudes de recurso y propuestas de alta). */
 function Campana() {
   const loc = useLocation()
@@ -150,6 +152,8 @@ function Campana() {
     { k: n.decisiones_error, t: 'decisiones que no llegaron a la app', to: '/compras' },
     { k: n.bajas_con_equipo ?? 0, t: 'ex-empleados con equipo por recibir', to: '/bajas-con-equipo' },
     { k: n.km_pendiente ?? 0, t: 'vehículo(s) tuyo(s) sin kilometraje esta semana', to: '/mis-equipos?km=1' },
+    { k: n.mis_docs ?? 0, t: 'documento(s) de tu vehículo por vencer', to: '/mis-equipos' },
+    { k: n.multas_pendientes ?? 0, t: 'multa(s) o siniestro(s) pendientes', to: '/multas' },
     { k: n.docs_vehiculos ?? 0, t: 'vehículo(s) con documentos por registrar (póliza, revista…)', to: '/documentos-vehiculos' },
   ].filter(x => x.k > 0)
   const total = items.reduce((s, x) => s + x.k, 0)

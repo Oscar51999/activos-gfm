@@ -7,7 +7,7 @@ import { fecha } from '../lib/hooks'
 import { Cargando, Modal, Vacio } from '../components/ui'
 import FotoActivo from '../components/FotoActivo'
 import ReportarFalla from '../components/ReportarFalla'
-import MisVehiculosKm from '../components/MisVehiculosKm'
+import MisVehiculosKm, { MisDocumentosPorVencer } from '../components/MisVehiculosKm'
 import { ESTATUS, type Estatus } from '../lib/supabase'
 
 type Mio = { id: string; codigo: string; qr: string; descripcion: string; serie: string | null; categoria: string; marca: string | null; modelo: string | null; ubicacion: string | null; estatus: Estatus
@@ -59,6 +59,7 @@ export default function MisEquipos() {
         </div>
       </div>
 
+      <MisDocumentosPorVencer />
       <MisVehiculosKm resaltar={sp.get('km') === '1'} />
 
       {firmar.length > 0 && (
