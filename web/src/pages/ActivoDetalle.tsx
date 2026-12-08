@@ -27,6 +27,8 @@ import { EstatusBadge, Cargando, Aviso, Modal } from '../components/ui'
 import type { ActivoFila } from './Activos'
 import { TipoBadge } from './Movimientos'
 import { Firmas } from '../components/Firmas'
+import { MultasActivo } from './Multas'
+import type { ActivoMini } from '../components/Buscadores'
 import type { TipoMov } from '../lib/supabase'
 
 type Detalle = ActivoFila & { garantia_hasta?: string | null; garantia_proveedor?: string | null; reservable?: boolean; valor_referencia: number | null; fecha_alta: string; foto_principal: string | null; updated_at: string; es_vehiculo: boolean; rfid_epc?: string | null; nfc_uid?: string | null; qr?: string; posicion?: string | null; clase_abc?: string | null }
@@ -263,6 +265,7 @@ export default function ActivoDetalle() {
           {tipoEquipo(a.categoria, a.es_vehiculo) !== 'otro' && <PiezasCriticas activoId={a.id} modeloId={(a as unknown as { modelo_id: string | null }).modelo_id} empresaId={(a as unknown as { empresa_id: string }).empresa_id} />}
 
           <div id="documentos-activo" className="scroll-mt-24"><DocumentosPanel empresaId={(a as unknown as { empresa_id: string }).empresa_id} activoId={a.id} esVehiculo={a.es_vehiculo} onCambio={setDocsAct} /></div>
+          {tipoEquipo(a.categoria, a.es_vehiculo) === 'vehiculo' && <MultasActivo activo={{ ...(a as unknown as ActivoMini), empresa_id: (a as unknown as { empresa_id: string }).empresa_id }} />}
 
           <section className="tarjeta p-5">
             <div className="mb-4 flex items-center justify-between">

@@ -8,7 +8,7 @@ import { puedeExportar } from '../lib/seguridad'
 import { Encabezado, Cargando, Vacio, Modal, Campo, Aviso } from '../components/ui'
 
 type C = { activo_id: string; codigo: string; numero_economico?: string | null; descripcion: string; marca: string | null; modelo: string | null; placa: string | null; empresa: string; responsable: string | null
-  km_recorridos: number | null; litros: number | null; gasto_combustible: number | null; combustible_estimado: boolean; gasto_servicios: number | null; servicios: number
+  km_recorridos: number | null; litros: number | null; gasto_combustible: number | null; combustible_estimado: boolean; gasto_servicios: number | null; servicios: number; gasto_multas?: number | null; multas?: number
   costo_total: number | null; costo_km: number | null; km_litro: number | null }
 const $ = (x: number | null | undefined, d = 0) => x == null ? '—' : x.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: d, maximumFractionDigits: d })
 const n = (x: number | null | undefined, d = 0) => x == null ? '—' : x.toLocaleString('es-MX', { maximumFractionDigits: d, minimumFractionDigits: d })
@@ -43,7 +43,7 @@ export default function CostoVehiculos() {
 
   const vis = useMemo(() => { const t = q.trim().toLowerCase(); return (l ?? []).filter(c => !t || [c.codigo, c.numero_economico, c.descripcion, c.marca, c.modelo, c.placa, c.responsable, c.empresa].some(x => x?.toLowerCase().includes(t))) }, [l, q])
   const con = vis.filter(c => c.costo_total || c.km_recorridos)
-  const tot = con.reduce((s, c) => ({ gas: s.gas + (c.gasto_combustible ?? 0), serv: s.serv + (c.gasto_servicios ?? 0), km: s.km + (c.km_recorridos ?? 0) }), { gas: 0, serv: 0, km: 0 })
+  const tot = con.reduce((s, c) => ({ gas: s.gas + (c.gasto_combustible ?? 0), serv: s.serv + (c.gasto_servicios ?? 0) + (c.gasto_multas ?? 0), km: s.km + (c.km_recorridos ?? 0) }), { gas: 0, serv: 0, km: 0 })
   const ckmFlota = tot.km > 0 ? (tot.gas + tot.serv) / tot.km : null
   const conCkm = con.filter(c => c.costo_km != null)
   const prom = conCkm.length ? conCkm.reduce((s, c) => s + (c.costo_km ?? 0), 0) / conCkm.length : null
@@ -53,13 +53,13 @@ export default function CostoVehiculos() {
       { titulo: 'Código', valor: c => c.codigo }, { titulo: 'Vehículo', valor: c => [c.marca, c.modelo].filter(Boolean).join(' ') || c.descripcion, ancho: 32 }, { titulo: 'Placa', valor: c => c.placa },
       { titulo: 'Empresa', valor: c => c.empresa, ancho: 22 }, { titulo: 'Responsable', valor: c => c.responsable, ancho: 26 }, { titulo: 'Km recorridos', valor: c => c.km_recorridos },
       { titulo: 'Litros', valor: c => c.litros }, { titulo: 'Combustible ($)', valor: c => c.gasto_combustible }, { titulo: 'Combustible estimado', valor: c => c.combustible_estimado ? 'Sí' : 'No' },
-      { titulo: 'Servicios', valor: c => c.servicios }, { titulo: 'Servicios ($)', valor: c => c.gasto_servicios }, { titulo: 'Costo total ($)', valor: c => c.costo_total },
+      { titulo: 'Servicios', valor: c => c.servicios }, { titulo: 'Servicios ($)', valor: c => c.gasto_servicios }, { titulo: 'Multas y siniestros ($)', valor: c => c.gasto_multas ?? null }, { titulo: 'Costo total ($)', valor: c => c.costo_total },
       { titulo: 'Costo por km ($)', valor: c => c.costo_km }, { titulo: 'Km por litro', valor: c => c.km_litro }], filas: vis }]), `costo-vehiculos-${rango[0]}-${rango[1]}.xlsx`)
   }
 
   return (
     <div>
-      <Encabezado titulo="Costo por vehículo" sub="Combustible más servicios, entre los kilómetros recorridos. Sirve para ver qué unidad sale cara y cuál conviene cambiar."
+      <Encabezado titulo="Costo por vehículo" sub="Combustible, servicios, multas y siniestros, entre los kilómetros recorridos. Sirve para ver qué unidad sale cara y cuál conviene cambiar."
         acciones={<>{puedeExportar() && vis.length > 0 && <button className="btn-sec" onClick={excel}><FileSpreadsheet size={16} />Excel</button>}
           {(esAdmin || esSuper) && <button className="btn-sec" onClick={() => setCfg(true)}><Settings2 size={16} />Precio por litro</button>}</>} />
 
@@ -81,7 +81,7 @@ export default function CostoVehiculos() {
           <table className="w-full min-w-[860px] text-sm">
             <thead><tr className="border-b border-stone-200 text-left text-[11px] uppercase tracking-wide text-stone-500">
               <th className="px-4 py-2.5">Vehículo</th><th className="px-4 py-2.5 text-right">Km</th><th className="px-4 py-2.5 text-right">Litros · km/l</th>
-              <th className="px-4 py-2.5 text-right">Combustible</th><th className="px-4 py-2.5 text-right">Servicios</th><th className="px-4 py-2.5 text-right">Total</th><th className="px-4 py-2.5 text-right">$ / km</th>
+              <th className="px-4 py-2.5 text-right">Combustible</th><th className="px-4 py-2.5 text-right">Servicios</th><th className="px-4 py-2.5 text-right">Multas</th><th className="px-4 py-2.5 text-right">Total</th><th className="px-4 py-2.5 text-right">$ / km</th>
             </tr></thead>
             <tbody>{con.map(c => {
               const caro = prom != null && c.costo_km != null && c.costo_km > prom * 1.4
@@ -93,6 +93,7 @@ export default function CostoVehiculos() {
                   <td className="cifra px-4 py-2.5 text-right">{n(c.litros, 1)}<span className="block text-xs text-stone-500">{c.km_litro != null ? `${n(c.km_litro, 1)} km/l` : ''}</span></td>
                   <td className="cifra px-4 py-2.5 text-right">{$(c.gasto_combustible)}{c.combustible_estimado && <span className="block text-[10px] text-stone-400">estimado</span>}</td>
                   <td className="cifra px-4 py-2.5 text-right">{$(c.gasto_servicios)}<span className="block text-xs text-stone-500">{c.servicios ? `${c.servicios} servicio${c.servicios === 1 ? '' : 's'}` : ''}</span></td>
+                  <td className="cifra px-4 py-2.5 text-right">{c.gasto_multas ? $(c.gasto_multas) : '—'}<span className="block text-xs text-stone-500">{c.multas ? `${c.multas} incidente${c.multas === 1 ? '' : 's'}` : ''}</span></td>
                   <td className="cifra px-4 py-2.5 text-right font-medium">{$(c.costo_total)}</td>
                   <td className={`cifra px-4 py-2.5 text-right font-semibold ${caro ? 'text-red-600' : ''}`}>{c.costo_km != null ? $(c.costo_km, 2) : '—'}{caro && <span className="block text-[10px] font-normal">40% arriba del promedio</span>}</td>
                 </tr>)

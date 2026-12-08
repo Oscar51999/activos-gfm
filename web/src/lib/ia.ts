@@ -62,3 +62,20 @@ export async function leerOdometro(archivo: File): Promise<{ km: number | null; 
   if ((data as { error?: string })?.error) throw new Error((data as { error: string }).error)
   return data as { km: number | null }
 }
+
+/** Póliza, revista, tarjeta de circulación o tenencia → datos del documento (lo lee la IA; se revisa antes de guardar). */
+export async function leerDocumentoVehicular(archivo: File): Promise<import('./docsVehiculo').DocVehLeido> {
+  const esPdf = archivo.type === 'application/pdf' || /\.pdf$/i.test(archivo.name)
+  if (esPdf && archivo.size > 10_000_000) throw new Error('El PDF pesa más de 10 MB.')
+  const datos = esPdf ? (await comoDataUrl(archivo)).replace(/^data:[^;]*;/, 'data:application/pdf;') : await fotoProducto(archivo, 2000)
+  const { data, error } = await supabase.functions.invoke('leer-documento', { body: { archivo: datos, modo: 'documento_vehicular' } })
+  if (error) {
+    let msg = error.message
+    try { const b = await (error as { context?: Response }).context?.json(); if (b?.error) msg = b.error } catch { /* sin detalle */ }
+    throw new Error(msg)
+  }
+  if ((data as { error?: string })?.error) throw new Error((data as { error: string }).error)
+  const d = data as Record<string, string | null>
+  return { tipo: d.tipo ?? null, numero: d.numero ?? null, emisor: d.emisor ?? null, fecha_emision: d.fecha_emision ?? null, fecha_vencimiento: d.fecha_vencimiento ?? null,
+    vin: d.vin ? d.vin.replace(/\s+/g, '').toUpperCase() : null, placa: d.placa ?? null, economico: d.economico ?? null, avisos: d.nota ? [d.nota] : [] }
+}

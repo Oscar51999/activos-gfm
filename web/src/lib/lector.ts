@@ -158,7 +158,7 @@ function leerCFDI(xml: string): Lectura {
 const EN_LETRA = /\b(CERO|UNO|DOS|TRES|CUATRO|CINCO|SEIS|SIETE|OCHO|NUEVE)\b/
 const TIPOS_VEH = /\b(CAMIONETA|AUTOM[OÓ]VIL|SED[AÁ]N|PICK ?UP|CAMI[OÓ]N|TRACTOCAMI[OÓ]N|MOTOCICLETA|CUATRIMOTO|VAN|SUV|CHASIS CABINA)\b/
 /** NIV de 17 caracteres; el OCR confunde O/0, I/1 y Q/0. */
-function arreglarVin(t: string): string | null {
+export function arreglarVin(t: string): string | null {
   const v = t.toUpperCase().replace(/[O]/g, '0').replace(/[IL](?=\d)/g, '1').replace(/Q/g, '0')
   return /^[A-HJ-NPR-Z0-9]{17}$/.test(v) && (v.match(/\d/g)?.length ?? 0) >= 6 && /[A-Z]/.test(v) && /\d{4}$/.test(v) ? v : null
 }
@@ -397,6 +397,18 @@ async function ocr(imagenes: (File | HTMLCanvasElement)[], avance: Avance): Prom
   let texto = ''
   try { for (const im of imagenes) texto += (await w.recognize(im)).data.text + '\n' } finally { await w.terminate() }
   return texto
+}
+
+/** Texto de un PDF (o de su OCR si es escaneado) o de una foto. */
+export async function textoDeArchivo(f: File, avance: Avance = () => {}): Promise<{ texto: string; metodo: 'pdf' | 'ocr' | 'texto' }> {
+  const nombre = f.name.toLowerCase()
+  if (nombre.endsWith('.pdf') || f.type === 'application/pdf') {
+    const { texto, paginas } = await pdfTexto(await f.arrayBuffer(), avance)
+    return paginas.length ? { texto: await ocr(paginas, avance), metodo: 'ocr' } : { texto, metodo: 'pdf' }
+  }
+  if (f.type.startsWith('image/')) return { texto: await ocr([f], avance), metodo: 'ocr' }
+  if (nombre.endsWith('.txt') || f.type.startsWith('text/') || nombre.endsWith('.xml')) return { texto: await f.text(), metodo: 'texto' }
+  throw new Error('Sube PDF o foto del documento.')
 }
 
 /** Lee cualquier archivo y regresa los equipos que encuentre. */
