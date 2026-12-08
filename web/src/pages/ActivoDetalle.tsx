@@ -5,7 +5,7 @@ import { ArrowLeft, Pencil, Printer, Trash2, Camera, MapPin, User, Building2, Us
 import { LigarNfc } from '../components/Nfc'
 import ReportarFalla, { TIPOS_REPORTE, type TipoReporte } from '../components/ReportarFalla'
 import { PrestamoBadge } from '../components/Prestamo'
-import { DocumentosPanel } from '../components/Documentos'
+import { DocumentosPanel, ResumenVigenciasVehiculo, type Documento } from '../components/Documentos'
 import LineaTiempo from '../components/LineaTiempo'
 import UltimoEscaneo from '../components/UltimoEscaneo'
 import { TicketsActivo } from './Tickets'
@@ -60,6 +60,7 @@ export default function ActivoDetalle() {
   const [reportar, setReportar] = useState(false)
   const [nfc, setNfc] = useState(false)
   const [verFirmas, setVerFirmas] = useState(false)
+  const [docsAct, setDocsAct] = useState<Documento[] | null>(null)
   // ?docs=1 (desde "Documentos de vehículos"): baja directo a la sección de documentos
   useEffect(() => {
     if (!a || !window.location.hash.includes('docs=1')) return
@@ -209,6 +210,7 @@ export default function ActivoDetalle() {
             <div className="tarjeta flex items-start gap-3 p-4"><User size={18} className="mt-0.5 text-marca-oscuro" /><div><p className="text-xs text-stone-500">Responsable</p><p className="text-sm font-medium">{a.responsable || 'Sin responsable'}</p></div></div>
             <div className="tarjeta flex items-start gap-3 p-4"><Building2 size={18} className="mt-0.5 text-marca-oscuro" /><div><p className="text-xs text-stone-500">Empresa</p><p className="text-sm font-medium">{a.empresa}</p></div></div>
           </div>
+          {tipoEquipo(a.categoria, a.es_vehiculo) === 'vehiculo' && <ResumenVigenciasVehiculo docs={docsAct} onIr={() => document.getElementById('documentos-activo')?.scrollIntoView({ behavior: 'smooth' })} />}
 
           <section className="tarjeta p-5">
             <h2 className="mb-4 font-semibold">Datos</h2>
@@ -260,7 +262,7 @@ export default function ActivoDetalle() {
 
           {tipoEquipo(a.categoria, a.es_vehiculo) !== 'otro' && <PiezasCriticas activoId={a.id} modeloId={(a as unknown as { modelo_id: string | null }).modelo_id} empresaId={(a as unknown as { empresa_id: string }).empresa_id} />}
 
-          <div id="documentos-activo" className="scroll-mt-24"><DocumentosPanel empresaId={(a as unknown as { empresa_id: string }).empresa_id} activoId={a.id} esVehiculo={a.es_vehiculo} /></div>
+          <div id="documentos-activo" className="scroll-mt-24"><DocumentosPanel empresaId={(a as unknown as { empresa_id: string }).empresa_id} activoId={a.id} esVehiculo={a.es_vehiculo} onCambio={setDocsAct} /></div>
 
           <section className="tarjeta p-5">
             <div className="mb-4 flex items-center justify-between">

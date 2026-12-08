@@ -32,10 +32,18 @@ export default function Vigencias() {
   const [empresa, setEmpresa] = useState('')
   const [mes, setMes] = useState<number | null>(null)
   const [q, setQ] = useState('')
+  const [ambito, setAmbito] = useState<'' | 'vehiculos' | 'equipos' | 'personal' | 'inmuebles'>('')
+  const [veh, setVeh] = useState<{ ids: Set<string>; sinDocs: number }>({ ids: new Set(), sinDocs: 0 })
   const [renovar, setRenovar] = useState<Vig | null>(null)
 
   const cargar = () => { supabase.from('v_vigencias').select('*').order('fecha_vencimiento').limit(5000).then(({ data }) => setLista((data as Vig[]) ?? [])) }
   useEffect(cargar, [])
+  useEffect(() => {
+    supabase.rpc('vehiculos_documentos_faltantes').then(({ data }) => {
+      const l = (data as { activo_id: string; faltan: string[] }[]) ?? []
+      setVeh({ ids: new Set(l.map(x => x.activo_id)), sinDocs: l.filter(x => x.faltan.length > 0).length })
+    })
+  }, [])
 
   const meses = useMemo(() => {
     const hoy = new Date(); hoy.setDate(1)
@@ -43,12 +51,15 @@ export default function Vigencias() {
   }, [])
 
   if (!lista) return <Cargando />
+  const enAmbito = (v: Vig) => !ambito || (ambito === 'vehiculos' ? !!v.activo_id && veh.ids.has(v.activo_id) : ambito === 'equipos' ? !!v.activo_id && !veh.ids.has(v.activo_id)
+    : ambito === 'personal' ? !!v.empleado_id : !!v.inmueble_id)
   const dias = (v: Vig) => diasPara(v.fecha_vencimiento!)
-  const venc = lista.filter(v => dias(v) < 0)
-  const semana = lista.filter(v => { const n = dias(v); return n >= 0 && n <= 7 })
-  const mes30 = lista.filter(v => { const n = dias(v); return n >= 0 && n <= 30 })
-  const alDia = lista.filter(v => dias(v) > 30)
-  const porMes = meses.map(mm => lista.filter(v => { const [y, m] = v.fecha_vencimiento!.split('-').map(Number); return y === mm.y && m - 1 === mm.m }))
+  const base = lista.filter(v => enAmbito(v))
+  const venc = base.filter(v => dias(v) < 0)
+  const semana = base.filter(v => { const n = dias(v); return n >= 0 && n <= 7 })
+  const mes30 = base.filter(v => { const n = dias(v); return n >= 0 && n <= 30 })
+  const alDia = base.filter(v => dias(v) > 30)
+  const porMes = meses.map(mm => base.filter(v => { const [y, m] = v.fecha_vencimiento!.split('-').map(Number); return y === mm.y && m - 1 === mm.m }))
   const maxMes = Math.max(1, ...porMes.map(x => x.length))
   const empresas = [...new Map(lista.map(v => [v.empresa_id, v.empresa_corto])).entries()]
   const t = q.trim().toLowerCase()
@@ -60,6 +71,7 @@ export default function Vigencias() {
     if (filtro === 'mes' && (n < 0 || n > 30)) return false
     if (mes != null) { const [y, m] = v.fecha_vencimiento!.split('-').map(Number); if (y !== meses[mes].y || m - 1 !== meses[mes].m) return false }
     if (tipo && v.tipo !== tipo) return false
+    if (!enAmbito(v)) return false
     if (empresa && v.empresa_id !== empresa) return false
     return !t || [v.activo_codigo, v.activo_descripcion, v.marca, v.modelo, v.placa, v.numero_economico, v.empleado, v.inmueble, v.inmueble_codigo, v.numero, v.emisor].some(x => x?.toLowerCase().includes(t))
   })
@@ -75,7 +87,7 @@ export default function Vigencias() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold sm:text-3xl">Vigencias</h1>
-          <p className="mt-1 text-sm text-stone-500">Pólizas, tarjetas de circulación, verificaciones, calibraciones y licencias. Los documentos se agregan desde la ficha del activo o del empleado.</p>
+          <p className="mt-1 text-sm text-stone-500">Pólizas, revistas vehiculares, tenencias, tarjetas de circulación, verificaciones, calibraciones y licencias. Los documentos se agregan desde la ficha del activo o del empleado.</p>
         </div>
         {esAdmin && <button className="btn-sec" onClick={probarAviso} disabled={probando}><Mail size={16} />{probando ? 'Generando…' : 'Probar aviso por correo'}</button>}
       </div>
@@ -108,8 +120,21 @@ export default function Vigencias() {
         </div>
       </section>
 
+      <div className="mb-3 flex flex-wrap gap-2">
+        {([['', 'Todo'], ['vehiculos', 'Vehículos'], ['equipos', 'Otros equipos'], ['personal', 'Personal'], ['inmuebles', 'Inmuebles']] as const).map(([k, tt]) => (
+          <button key={k} onClick={() => setAmbito(k)} className={`rounded-full px-3 py-1.5 text-xs ring-1 ring-inset ${ambito === k ? 'bg-marca/15 text-marca ring-marca/40' : 'text-stone-500 ring-stone-200 hover:text-tinta'}`}>
+            {tt}{k && <span className="ml-1 tabular-nums opacity-70">{lista.filter(v => (k === 'vehiculos' ? !!v.activo_id && veh.ids.has(v.activo_id) : k === 'equipos' ? !!v.activo_id && !veh.ids.has(v.activo_id) : k === 'personal' ? !!v.empleado_id : !!v.inmueble_id)).length}</span>}
+          </button>
+        ))}
+      </div>
+      {ambito === 'vehiculos' && veh.sinDocs > 0 && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <span><b>{veh.sinDocs} vehículo(s)</b> no tienen registrada su póliza, revista, tarjeta, tenencia o factura, así que aquí no aparece su vencimiento.</span>
+          <Link to="/documentos-vehiculos" className="btn-sec !py-1.5 text-xs">Ver qué les falta</Link>
+        </div>
+      )}
       <div className="mb-5 flex flex-wrap gap-2">
-        <div className="relative min-w-0 flex-1 basis-60"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input className="campo pl-10" placeholder="Buscar activo, placa, empleado, póliza…" value={q} onChange={e => setQ(e.target.value)} /></div>
+        <div className="relative min-w-0 flex-1 basis-60"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input className="campo pl-10" placeholder="Buscar activo, No. económico, placa, empleado, póliza…" value={q} onChange={e => setQ(e.target.value)} /></div>
         <select className="campo w-auto" value={tipo} onChange={e => setTipo(e.target.value)}><option value="">Todos los documentos</option>{(Object.keys(TIPOS_DOC) as TipoDoc[]).filter(k => TIPOS_DOC[k].vence).map(k => <option key={k} value={k}>{TIPOS_DOC[k].texto}</option>)}</select>
         <select className="campo w-auto" value={empresa} onChange={e => setEmpresa(e.target.value)}><option value="">Todas las empresas</option>{empresas.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
       </div>

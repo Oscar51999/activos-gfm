@@ -267,3 +267,34 @@ export function DocumentoModal({ abierto, onCerrar, onGuardado, empresaId, activ
     </Modal>
   )
 }
+
+/** Vigencias del vehículo de un vistazo: cada documento del expediente con su estado (o "sin registrar"). */
+export function ResumenVigenciasVehiculo({ docs, onIr }: { docs: Documento[] | null; onIr?: () => void }) {
+  if (!docs) return null
+  const vig = docs.filter(d => d.vigente)
+  const tipos = [...BASICOS_VEHICULO, ...vig.map(d => d.tipo).filter(t => TIPOS_DOC[t]?.vence && !BASICOS_VEHICULO.includes(t))]
+  const filas = [...new Set(tipos)].map(t => ({ t, d: vig.filter(d => d.tipo === t).sort((a, b) => (b.fecha_vencimiento ?? '9').localeCompare(a.fecha_vencimiento ?? '9'))[0] }))
+  const malos = filas.filter(f => !f.d || (f.d.fecha_vencimiento && estadoDoc(f.d.fecha_vencimiento, f.d.avisar_dias).nivel < 2)).length
+  return (
+    <section className="tarjeta p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-semibold"><CalendarClock size={16} className="text-marca" />Vigencias del vehículo</h2>
+        <span className={`text-xs ${malos ? 'text-amber-700' : 'text-emerald-700'}`}>{malos ? `${malos} por atender` : 'Todo al día'}</span>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {filas.map(({ t, d }) => {
+          const T = TIPOS_DOC[t] ?? TIPOS_DOC.otro
+          return (
+            <button key={t} type="button" onClick={onIr} className="flex items-center gap-2 rounded-lg border border-stone-200 px-3 py-2 text-left hover:border-marca/60">
+              <T.icono size={15} className="shrink-0 text-stone-500" />
+              <span className="min-w-0 flex-1 truncate text-xs font-medium">{T.texto.replace(' (comprobante)', '')}</span>
+              {!d ? <span className="whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200">Sin registrar</span>
+                : d.fecha_vencimiento ? <VigenciaBadge fecha={d.fecha_vencimiento} avisar={d.avisar_dias} />
+                : <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200">Registrado</span>}
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
