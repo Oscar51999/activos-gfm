@@ -492,7 +492,7 @@ class App:
         etiquetas = [('estatus', 'Estatus'), ('empresa', 'Empresa'), ('responsable', 'Responsable'),
                      ('ubicacion', 'Ubicación'), ('marca', 'Marca / modelo'), ('serie', 'Serie'),
                      ('numero_economico', 'Núm. económico'), ('placa', 'Placa'), ('categoria', 'Categoría'),
-                     ('nfc', 'Sticker NFC')]
+                     ('nfc', 'Sticker NFC'), ('celular', 'Lo abre un celular / iPhone')]
         for i, (k, t) in enumerate(etiquetas):
             r, c = divmod(i, 2)
             cel = tk.Frame(self.grid, bg='white')
@@ -674,7 +674,7 @@ class App:
         self.root.after(150, self.procesar)
 
     # ── Leer
-    def mostrar_ficha(self, uid, activo, origen):
+    def mostrar_ficha(self, uid, activo, origen, qr_sticker=None):
         self.ultimo_activo = activo
         self.nb.select(self.tab_leer) if self.pestana != 'escribir' else None
         if not activo:
@@ -683,6 +683,7 @@ class App:
             for v in self.campos.values():
                 v.config(text='—')
             self.campos['nfc'].config(text=uid)
+            self.campos['celular'].config(text='Sí (tiene un enlace grabado)' if qr_sticker else 'No: el sticker está vacío', fg=TEXTO)
             self.b_ficha.config(state='disabled')
             self.b_regrabar.config(state='disabled')
             return
@@ -694,8 +695,14 @@ class App:
         if activo.get('responsable'):
             val['responsable'] = activo['responsable'] + (f' · {activo["responsable_puesto"]}' if activo.get('responsable_puesto') else '')
         val['nfc'] = uid
+        if not qr_sticker:
+            val['celular'] = 'NO: el sticker no tiene el enlace grabado. Pulsa "Volver a grabar este sticker".'
+        elif qr_sticker == activo.get('qr'):
+            val['celular'] = 'Sí: el enlace está grabado y abre esta ficha.'
+        else:
+            val['celular'] = 'NO: tiene grabado el enlace de OTRO activo. Pulsa "Volver a grabar este sticker".'
         for k, v in self.campos.items():
-            v.config(text=str(val.get(k) or '—'))
+            v.config(text=str(val.get(k) or '—'), fg=('#C0392B' if k == 'celular' and val['celular'].startswith('NO') else '#0E8A5F' if k == 'celular' else TEXTO))
         self.b_ficha.config(state='normal')
         self.b_regrabar.config(state='normal' if activo.get('qr') else 'disabled')
 
@@ -894,15 +901,15 @@ class App:
         self.reg(f'• Leído {uid}')
         self.teclear(uid)
         if self.sesion.activa:
+            qr = ndef_qr(con)
             try:
                 a = self.sesion.activo_por_uid(uid)
                 origen = 'Ligado en el ERP.'
                 if not a:
-                    qr = ndef_qr(con)
                     if qr:
                         a = self.sesion.activo_por_qr(qr)
                         origen = 'Encontrado por el enlace grabado en el sticker (este número aún no está ligado en el ERP).'
-                self.q.put(('ficha', (uid, a, origen if a else None)))
+                self.q.put(('ficha', (uid, a, origen if a else None, qr)))
             except ErrorERP as e:
                 self.q.put(('ficha', (uid, None, str(e))))
         else:
