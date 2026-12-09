@@ -637,6 +637,13 @@ class App:
 
     def procesar(self):
         try:
+            self._procesar()
+        except Exception:
+            anotar_error()
+        self.root.after(150, self.procesar)
+
+    def _procesar(self):
+        try:
             self.enfocado = self.root.focus_get() is not None
         except Exception:
             self.enfocado = True
@@ -671,7 +678,6 @@ class App:
             self.escribir('No aparece el lector. Revisando Windows…', 'info')
             self.nb.select(self.tab_diag)
             self.diagnostico()
-        self.root.after(150, self.procesar)
 
     # ── Leer
     def mostrar_ficha(self, uid, activo, origen, qr_sticker=None):
@@ -950,6 +956,7 @@ class App:
                     ultimo = uid
                     self.atender(con, uid)
             except Exception as e:
+                anotar_error()
                 self.reg(f'✗ {e}', 'mal')
             finally:
                 try:
@@ -959,8 +966,18 @@ class App:
             time.sleep(0.3)
 
 
+def anotar_error():
+    import traceback
+    try:
+        with open(os.path.join(AQUI, 'errores.log'), 'a', encoding='utf-8') as f:
+            f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + traceback.format_exc() + '\n')
+    except Exception:
+        pass
+
+
 def main():
     root = tk.Tk()
+    root.report_callback_exception = lambda *a: anotar_error()
     App(root)
     root.mainloop()
 
