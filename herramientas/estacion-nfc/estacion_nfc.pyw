@@ -369,9 +369,23 @@ class Sesion:
         r = self.pedir('GET', '/rest/v1/activos?select=id,nfc_grabado_at&id=in.(' + ','.join(ids) + ')')
         return {x['id']: x['nfc_grabado_at'] for x in r}
 
-    def buscar(self, texto, solo_pendientes):
+    def catalogos(self):
+        """Empresas y empleados activos para los filtros."""
+        emp = self.pedir('GET', '/rest/v1/empresas?select=id,nombre,nombre_corto&order=nombre')
+        emp = [e for e in emp if 'grupo empresarial firme' not in (e.get('nombre') or '').lower()]
+        gente = self.pedir('GET', '/rest/v1/empleados?select=id,nombres,apellidos,empresa_id,puesto'
+                                  '&activo=eq.true&order=nombres&limit=5000')
+        return emp, gente
+
+    def buscar(self, texto, solo_pendientes, empresa_id=None, empleado_id=None):
         t = ''.join(ch for ch in texto.strip() if ch not in ',()*"\\')
-        q = f'/rest/v1/v_activos?select={CAMPOS}&estatus=neq.baja&order=codigo&limit=150'
+        q = f'/rest/v1/v_activos?select={CAMPOS}&estatus=neq.baja&order=codigo&limit=500'
+        if empresa_id:
+            q += f'&empresa_id=eq.{empresa_id}'
+        if empleado_id == 'NINGUNO':
+            q += '&responsable_id=is.null'
+        elif empleado_id:
+            q += f'&responsable_id=eq.{empleado_id}'
         if t:
             pat = urllib.parse.quote(f'*{t}*')
             q += ('&or=(' + ','.join(f'{c}.ilike.{pat}' for c in
@@ -544,7 +558,23 @@ class App:
         tk.Checkbutton(bus, text='Solo sin sticker grabado', variable=self.solo_pend, bg=FONDO, font=('Segoe UI', 9),
                        command=self.buscar).pack(side='left')
         tk.Label(f, text='Busca por código, número económico, descripción, serie, placa o responsable.', bg=FONDO,
-                 fg=GRIS, font=('Segoe UI', 8)).pack(anchor='w', padx=2, pady=(2, 6))
+                 fg=GRIS, font=('Segoe UI', 8)).pack(anchor='w', padx=2, pady=(2, 4))
+        fil = tk.Frame(f, bg=FONDO)
+        fil.pack(fill='x', pady=(0, 6))
+        tk.Label(fil, text='Empresa', bg=FONDO, fg=TEXTO, font=('Segoe UI', 9)).pack(side='left')
+        self.c_empresa = ttk.Combobox(fil, state='readonly', width=24, values=['Todas'])
+        self.c_empresa.set('Todas')
+        self.c_empresa.pack(side='left', padx=(4, 14))
+        self.c_empresa.bind('<<ComboboxSelected>>', self.cambio_empresa)
+        tk.Label(fil, text='Empleado', bg=FONDO, fg=TEXTO, font=('Segoe UI', 9)).pack(side='left')
+        self.c_empleado = ttk.Combobox(fil, width=28, values=['Todos'])
+        self.c_empleado.set('Todos')
+        self.c_empleado.pack(side='left', padx=4, fill='x', expand=True)
+        self.c_empleado.bind('<<ComboboxSelected>>', lambda _e: self.buscar())
+        self.c_empleado.bind('<KeyRelease>', self.teclea_empleado)
+        self.c_empleado.bind('<Return>', lambda _e: self.buscar())
+        ttk.Button(fil, text='Quitar filtros', command=self.quitar_filtros).pack(side='left', padx=(8, 0))
+        self.empresas, self.empleados = {}, []
         marco = tk.Frame(f, bg=FONDO)
         marco.pack(fill='both', expand=True)
         cols = ('codigo', 'descripcion', 'empresa', 'responsable', 'nfc')
@@ -676,7 +706,10 @@ class App:
                     self.llenar_tabla(dato)
                 elif tipo == 'grabado':
                     self.marcar_grabado(*dato)
+                elif tipo == 'catalogos':
+                    self.poner_catalogos(dato)
                 elif tipo == 'sesion':
+                    self.cargar_catalogos()
                     self.pintar_sesion()
                     self.escribir(f'✓ Sesión iniciada en el ERP: {self.sesion.nombre or ""}', 'ok')
                     if self.pestana == 'escribir':
@@ -741,15 +774,71 @@ class App:
         self.nb.select(self.tab_escr)
 
     # ── Escribir
+    # ── filtros empresa / empleado
+    def cargar_catalogos(self):
+        def tarea():
+            try:
+                self.q.put(('catalogos', self.sesion.catalogos()))
+            except ErrorERP as e:
+                self.reg(f'✗ No se cargaron empresas/empleados: {e}', 'mal')
+        threading.Thread(target=tarea, daemon=True).start()
+
+    def poner_catalogos(self, datos):
+        emp, gente = datos
+        self.empresas = {(e.get('nombre') or e.get('nombre_corto')): e['id'] for e in emp}
+        self.c_empresa['values'] = ['Todas'] + list(self.empresas)
+        self.empleados = [(' '.join(x for x in (g.get('nombres'), g.get('apellidos')) if x).strip()
+                           + (f' · {g["puesto"]}' if g.get('puesto') else ''), g['id'], g.get('empresa_id')) for g in gente]
+        self.lista_empleados()
+
+    def lista_empleados(self, texto=''):
+        emp_id = self.empresas.get(self.c_empresa.get())
+        t = texto.lower().strip()
+        nombres = [n for n, _i, e in self.empleados if (not emp_id or e == emp_id) and (not t or t in n.lower())]
+        self.c_empleado['values'] = ['Todos', '(Sin responsable)'] + nombres[:400]
+
+    def cambio_empresa(self, _e=None):
+        self.c_empleado.set('Todos')
+        self.lista_empleados()
+        self.buscar()
+
+    def teclea_empleado(self, e):
+        if e.keysym in ('Return', 'Up', 'Down', 'Escape', 'Tab'):
+            return
+        self.lista_empleados(self.c_empleado.get())
+
+    def quitar_filtros(self):
+        self.c_empresa.set('Todas')
+        self.c_empleado.set('Todos')
+        self.e_buscar.delete(0, 'end')
+        self.lista_empleados()
+        self.buscar()
+
+    def filtro_empleado(self):
+        v = self.c_empleado.get().strip()
+        if v in ('', 'Todos'):
+            return None
+        if v == '(Sin responsable)':
+            return 'NINGUNO'
+        for n, i, _e in self.empleados:
+            if n == v:
+                return i
+        return False  # texto escrito que no coincide con nadie
+
     def buscar(self):
         if not self.sesion.activa:
             self.objetivo_lbl.config(text='Inicia sesión arriba con tu usuario del ERP para ver los activos.', fg='#B45309')
             return
         texto, pend = self.e_buscar.get(), self.solo_pend.get()
+        empresa_id = self.empresas.get(self.c_empresa.get())
+        empleado_id = self.filtro_empleado()
+        if empleado_id is False:
+            self.objetivo_lbl.config(text='Elige el empleado de la lista (escribe parte de su nombre y selecciónalo).', fg='#B45309')
+            return
 
         def tarea():
             try:
-                self.q.put(('filas', self.sesion.buscar(texto, pend)))
+                self.q.put(('filas', self.sesion.buscar(texto, pend, empresa_id, empleado_id)))
             except ErrorERP as e:
                 self.q.put(('objetivo_msg', (str(e), '#C0392B')))
         threading.Thread(target=tarea, daemon=True).start()
@@ -767,7 +856,7 @@ class App:
             self.objetivo_lbl.config(text='No hay activos con esa búsqueda.', fg=GRIS)
         elif not self.objetivo or self.objetivo['id'] not in self.filas:
             self.objetivo = None
-            self.objetivo_lbl.config(text=f'{len(filas)} activos. Elige uno de la lista.', fg=GRIS)
+            self.objetivo_lbl.config(text=f'{len(filas)} activo(s){" (se muestran los primeros 500; usa los filtros)" if len(filas) >= 500 else ""}. Elige uno de la lista.', fg=GRIS)
 
     def elegir(self, _e=None):
         sel = self.tabla.selection()
@@ -965,9 +1054,17 @@ class App:
             con = lista[0].createConnection()
             try:
                 con.connect()
-            except Exception:
+            except NoCardException:
                 ultimo = None
                 time.sleep(0.25)
+                continue
+            except Exception as e:
+                ultimo = None
+                m = f'{type(e).__name__}: {e}'
+                if m != error_prev:
+                    error_prev = m
+                    self.reg(f'✗ El lector no pudo abrir el sticker: {m}', 'mal')
+                time.sleep(0.5)
                 continue
             try:
                 uid = uid_de(con)
