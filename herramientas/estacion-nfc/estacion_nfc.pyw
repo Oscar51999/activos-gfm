@@ -71,7 +71,7 @@ def ndef_url(url):
 def grabar(con, url):
     cc = leer_paginas(con, 3)[:4]
     if cc[0] != 0xE1:
-        raise IOError('el sticker no es NTAG/NFC Forum (usa NTAG213/215/216)')
+        raise IOError('el sticker no es NTAG (parece MIFARE Classic): no se le puede grabar el enlace; usa NTAG213/215/216')
     datos = ndef_url(url)
     if len(datos) > cc[2] * 8:
         raise IOError(f'no cabe: ocupa {len(datos)} bytes y el sticker tiene {cc[2] * 8}')
@@ -209,6 +209,20 @@ def formas_nfc(uid):
             d = str(int(h, 16))
             out += [d, d.rjust(10, '0')]
     return list(dict.fromkeys(out))
+
+
+def tipo_de(con):
+    """Tipo de chip según el ATR del lector PC/SC: ('NTAG / Ultralight', True) o ('MIFARE Classic 1K', False)."""
+    try:
+        atr = con.getATR()
+        if len(atr) >= 15 and atr[0] == 0x3B and atr[5] == 0x4F:
+            nombre = {(0, 1): 'MIFARE Classic 1K', (0, 2): 'MIFARE Classic 4K', (0, 3): 'NTAG / Ultralight',
+                      (0, 0x26): 'MIFARE Mini', (0, 0x3A): 'Ultralight C'}.get((atr[13], atr[14]))
+            if nombre:
+                return nombre, 'Classic' not in nombre and 'Mini' not in nombre
+        return 'desconocido (' + ' '.join(f'{b:02X}' for b in atr) + ')', None
+    except Exception:
+        return 'desconocido', None
 
 
 def ndef_qr(con):
@@ -689,7 +703,7 @@ class App:
             for v in self.campos.values():
                 v.config(text='—')
             self.campos['nfc'].config(text=uid)
-            self.campos['celular'].config(text='Sí (tiene un enlace grabado)' if qr_sticker else 'No: el sticker está vacío', fg=TEXTO)
+            self.campos['celular'].config(text=('NO: sticker MIFARE Classic, el iPhone no lo lee' if qr_sticker == 'CLASSIC' else 'Sí (tiene un enlace grabado)' if qr_sticker else 'No: el sticker está vacío'), fg=TEXTO)
             self.b_ficha.config(state='disabled')
             self.b_regrabar.config(state='disabled')
             return
@@ -701,7 +715,9 @@ class App:
         if activo.get('responsable'):
             val['responsable'] = activo['responsable'] + (f' · {activo["responsable_puesto"]}' if activo.get('responsable_puesto') else '')
         val['nfc'] = uid
-        if not qr_sticker:
+        if qr_sticker == 'CLASSIC':
+            val['celular'] = 'NO: este sticker es MIFARE Classic y el iPhone no lo lee. Usa stickers NTAG213/215.'
+        elif not qr_sticker:
             val['celular'] = 'NO: el sticker no tiene el enlace grabado. Pulsa "Volver a grabar este sticker".'
         elif qr_sticker == activo.get('qr'):
             val['celular'] = 'Sí: el enlace está grabado y abre esta ficha.'
@@ -891,7 +907,7 @@ class App:
             return
         # 2) Enlace copiado desde el ERP ("Ligar NFC" en el activo, o Copiar en Etiquetas NFC)
         url, _ = self.pendiente()
-        if url:
+        if url and not self.enfocado:
             try:
                 grabar(con, url)
                 self.ya_grabado = url
@@ -900,11 +916,12 @@ class App:
                 if self.enfocado:
                     self.reg('  (vuelve al navegador para que el ERP lo ligue: acércalo otra vez con el cursor en el campo)', 'info')
                 self.teclear(uid + '#G')
+                return
             except Exception as e:
                 self.reg(f'✗ No se pudo grabar {uid}: {e}', 'mal')
-            return
         # 3) Leer
-        self.reg(f'• Leído {uid}')
+        tipo, sirve_iphone = tipo_de(con)
+        self.reg(f'• Leído {uid}  · sticker {tipo}' + ('  (el iPhone NO lee este tipo)' if sirve_iphone is False else ''))
         self.teclear(uid)
         if self.sesion.activa:
             qr = ndef_qr(con)
@@ -915,6 +932,8 @@ class App:
                     if qr:
                         a = self.sesion.activo_por_qr(qr)
                         origen = 'Encontrado por el enlace grabado en el sticker (este número aún no está ligado en el ERP).'
+                if sirve_iphone is False:
+                    qr = 'CLASSIC'
                 self.q.put(('ficha', (uid, a, origen if a else None, qr)))
             except ErrorERP as e:
                 self.q.put(('ficha', (uid, None, str(e))))
