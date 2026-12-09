@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Nfc, Smartphone, Trash2, Link2, CheckCircle2, Copy } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
-import { formasNfc, normalNfc, hayNfcCelular, leerConCelular, grabarEnlace, grabarDatos } from '../lib/nfc'
+import { formasNfc, normalNfc, hayNfcCelular, leerConCelular, grabarEnlace, grabarDatos, vieneGrabado } from '../lib/nfc'
 import { urlQR } from '../lib/qr'
 import { Aviso } from './ui'
 
@@ -61,13 +61,14 @@ export async function activoPorNfc(t: string) {
 }
 
 /** Asigna un sticker a un activo. Regresa un mensaje de error o null si quedó. */
-export async function ligarNfc(activoId: string, lectura: string): Promise<{ error: string | null; uid?: string; otro?: { id: string; codigo: string } }> {
+export async function ligarNfc(activoId: string, lectura: string): Promise<{ error: string | null; uid?: string; otro?: { id: string; codigo: string }; grabado?: boolean }> {
   const uid = normalNfc(lectura)
   if (uid.length < 6) return { error: 'Eso no parece el número de un sticker NFC. Acerca el sticker al lector otra vez.' }
   const ya = await activoPorNfc(uid)
   if (ya && ya.id !== activoId) return { error: `Ese sticker ya está ligado a ${ya.codigo} · ${ya.descripcion}.`, otro: ya }
-  const { error } = await supabase.from('activos').update({ nfc_uid: uid }).eq('id', activoId)
-  return error ? { error: mensajeError(error) } : { error: null, uid }
+  const grabado = vieneGrabado(lectura)
+  const { error } = await supabase.from('activos').update(grabado ? { nfc_uid: uid, nfc_grabado_at: new Date().toISOString() } : { nfc_uid: uid }).eq('id', activoId)
+  return error ? { error: mensajeError(error) } : { error: null, uid, grabado }
 }
 
 /** Panel para ligar / cambiar / quitar el sticker NFC de un activo. */
@@ -197,7 +198,8 @@ export function GrabarDatosNfc({ activo, onGrabado }: { activo: ParaGrabar; onGr
       {msg && <p className={`text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.t}</p>}
       <p className="text-[11px] leading-relaxed text-stone-400">
         Con <b>NFC Tools</b>: Escribir → Agregar un registro → <b>URL/URI</b> → pega el enlace → (opcional) Agregar un registro → <b>Texto</b> → pega el texto → Escribir → acerca el sticker.
-        Para ligarlo: en NFC Tools toca Leer, copia el <b>Número de serie</b> y pégalo en el campo de arriba.
+        Para ligarlo: en NFC Tools toca Leer, copia el <b>Número de serie</b> y pégalo en el campo de arriba.<br />
+        Con el <b>lector USB de la PC</b> y la <b>Estación NFC</b> abierta: toca <b>Copiar</b> en el enlace y acerca el sticker; se graba, se liga y pasa al siguiente.
       </p>
     </div>
   )

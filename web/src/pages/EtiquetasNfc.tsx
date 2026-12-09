@@ -87,9 +87,10 @@ export default function EtiquetasNfc() {
       return
     }
     const cambio = a.nfc_uid !== r.uid
-    setMsg({ ok: true, t: `${a.codigo} quedó con el sticker ${r.uid}. ${cambio || !a.nfc_grabado_at ? 'Ahora graba sus datos abajo.' : ''}` })
+    setMsg({ ok: true, t: r.grabado ? `${a.codigo} quedó con el sticker ${r.uid}, ya grabado con su enlace.` : `${a.codigo} quedó con el sticker ${r.uid}. ${cambio || !a.nfc_grabado_at ? 'Ahora graba sus datos abajo.' : ''}` })
     setHechos(h => [{ id: a.id, codigo: a.codigo, uid: r.uid! }, ...h])
-    setLista(l => l!.map(x => x.id === a.id ? { ...x, nfc_uid: r.uid!, nfc_grabado_at: cambio ? null : x.nfc_grabado_at } : x))
+    setLista(l => l!.map(x => x.id === a.id ? { ...x, nfc_uid: r.uid!, nfc_grabado_at: r.grabado ? new Date().toISOString() : cambio ? null : x.nfc_grabado_at } : x))
+    if (r.grabado) siguiente(a.id)
   }
 
   async function deshacer(h: Hecho) {

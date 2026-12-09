@@ -1,7 +1,9 @@
 /** Etiquetas NFC (stickers): el lector USB/Bluetooth "teclea" el número del chip; en Android, Chrome lo lee con el celular. */
 
 /** Quita separadores y deja mayúsculas: "04:a2:b3…" → "04A2B3…". */
-export const normalNfc = (t: string) => t.replace(/[^0-9a-z]/gi, '').toUpperCase()
+export const normalNfc = (t: string) => t.replace(/#G\s*$/i, '').replace(/[^0-9a-z]/gi, '').toUpperCase()
+/** La estación NFC de la PC manda "UID#G" cuando además grabó el enlace en el sticker. */
+export const vieneGrabado = (t: string) => /#G\s*$/i.test(t)
 
 /** ¿El texto parece el número de un chip NFC? (4, 7 o 10 bytes en hexadecimal, o el decimal que mandan algunos lectores) */
 export function pareceNfc(t: string) {

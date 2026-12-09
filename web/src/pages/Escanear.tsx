@@ -42,7 +42,7 @@ export default function Escanear() {
       if (data) { registrarEscaneo({ activo: data.id, origen }); mostrar(data.id) } else nav(`/q/${qr}`)
       return
     }
-    const t = valor.replace(/[,()"]/g, '').trim().toUpperCase()
+    const t = valor.replace(/#G\s*$/i, '').replace(/[,()"]/g, '').trim().toUpperCase()
     if (!t) return
     const nfc = await activoPorNfc(t)
     if (nfc) { registrarEscaneo({ activo: nfc.id, origen }); mostrar(nfc.id); return }
