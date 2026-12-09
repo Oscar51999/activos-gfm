@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { ArrowLeft, Pencil, Printer, Trash2, Camera, MapPin, User, Building2, UserPlus, Undo2, ArrowLeftRight, Siren, Archive, Car, CalendarClock, ShieldCheck, Nfc, Route, Images, Star, PenLine, FileText } from 'lucide-react'
-import { LigarNfc } from '../components/Nfc'
+import { LigarNfc, prepararEstacion, soltarEstacion } from '../components/Nfc'
 import ReportarFalla, { TIPOS_REPORTE, type TipoReporte } from '../components/ReportarFalla'
 import { PrestamoBadge } from '../components/Prestamo'
 import { DocumentosPanel, ResumenVigenciasVehiculo, type Documento } from '../components/Documentos'
@@ -61,6 +61,7 @@ export default function ActivoDetalle() {
   const [error, setError] = useState('')
   const [reportar, setReportar] = useState(false)
   const [nfc, setNfc] = useState(false)
+  const [estacion, setEstacion] = useState<'lista' | 'grabado' | null>(null)
   const [verFirmas, setVerFirmas] = useState(false)
   const [docsAct, setDocsAct] = useState<Documento[] | null>(null)
   // ?docs=1 (desde "Documentos de vehículos"): baja directo a la sección de documentos
@@ -163,7 +164,7 @@ export default function ActivoDetalle() {
           <button className="btn-sec" onClick={() => setReportar(true)}><Siren size={16} />Reportar problema</button>
           <Link className="btn-sec" to={`/etiquetas?ids=${a.id}`}><Printer size={16} />Etiqueta</Link>
           <button className="btn-sec" onClick={() => setVerFirmas(true)}><PenLine size={16} />Firmas{(() => { const u = resg.find(x => x.movimientos && !x.movimientos.cancelado); const e = u && estadoFirmas.get(u.movimiento_id); return e ? <span className={`ml-1 size-2 rounded-full ${e.firma_entrega_ok && e.firma_recibe_ok ? 'bg-emerald-500' : 'bg-amber-500'}`} /> : null })()}</button>
-          {puedeEditar && <button className="btn-sec" onClick={() => setNfc(true)}><Nfc size={16} />{a.nfc_uid ? 'Sticker NFC' : 'Ligar NFC'}</button>}
+          {puedeEditar && <button className="btn-sec" onClick={() => { const q = (a as unknown as { qr?: string | null }).qr; setEstacion(q && prepararEstacion(urlQR(q)) ? 'lista' : null); setNfc(true) }}><Nfc size={16} />{a.nfc_uid ? 'Sticker NFC' : 'Ligar NFC'}</button>}
           {puedeEditar && a.estatus !== 'asignado' && a.estatus !== 'baja' && <Link className="btn-sec" to={`/traspasos?activo=${a.id}`}><Building2 size={16} />Otra empresa</Link>}
           {a.reservable && a.estatus !== 'baja' && <Link className="btn-sec" to={`/reservas?activo=${a.id}`}><CalendarClock size={16} />Reservar</Link>}
           {a.es_vehiculo && a.estatus !== 'baja' && <Link className="btn-sec" to={`/checklist-vehicular?activo=${a.id}`}><Car size={16} />Checklist</Link>}
@@ -198,8 +199,8 @@ export default function ActivoDetalle() {
           </ul>)}
         <p className="mt-3 text-[11px] text-stone-400">Verde = firmó. En el documento puedes firmar en pantalla, mandar el enlace para firmar desde el celular o subir la carta firmada en papel.</p>
       </Modal>}
-      {nfc && <Modal abierto titulo={`Sticker NFC · ${a.codigo}`} onCerrar={() => setNfc(false)} ancho="max-w-lg">
-        <LigarNfc activo={a} onCambio={uid => setA({ ...a, nfc_uid: uid })} />
+      {nfc && <Modal abierto titulo={`Sticker NFC · ${a.codigo}`} onCerrar={() => { if (estacion === 'lista') soltarEstacion(); setEstacion(null); setNfc(false) }} ancho="max-w-lg">
+        <LigarNfc activo={a} estacion={estacion === 'lista'} onCambio={(uid, grabado) => { if (grabado) setEstacion('grabado'); setA({ ...a, nfc_uid: uid, ...(grabado ? { nfc_grabado_at: new Date().toISOString() } : {}) }) }} />
       </Modal>}
       <Modal abierto={reportar} onCerrar={() => { setReportar(false); cargarExtras() }} titulo={`Reportar problema · ${a.codigo}`}>
         <ReportarFalla qr={(a as unknown as { qr: string }).qr} nombreInicial={perfilRep?.nombre ?? ''} onListo={() => cargarExtras()} />

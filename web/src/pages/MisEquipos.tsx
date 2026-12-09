@@ -20,7 +20,7 @@ const hora = (s: string) => new Date(s).toLocaleString('es-MX', { weekday: 'shor
 
 /** Portal del empleado: su equipo, sus resguardos por firmar, reportar fallas y pedir equipo. Lo ve cualquier usuario ligado a un empleado. */
 export default function MisEquipos() {
-  const { perfil } = useAuth()
+  const { perfil, puedeEditar } = useAuth()
   const [sp] = useSearchParams()
   const [mios, setMios] = useState<Mio[] | null>(null)
   const [firmar, setFirmar] = useState<PorFirmar[]>([])
@@ -83,11 +83,15 @@ export default function MisEquipos() {
             {mios.map(a => {
               const gar = a.garantia_hasta ? Math.round((new Date(a.garantia_hasta + 'T12:00').getTime() - Date.now()) / 864e5) : null
               return (
-                <article key={a.id} className="tarjeta overflow-hidden">
-                  <FotoActivo foto={a.foto_principal} fotoModelo={a.modelo_foto} categoria={a.categoria} className="aspect-[16/9] w-full" icono={36} />
+                <article key={a.id} className={`tarjeta overflow-hidden ${puedeEditar ? 'transition hover:ring-2 hover:ring-marca/40' : ''}`}>
+                  {puedeEditar
+                    ? <Link to={`/activos/${a.id}`} title="Ver la ficha completa"><FotoActivo foto={a.foto_principal} fotoModelo={a.modelo_foto} categoria={a.categoria} className="aspect-[16/9] w-full" icono={36} /></Link>
+                    : <FotoActivo foto={a.foto_principal} fotoModelo={a.modelo_foto} categoria={a.categoria} className="aspect-[16/9] w-full" icono={36} />}
                   <div className="space-y-1 p-4">
                     <p className="flex items-center justify-between gap-2"><span className="font-mono text-xs text-stone-500">{a.codigo}</span><span className={`rounded-full px-2 py-0.5 text-[11px] ring-1 ring-inset ${ESTATUS[a.estatus]?.clase ?? ''}`}>{ESTATUS[a.estatus]?.texto ?? a.estatus}</span></p>
-                    <p className="font-medium">{a.descripcion}</p>
+                    {puedeEditar
+                      ? <Link to={`/activos/${a.id}`} className="block font-medium hover:text-marca hover:underline">{a.descripcion}</Link>
+                      : <p className="font-medium">{a.descripcion}</p>}
                     <p className="text-xs text-stone-500">{[a.marca, a.modelo, a.serie && `Serie ${a.serie}`].filter(Boolean).join(' · ')}</p>
                     <p className="text-xs text-stone-500">{[a.empresa, a.ubicacion, a.desde && `desde ${fecha(a.desde)}`].filter(Boolean).join(' · ')}</p>
                     {gar != null && <p className={`flex items-center gap-1 text-xs ${gar < 0 ? 'text-stone-400' : gar <= 30 ? 'text-amber-700' : 'text-emerald-700'}`}><ShieldCheck size={12} />{gar < 0 ? 'Garantía vencida' : `Garantía hasta ${fecha(a.garantia_hasta)}`}</p>}

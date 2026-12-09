@@ -27,6 +27,27 @@ export function BotonNfcCelular({ onLeer, texto = 'Leer NFC con el celular', cla
   )
 }
 
+const esCelular = () => typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+
+/**
+ * Estación NFC de la PC: al copiar el enlace del activo, el siguiente sticker que se acerque al lector USB
+ * se graba con ese enlace y se liga solo (la Estación manda "número#G"). Hay que llamarlo dentro del clic.
+ * Regresa true si quedó listo para grabar.
+ */
+export function prepararEstacion(url: string): boolean {
+  if (esCelular()) return false
+  try { void navigator.clipboard.writeText(url).catch(() => copiarConTextarea(url)); return true }
+  catch { return copiarConTextarea(url) }
+}
+function copiarConTextarea(t: string) {
+  const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'
+  document.body.appendChild(ta); ta.select()
+  let ok = false; try { ok = document.execCommand('copy') } catch { /* */ }
+  ta.remove(); return ok
+}
+/** Al cerrar sin grabar: suelta el enlace para que no se grabe en otro sticker por error. */
+export function soltarEstacion() { if (!esCelular()) { try { void navigator.clipboard.writeText(' ').catch(() => copiarConTextarea(' ')) } catch { /* */ } } }
+
 export const esIphone = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent)
 
 /** Enlace del activo para grabarlo en el sticker con una app (p. ej. NFC Tools en iPhone). */
@@ -72,7 +93,7 @@ export async function ligarNfc(activoId: string, lectura: string): Promise<{ err
 }
 
 /** Panel para ligar / cambiar / quitar el sticker NFC de un activo. */
-export function LigarNfc({ activo, onCambio }: { activo: { id: string; codigo: string; qr?: string | null; nfc_uid?: string | null }; onCambio: (uid: string | null) => void }) {
+export function LigarNfc({ activo, onCambio, estacion = false }: { activo: { id: string; codigo: string; qr?: string | null; nfc_uid?: string | null }; onCambio: (uid: string | null, grabado?: boolean) => void; estacion?: boolean }) {
   const [texto, setTexto] = useState('')
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'error' | 'info'; t: string; otro?: { id: string; codigo: string } } | null>(null)
   const [grabando, setGrabando] = useState(false)
@@ -84,7 +105,7 @@ export function LigarNfc({ activo, onCambio }: { activo: { id: string; codigo: s
     const r = await ligarNfc(activo.id, valor)
     setTexto('')
     if (r.error) { setMsg({ tipo: 'error', t: r.error, otro: r.otro }); return }
-    setMsg({ tipo: 'ok', t: `Sticker ${r.uid} ligado a ${activo.codigo}.` }); onCambio(r.uid!)
+    setMsg({ tipo: 'ok', t: r.grabado ? `Listo: el sticker ${r.uid} quedó grabado con la ficha de ${activo.codigo} y ligado. Cualquier celular que lo toque abre este activo.` : `Sticker ${r.uid} ligado a ${activo.codigo}.` }); onCambio(r.uid!, r.grabado)
   }
   async function quitar() {
     const { error } = await supabase.from('activos').update({ nfc_uid: null }).eq('id', activo.id)
@@ -109,6 +130,10 @@ export function LigarNfc({ activo, onCambio }: { activo: { id: string; codigo: s
         </div>
         {activo.nfc_uid && <button type="button" className="btn-sec !px-3 !py-1.5 text-xs hover:!text-red-700" onClick={quitar}><Trash2 size={14} />Quitar</button>}
       </div>
+      {estacion && !msg && <div className="flex items-start gap-3 rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800">
+        <Nfc size={20} className="mt-0.5 shrink-0 animate-pulse" />
+        <p><b>Pon el sticker en el lector USB.</b> Se le graba la información de {activo.codigo} y queda ligado. (Necesitas la Estación NFC abierta en esta PC.)</p>
+      </div>}
       <form onSubmit={e => { e.preventDefault(); ligar(texto) }} className="space-y-2">
         <label className="block text-sm font-medium">Con el lector USB: deja el cursor aquí y acerca el sticker</label>
         <div className="flex gap-2">
