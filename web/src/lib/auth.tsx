@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { Session } from '@supabase/supabase-js'
 import { supabase, type Rol } from './supabase'
 import { aplicarApariencia, aplicarTema, temaGuardado, type Apariencia, type Tema } from './tema'
+import { modulosDe, rutaPermitida } from './areas'
 
 export type Perfil = {
   id: string
@@ -19,6 +20,8 @@ export type Perfil = {
   es_super?: boolean
   empleado_id?: string | null
   compras?: string[] | null
+  area?: string | null
+  modulos?: string[] | null
 }
 
 /** URL pública de la foto de perfil. */
@@ -42,6 +45,10 @@ type Ctx = {
   setApariencia: (a: Apariencia) => void
   recargarPerfil: () => Promise<void>
   salir: () => Promise<void>
+  /** Módulos que su área le deja ver (null = todos) */
+  modulos: Set<string> | null
+  /** ¿Su área le deja abrir esta ruta? */
+  puedeVer: (ruta: string) => boolean
 }
 
 const AuthCtx = createContext<Ctx | null>(null)
@@ -58,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function cargarPerfil(uid: string | undefined) {
     if (!uid) { setPerfil(null); return }
     const { data } = await supabase.from('perfiles')
-      .select('id,nombre,email,rol,activo,todas_empresas,usuario,foto_path,telefono,puesto,preferencias,es_super,empleado_id,compras').eq('id', uid).maybeSingle()
+      .select('id,nombre,email,rol,activo,todas_empresas,usuario,foto_path,telefono,puesto,preferencias,es_super,empleado_id,compras,area,modulos').eq('id', uid).maybeSingle()
     const p = (data as Perfil) ?? null
     setPerfil(p)
     // El tema elegido en el perfil sigue a la persona en cualquier equipo
@@ -87,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const activo = !!perfil?.activo
   ponerUsuario(activo && perfil ? { id: perfil.id, nombre: perfil.nombre, rol: perfil.rol } : null)
+  const mods = modulosDe(perfil?.area, perfil?.modulos, activo && perfil!.rol === 'admin')
   const value: Ctx = {
     session, perfil, cargando,
     puedeEditar: activo && (perfil!.rol === 'admin' || perfil!.rol === 'supervisor'),
@@ -97,6 +105,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     puedeResguardar: activo && perfil!.rol !== 'consulta' && perfil!.rol !== 'captura',
     puedeCapturar: activo && perfil!.rol !== 'consulta',
     recargarPerfil: () => cargarPerfil(session?.user.id),
+    modulos: mods,
+    puedeVer: (r: string) => rutaPermitida(r, mods),
     salir: async () => { await supabase.auth.signOut(); setPerfil(null); navigator.serviceWorker?.controller?.postMessage('borrar-datos') },
   }
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>

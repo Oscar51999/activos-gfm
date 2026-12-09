@@ -241,8 +241,19 @@ function useReflejo() {
   }, [])
 }
 
+function SinAcceso() {
+  return (
+    <div className="tarjeta mx-auto max-w-md p-8 text-center">
+      <ShieldAlert size={32} className="mx-auto mb-3 text-marca" />
+      <h1 className="text-lg font-semibold">Tu área no tiene acceso a esta sección</h1>
+      <p className="mt-1 text-sm text-stone-500">Si la necesitas, pídele al Departamento de TICS que te la habilite.</p>
+      <Link to="/" className="btn-sec mt-4 inline-flex">Ir al inicio</Link>
+    </div>
+  )
+}
+
 export default function Layout() {
-  const { esAdmin, esSuper, puedeEditar, salir, compras } = useAuth()
+  const { esAdmin, esSuper, puedeEditar, salir, compras, puedeVer, modulos } = useAuth()
   const verCompras = puedeEditar || compras('oc_ver') || compras('oc_autorizar') || compras('comp_ver') || compras('comp_autorizar')
   const verRH = compras('rh_ver') || compras('rh_registrar')
   const verReq = compras('req_ver') || compras('req_autorizar')
@@ -282,12 +293,14 @@ export default function Layout() {
     ]).then(([p, r, v, m, sv, a]) => setAlertas({ prestamos: p.data?.length ?? 0, reportes: r.data?.length ?? 0, vigencias: v.data?.length ?? 0, mantenimiento: m.data?.length ?? 0, solicitudes: a.pendientes, almacen: a.bajo, servicios: sv.data?.length ?? 0 }))
   }, [loc.pathname])
 
-  const todos = useMemo(() => [...grupos, ...(verCompras || verRH || verReq ? [{ titulo: 'Administrativo', items: [...(verCompras ? [{ to: '/compras', icono: ShoppingCart, texto: 'Compras y gastos' }] : []), ...(verRH ? [{ to: '/incidencias', icono: CalendarOff, texto: 'Incidencias de RH' }] : []), ...(verReq ? [{ to: '/requisiciones', icono: ClipboardList, texto: 'Requisiciones' }] : [])] as Entrada[] }] : []), ...(puedeEditar ? [{ titulo: 'Administración', items: [
+  const todos = useMemo(() => ([...grupos, ...(verCompras || verRH || verReq ? [{ titulo: 'Administrativo', items: [...(verCompras ? [{ to: '/compras', icono: ShoppingCart, texto: 'Compras y gastos' }] : []), ...(verRH ? [{ to: '/incidencias', icono: CalendarOff, texto: 'Incidencias de RH' }] : []), ...(verReq ? [{ to: '/requisiciones', icono: ClipboardList, texto: 'Requisiciones' }] : [])] as Entrada[] }] : []), ...(puedeEditar ? [{ titulo: 'Administración', items: [
     { to: '/actividades', icono: CalendarCheck, texto: 'Actividades' },
     { to: '/indicadores', icono: BarChart3, texto: 'Indicadores' },
     ...(esAdmin ? [{ to: '/usuarios', icono: UserCog, texto: 'Usuarios' }, { to: '/avisos', icono: MailCheck, texto: 'Avisos por correo' }] : []),
     ...(esSuper ? [{ to: '/admin', icono: ShieldAlert, texto: 'Panel de administrador' }] : []),
-  ] }] : [])], [puedeEditar, esAdmin, esSuper, verCompras, verRH, verReq])
+  ] }] : [])] as { titulo: string; items: Entrada[] }[]).map(g => ({ ...g, items: g.items.filter(i => puedeVer(i.to)) })).filter(g => g.items.length),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [puedeEditar, esAdmin, esSuper, verCompras, verRH, verReq, modulos])
   const destinos = useMemo<Destino[]>(() => [
     ...todos.flatMap(g => g.items.map(i => ({ to: i.to, texto: i.texto, icono: i.icono, grupo: g.titulo }))),
     { to: '/alta', texto: 'Alta de activos', icono: PackagePlus, grupo: 'Acción' },
@@ -299,7 +312,7 @@ export default function Layout() {
     { to: '/solicitudes', texto: 'Pedir equipo o material', icono: Inbox, grupo: 'Acción' },
     { to: '/perfil', texto: 'Mi perfil', icono: UserRound, grupo: 'Cuenta' },
     { to: '/cambiar-contrasena', texto: 'Cambiar contraseña', icono: KeyRound, grupo: 'Cuenta' },
-  ], [todos])
+  ].filter(d => puedeVer(d.to)), [todos]) // eslint-disable-line react-hooks/exhaustive-deps
   const actual = destinos.find(d => d.to !== '/' && loc.pathname.startsWith(d.to)) ?? destinos[0]
 
   useEffect(() => {
@@ -345,9 +358,9 @@ export default function Layout() {
 
   const movil = [
     { to: '/', icono: LayoutDashboard, texto: 'Tablero', fin: true },
-    { to: '/empresas', icono: Building2, texto: 'Empresas' },
+    puedeVer('/empresas') ? { to: '/empresas', icono: Building2, texto: 'Empresas' } : { to: '/mis-equipos', icono: UserRound, texto: 'Mis activos' },
     { to: '/escanear', icono: ScanLine, texto: 'Escanear', centro: true },
-    { to: '/resguardos', icono: ClipboardSignature, texto: 'Resguardos' },
+    puedeVer('/resguardos') ? { to: '/resguardos', icono: ClipboardSignature, texto: 'Resguardos' } : { to: '/solicitudes', icono: Inbox, texto: 'Pedir' },
   ]
 
   return (
@@ -401,7 +414,7 @@ export default function Layout() {
         {versionNueva && <button onClick={() => location.reload()} className="no-print flex items-center justify-center gap-2 bg-marca px-4 py-1.5 text-sm font-medium text-[#120D04]"><RotateCw size={14} />Hay una versión nueva del sistema · toca aquí para actualizar</button>}
 
         <main className="flex-1 overflow-y-auto pb-24 lg:pb-0">
-          <div key={loc.pathname} className="mx-auto max-w-7xl animate-entrar p-4 sm:p-6 lg:p-8"><SugerenciaInstalar /><OfrecerCara /><OfrecerAvisos />{loc.pathname !== '/viajes' && <ViajeActivo />}<ErrorBoundary key={loc.pathname + ':' + fresco}><Outlet /></ErrorBoundary><PieLegal className="mt-12 pb-24 lg:pb-2" /></div>
+          <div key={loc.pathname} className="mx-auto max-w-7xl animate-entrar p-4 sm:p-6 lg:p-8"><SugerenciaInstalar /><OfrecerCara /><OfrecerAvisos />{loc.pathname !== '/viajes' && <ViajeActivo />}<ErrorBoundary key={loc.pathname + ':' + fresco}>{puedeVer(loc.pathname) ? <Outlet /> : <SinAcceso />}</ErrorBoundary><PieLegal className="mt-12 pb-24 lg:pb-2" /></div>
         </main>
 
         {/* Barra inferior en móvil con botón central de escaneo */}
