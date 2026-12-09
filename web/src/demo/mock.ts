@@ -554,7 +554,7 @@ function vista(db: DB, t: string): Row[] {
     capturo: byId(db, 'perfiles', m.created_by)?.nombre ?? null,
     firma_recibe_ok: m.firma_recibe != null || m.documento != null, firma_entrega_ok: m.firma_entrega != null || m.documento != null,
     firmado_ambas: (m.firma_recibe != null && m.firma_entrega != null) || m.documento != null }))
-  if (t === 'v_multas_siniestros') return (db.multas_siniestros ?? []).map(m => { const a = byId(db, 'activos', m.activo_id)
+  if (t === 'v_multas_siniestros') return (db.multas_siniestros ?? []).map((m, i) => { const a = byId(db, 'activos', m.activo_id); m.folio ??= 'MS-' + String(i + 1).padStart(5, '0'); m.responsable_id ??= a?.responsable_id ?? null
     return { ...m, codigo: a?.codigo, activo_descripcion: a?.descripcion, numero_economico: a?.numero_economico, placa: null, marca: byId(db, 'marcas', a?.marca_id)?.nombre ?? null,
       modelo: byId(db, 'modelos', a?.modelo_id)?.nombre ?? null, empresa: byId(db, 'empresas', m.empresa_id)?.nombre_corto, responsable: nombre(byId(db, 'empleados', m.responsable_id)) } })
   if (t === 'v_activo_resguardo') {
