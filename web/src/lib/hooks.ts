@@ -29,9 +29,10 @@ export function nombreEmpleado(e: { nombres?: string | null; apellidos?: string 
   return [e.nombres, e.apellidos].filter(Boolean).join(' ')
 }
 
-export function moneda(v: number | null | undefined) {
+export const MONEDAS = { MXN: 'Pesos (MXN)', USD: 'Dólar americano (USD)' } as const
+export function moneda(v: number | null | undefined, divisa: string = 'MXN') {
   if (v == null) return '—'
-  return v.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
+  return v.toLocaleString('es-MX', { style: 'currency', currency: divisa === 'USD' ? 'USD' : 'MXN' }) + (divisa === 'USD' ? ' USD' : '')
 }
 
 export function fecha(v: string | null | undefined) {

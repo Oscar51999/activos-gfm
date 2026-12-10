@@ -34,6 +34,7 @@ export default function Alta() {
   const [empresa, setEmpresa] = useState(sp.get('empresa') ?? '')
   const [filas, setFilas] = useState<Fila[]>([{ serie: '', eco: '' }])
   const [valor, setValor] = useState('')
+  const [divisa, setDivisa] = useState('MXN')
   const [ubicacion, setUbicacion] = useState('')
   const [empleado, setEmpleado] = useState('')
   const [todasEmp, setTodasEmp] = useState(false)
@@ -127,7 +128,7 @@ export default function Alta() {
         empresa_id: empresa, categoria_id: prod.categoria_id, marca_id: prod.marca_id, modelo_id: prod.id,
         descripcion: descripcion.trim() || descDefecto,
         serie: f.serie.trim() || null, numero_economico: f.eco.trim() || null, fecha_alta: fechaAlta || undefined,
-        ubicacion_id: ubicacion || null, valor_referencia: valor ? Number(valor) : null,
+        ubicacion_id: ubicacion || null, valor_referencia: valor ? Number(valor) : null, moneda: divisa,
         notas: [f.comentario?.trim(), factura.trim() && `Factura ${factura.trim()}`, notas.trim()].filter(Boolean).join(' · ') || null,
         garantia_hasta: garantia.hasta || null, garantia_proveedor: garantia.con.trim() || null,
       }))
@@ -357,7 +358,7 @@ export default function Alta() {
               <div className="p-4"><p className="text-[10px] font-semibold uppercase tracking-wider text-marca">{prod.marcas?.nombre}</p><p className="font-semibold">{prod.nombre}</p><p className="text-xs text-stone-500">{prod.categorias?.nombre}</p>
                 <button className="mt-2 text-xs text-marca hover:underline" onClick={() => setPaso(0)}>Cambiar producto</button></div>
             </div>
-            <Campo label="Valor de referencia por unidad (opcional)"><input className="campo" type="number" min="0" step="0.01" value={valor} onChange={e => setValor(e.target.value)} placeholder="$" /></Campo>
+            <Campo label="Valor de referencia por unidad (opcional)"><div className="flex gap-2"><input className="campo min-w-0 flex-1" type="number" min="0" step="0.01" value={valor} onChange={e => setValor(e.target.value)} placeholder="$" /><select className="campo !w-auto" aria-label="Moneda" value={divisa} onChange={e => setDivisa(e.target.value)}><option value="MXN">MXN</option><option value="USD">USD</option></select></div></Campo>
           </aside>
         </section>
       )}

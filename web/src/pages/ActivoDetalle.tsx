@@ -41,7 +41,7 @@ type Mov = { id: number; accion: string; fecha: string; antes: Record<string, un
 
 const CAMPOS_BITACORA: Record<string, string> = {
   estatus: 'Estatus', ubicacion_id: 'Ubicación', responsable_id: 'Responsable', descripcion: 'Descripción', serie: 'Serie',
-  numero_economico: 'No. económico', valor_referencia: 'Valor', empresa_id: 'Empresa', categoria_id: 'Categoría', notas: 'Notas',
+  numero_economico: 'No. económico', valor_referencia: 'Valor', moneda: 'Moneda', empresa_id: 'Empresa', categoria_id: 'Categoría', notas: 'Notas',
 }
 
 function Dato({ k, v }: { k: string; v: React.ReactNode }) {
@@ -58,6 +58,7 @@ export default function ActivoDetalle() {
   const [veh, setVeh] = useState<Veh | null>(null)
   const [fotos, setFotos] = useState<Foto[]>([])
   const [notas, setNotas] = useState<string | null>(null)
+  const [divisa, setDivisa] = useState('MXN')
   const [movs, setMovs] = useState<Mov[]>([])
   const [error, setError] = useState('')
   const [reportar, setReportar] = useState(false)
@@ -97,10 +98,10 @@ export default function ActivoDetalle() {
       supabase.from('v_activos').select('*').eq('id', id!).single(),
       supabase.from('activo_vehiculo').select('*').eq('activo_id', id!).maybeSingle(),
       supabase.from('activo_fotos').select('id,path').eq('activo_id', id!).order('created_at'),
-      supabase.from('activos').select('notas,garantia_notas').eq('id', id!).single(),
+      supabase.from('activos').select('notas,garantia_notas,moneda').eq('id', id!).single(),
     ])
     if (ra.error) { setError(mensajeError(ra.error)); return }
-    setA(ra.data as Detalle); setVeh(rv.data as Veh | null); setNotas(rn.data?.notas ?? null); setGarNotas((rn.data as { garantia_notas?: string | null } | null)?.garantia_notas ?? null)
+    setA(ra.data as Detalle); setVeh(rv.data as Veh | null); setNotas(rn.data?.notas ?? null); setGarNotas((rn.data as { garantia_notas?: string | null } | null)?.garantia_notas ?? null); setDivisa((rn.data as { moneda?: string } | null)?.moneda ?? 'MXN')
     if (ra.data) { const d = ra.data as Detalle; registrarReciente(`/activos/${d.id}`, `${d.codigo} · ${d.descripcion}`, 'Activo') }
     const fs = await Promise.all(((rf.data as Foto[]) ?? []).map(async f => ({ ...f, url: await urlFirmada(f.path) })))
     setFotos(fs)
@@ -229,7 +230,7 @@ export default function ActivoDetalle() {
               <Dato k="Etiqueta RFID (EPC)" v={a.rfid_epc && <span className="break-all font-mono text-xs">{a.rfid_epc}</span>} />
               <Dato k="Conteo cíclico" v={a.clase_abc && `Clase ${a.clase_abc} · cada ${a.clase_abc === 'A' ? 30 : a.clase_abc === 'B' ? 90 : 180} días`} />
               <Dato k="Fecha de alta" v={fecha(a.fecha_alta)} />
-              <Dato k="Valor de referencia" v={moneda(a.valor_referencia)} />
+              <Dato k="Valor de referencia" v={moneda(a.valor_referencia, divisa)} />
               <Dato k="Última actualización" v={fecha(a.updated_at)} />
               <Dato k="Garantía" v={a.garantia_hasta ? <EstadoGarantia hasta={a.garantia_hasta} /> : null} />
               <Dato k="Garantía con" v={a.garantia_proveedor} />

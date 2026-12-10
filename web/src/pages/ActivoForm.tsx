@@ -11,7 +11,7 @@ import { OpcionesCategoria, NuevoEnLinea, asegurarMarca } from '../components/Ca
 type Activo = {
   id?: string; empresa_id: string; categoria_id: string; descripcion: string; marca_id: string | null; modelo_id: string | null
   serie: string | null; numero_economico: string | null; ubicacion_id: string | null; responsable_id: string | null
-  estatus: Estatus; valor_referencia: number | string | null; fecha_alta: string; notas: string | null; foto_principal?: string | null
+  estatus: Estatus; valor_referencia: number | string | null; moneda?: string; fecha_alta: string; notas: string | null; foto_principal?: string | null
   garantia_hasta?: string | null; garantia_proveedor?: string | null; garantia_notas?: string | null; reservable?: boolean
 }
 type Vehiculo = { placa: string | null; anio: number | string | null; color: string | null; cilindros: number | string | null; combustible: string | null
@@ -41,7 +41,7 @@ export default function ActivoForm() {
   useEffect(() => {
     if (!id) {
       setA({ empresa_id: '', categoria_id: '', descripcion: '', marca_id: null, modelo_id: null, serie: '', numero_economico: '', ubicacion_id: null,
-        responsable_id: null, estatus: 'disponible', valor_referencia: '', fecha_alta: new Date().toISOString().slice(0, 10), notas: '' })
+        responsable_id: null, estatus: 'disponible', valor_referencia: '', moneda: 'MXN', fecha_alta: new Date().toISOString().slice(0, 10), notas: '' })
       return
     }
     Promise.all([
@@ -108,7 +108,7 @@ export default function ActivoForm() {
       empresa_id: a!.empresa_id, categoria_id: a!.categoria_id, descripcion: a!.descripcion.trim(),
       marca_id: a!.marca_id || null, modelo_id: a!.modelo_id || null, serie: limpio(a!.serie), numero_economico: limpio(a!.numero_economico),
       ubicacion_id: a!.ubicacion_id || null, responsable_id: a!.responsable_id || null, estatus: a!.estatus,
-      valor_referencia: num(a!.valor_referencia), fecha_alta: a!.fecha_alta, notas: limpio(a!.notas),
+      valor_referencia: num(a!.valor_referencia), moneda: a!.moneda || 'MXN', fecha_alta: a!.fecha_alta, notas: limpio(a!.notas),
       garantia_hasta: a!.garantia_hasta || null, garantia_proveedor: limpio(a!.garantia_proveedor ?? null), garantia_notas: limpio(a!.garantia_notas ?? null), reservable: !!a!.reservable,
     }
     try {
@@ -291,7 +291,10 @@ export default function ActivoForm() {
             <h2 className="mb-4 font-semibold">Alta</h2>
             <div className="space-y-4">
               <Campo label="Fecha de alta"><input className="campo" type="date" required value={a.fecha_alta} onChange={e => set('fecha_alta', e.target.value)} /></Campo>
-              <Campo label="Valor de referencia (MXN)"><input className="campo" type="number" step="0.01" min={0} value={a.valor_referencia ?? ''} onChange={e => set('valor_referencia', e.target.value)} /></Campo>
+              <Campo label="Valor de referencia"><div className="flex gap-2">
+                <input className="campo min-w-0 flex-1" type="number" step="0.01" min={0} value={a.valor_referencia ?? ''} onChange={e => set('valor_referencia', e.target.value)} />
+                <select className="campo !w-auto" aria-label="Moneda" value={a.moneda || 'MXN'} onChange={e => set('moneda', e.target.value)}><option value="MXN">MXN · pesos</option><option value="USD">USD · dólares</option></select>
+              </div></Campo>
             </div>
           </section>
 

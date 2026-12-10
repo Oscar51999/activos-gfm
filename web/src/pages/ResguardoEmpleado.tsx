@@ -11,7 +11,7 @@ import type { ActivoFila } from './Activos'
 import { LogoFirme } from '../components/Logo'
 
 type Emp = { id: string; nombres: string; apellidos: string | null; puesto: string | null; codigo: string | null; empresa_id: string; empresas: { nombre: string; razon_social: string | null } | null }
-type Linea = { id: string; codigo: string; descripcion: string; marca: string | null; modelo: string | null; serie: string | null; numero_economico: string | null; ubicacion: string | null; empresa: string | null; valor: number | null }
+type Linea = { id: string; codigo: string; descripcion: string; marca: string | null; modelo: string | null; serie: string | null; numero_economico: string | null; ubicacion: string | null; empresa: string | null; valor: number | null; moneda?: string }
 type Kit = { id: string; folio: string; created_at: string; activos: Linea[]; firma_recibe: string | null; firma_entrega: string | null; entrega_nombre: string | null; documento: string | null }
 
 const aLinea = (a: ActivoFila & { valor_referencia?: number | null }): Linea => ({
@@ -47,7 +47,13 @@ export default function ResguardoEmpleado() {
     ])
     if (re.error) setError(mensajeError(re.error))
     setEmp(re.data as unknown as Emp)
-    setActivos(((ra.data as never[]) ?? []).map(aLinea))
+    const ls = ((ra.data as never[]) ?? []).map(aLinea)
+    if (ls.length) {
+      const { data: md } = await supabase.from('activos').select('id,moneda').in('id', ls.map(l => l.id))
+      const m = new Map(((md as { id: string; moneda: string }[]) ?? []).map(x => [x.id, x.moneda]))
+      ls.forEach(l => { l.moneda = m.get(l.id) ?? 'MXN' })
+    }
+    setActivos(ls)
     setKits((rk.data as unknown as Kit[]) ?? [])
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -107,7 +113,9 @@ export default function ResguardoEmpleado() {
   const empresas = [...new Set(lineas.map(a => a.empresa).filter(Boolean))] as string[]
   const empresaEmp = emp.empresas?.razon_social || emp.empresas?.nombre || ''
   const varias = empresas.length > 1
-  const total = lineas.reduce((s, a) => s + (a.valor ?? 0), 0)
+  const totalMx = lineas.filter(a => (a.moneda ?? 'MXN') !== 'USD').reduce((s, a) => s + (a.valor ?? 0), 0)
+  const totalUs = lineas.filter(a => a.moneda === 'USD').reduce((s, a) => s + (a.valor ?? 0), 0)
+  const total = [totalMx ? moneda(totalMx) : '', totalUs ? moneda(totalUs, 'USD') : ''].filter(Boolean).join(' + ')
   const fecha = kit ? kit.created_at : new Date()
   const ultimo = kits[0]
   const cambio = ultimo && (ultimo.activos.length !== activos.length || ultimo.activos.some(a => !activos.find(x => x.id === a.id)))
@@ -167,7 +175,7 @@ export default function ResguardoEmpleado() {
               ))}
             </tbody>
           </table></div>
-          <p className="mb-10 text-xs text-stone-500">Total: {lineas.length} activo(s){total ? ` · valor de referencia ${moneda(total)}` : ''}.</p>
+          <p className="mb-10 text-xs text-stone-500">Total: {lineas.length} activo(s){total ? ` · valor de referencia ${total}` : ''}.</p>
           <div className="mt-10 grid grid-cols-2 gap-10 text-center break-inside-avoid">
             {[{ t: 'Entrega · Departamento de TICS', n: kit?.entrega_nombre ?? '', f: firmas.entrega }, { t: 'Recibe y se hace responsable', n: nombre, f: firmas.recibe }].map(x => (
               <div key={x.t}>
