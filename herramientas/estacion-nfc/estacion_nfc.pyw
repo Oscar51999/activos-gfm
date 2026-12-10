@@ -793,7 +793,7 @@ class App:
         self.empresas = {(e.get('nombre') or e.get('nombre_corto')): e['id'] for e in emp}
         self.c_empresa['values'] = ['Todas'] + list(self.empresas)
         self.empleados = [(' '.join(' '.join(x for x in (g.get('nombres'), g.get('apellidos')) if x).split())
-                           + (f' · {g["puesto"]}' if g.get('puesto') else ''), g['id'], g.get('empresa_id')) for g in gente]
+                           + (f' · {" ".join(g["puesto"].split())}' if (g.get('puesto') or '').strip() else ''), g['id'], g.get('empresa_id')) for g in gente]
         self.lista_empleados()
 
     def lista_empleados(self, texto=''):
@@ -820,14 +820,19 @@ class App:
         self.buscar()
 
     def filtro_empleado(self):
-        v = self.c_empleado.get().strip()
+        v = ' '.join(self.c_empleado.get().split())
         if v in ('', 'Todos'):
             return None
         if v == '(Sin responsable)':
             return 'NINGUNO'
         for n, i, _e in self.empleados:
-            if n == v:
+            if ' '.join(n.split()) == v:
                 return i
+        # si escribió parte del nombre y solo coincide una persona, se toma esa
+        ps = v.lower().split()
+        cand = [i for n, i, _e in self.empleados if all(w in n.lower() for w in ps)]
+        if len(cand) == 1:
+            return cand[0]
         return False  # texto escrito que no coincide con nadie
 
     def buscar(self):
