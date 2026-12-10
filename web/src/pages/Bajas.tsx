@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom'
-import { Archive, Plus, Camera, X, Check, Ban, Printer, ArrowLeft, FileText, Loader2 } from 'lucide-react'
+import { Archive, Plus, Camera, X, Check, Ban, Printer, ArrowLeft, FileText, Loader2, RotateCcw } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { fecha } from '../lib/hooks'
@@ -14,9 +14,11 @@ export const MOTIVOS_BAJA: Record<string, string> = {
 }
 const ESTADO: Record<string, { t: string; c: string }> = {
   pendiente: { t: 'Por autorizar', c: 'bg-amber-50 text-amber-800 ring-amber-200' }, autorizada: { t: 'Autorizada', c: 'bg-emerald-50 text-emerald-700 ring-emerald-200' }, rechazada: { t: 'Rechazada', c: 'bg-stone-100 text-stone-600 ring-stone-200' },
+  revertida: { t: 'Reactivada', c: 'bg-sky-50 text-sky-700 ring-sky-200' },
 }
 type Baja = { id: string; folio: string; activo_id: string; empresa_id: string; motivo: string; descripcion: string; referencia: string | null; destino: string | null; fotos: string[]; estatus: string
   solicitado_por: string | null; autorizado_por: string | null; autorizado_at: string | null; respuesta: string | null; estatus_anterior: string | null; created_at: string
+  reactivado_por?: string | null; reactivado_at?: string | null; motivo_reactivacion?: string | null
   activos: { codigo: string; descripcion: string; serie: string | null; numero_economico: string | null; fecha_alta: string; marcas: { nombre: string } | null; modelos: { nombre: string } | null; categorias: { nombre: string } | null; empresas: { nombre: string; razon_social: string | null } | null } | null
   responsable: { nombres: string; apellidos: string | null } | null }
 const SEL = '*,activos(codigo,descripcion,serie,numero_economico,fecha_alta,marcas(nombre),modelos(nombre),categorias(nombre),empresas(nombre,razon_social)),responsable:empleados!bajas_activos_responsable_anterior_fkey(nombres,apellidos)'
@@ -26,11 +28,12 @@ export default function Bajas() {
   const { puedeEditar, puedeResguardar } = useAuth()
   const [params, setParams] = useSearchParams()
   const [lista, setLista] = useState<Baja[] | null>(null)
-  const [tab, setTab] = useState<'pendiente' | 'autorizada' | 'rechazada'>('pendiente')
+  const [tab, setTab] = useState<'pendiente' | 'autorizada' | 'rechazada' | 'revertida'>('pendiente')
   const [nueva, setNueva] = useState(!!params.get('activo'))
   const [resolver, setResolver] = useState<{ b: Baja; autorizar: boolean } | null>(null)
   const [nombres, setNombres] = useState<Record<string, string>>({})
   const [n, setN] = useState(0)
+  const [reactivar, setReactivar] = useState<Baja | null>(null)
 
   useEffect(() => {
     supabase.from('bajas_activos').select(SEL).order('created_at', { ascending: false }).limit(500).then(({ data }) => setLista((data as unknown as Baja[]) ?? []))
@@ -44,7 +47,7 @@ export default function Bajas() {
       <Encabezado titulo="Bajas de activos" sub="Equipo obsoleto, robado, extraviado o siniestrado: con motivo, fotos y autorización. Cada baja genera su acta."
         acciones={puedeResguardar ? <button className="btn-primario" onClick={() => setNueva(true)}><Plus size={16} />Solicitar baja</button> : undefined} />
       <div className="mb-4 flex overflow-hidden rounded-xl border border-stone-200 text-sm sm:w-fit">
-        {(['pendiente', 'autorizada', 'rechazada'] as const).map(k => <button key={k} onClick={() => setTab(k)} className={`flex-1 px-4 py-2 ${tab === k ? 'bg-marca/15 text-marca' : 'text-stone-500 hover:bg-stone-100'}`}>{ESTADO[k].t} <span className="cifra text-xs opacity-70">{cuenta(k)}</span></button>)}
+        {(['pendiente', 'autorizada', 'rechazada', 'revertida'] as const).map(k => <button key={k} onClick={() => setTab(k)} className={`flex-1 px-4 py-2 ${tab === k ? 'bg-marca/15 text-marca' : 'text-stone-500 hover:bg-stone-100'}`}>{ESTADO[k].t} <span className="cifra text-xs opacity-70">{cuenta(k)}</span></button>)}
       </div>
       {!lista ? <Cargando /> : vis.length === 0 ? <div className="tarjeta"><Vacio titulo={tab === 'pendiente' ? 'No hay bajas por autorizar' : 'Sin bajas aquí'} texto="Desde el detalle de un activo o con el botón Solicitar baja." /></div> : (
         <div className="space-y-2">
@@ -54,13 +57,15 @@ export default function Bajas() {
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-sm"><span className="font-mono text-xs text-stone-500">{b.folio}</span><span className={`rounded-full px-2 py-0.5 text-[11px] ring-1 ring-inset ${ESTADO[b.estatus].c}`}>{ESTADO[b.estatus].t}</span><span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] text-stone-600">{MOTIVOS_BAJA[b.motivo]}</span></p>
                 <p className="mt-1 truncate font-medium"><Link to={`/activos/${b.activo_id}`} className="hover:text-marca">{b.activos?.descripcion}</Link> <span className="font-mono text-xs text-stone-500">{b.activos?.codigo}</span></p>
-                <p className="truncate text-xs text-stone-500">{b.descripcion} · pidió {nombres[b.solicitado_por ?? ''] ?? '—'} el {fecha(b.created_at)}{b.autorizado_at ? ` · ${b.estatus === 'autorizada' ? 'autorizó' : 'rechazó'} ${nombres[b.autorizado_por ?? ''] ?? '—'}` : ''}</p>
+                <p className="truncate text-xs text-stone-500">{b.descripcion} · pidió {nombres[b.solicitado_por ?? ''] ?? '—'} el {fecha(b.created_at)}{b.autorizado_at ? ` · ${b.estatus === 'rechazada' ? 'rechazó' : 'autorizó'} ${nombres[b.autorizado_por ?? ''] ?? '—'}` : ''}</p>
+                {b.estatus === 'revertida' && <p className="mt-0.5 truncate text-xs text-sky-700">Reactivado el {fecha(b.reactivado_at ?? '')} por {nombres[b.reactivado_por ?? ''] ?? '—'}: {b.motivo_reactivacion}</p>}
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
                 {puedeEditar && b.estatus === 'pendiente' && <>
                   <button className="btn-sec !px-3 text-xs hover:!text-red-700" onClick={() => setResolver({ b, autorizar: false })}><Ban size={14} />Rechazar</button>
                   <button className="btn-primario !px-3 text-xs" onClick={() => setResolver({ b, autorizar: true })}><Check size={14} />Autorizar</button>
                 </>}
+                {puedeEditar && b.estatus === 'autorizada' && <button className="btn-sec !px-3 text-xs" onClick={() => setReactivar(b)}><RotateCcw size={14} />Reactivar activo</button>}
                 <Link className="btn-sec !px-3 text-xs" to={`/bajas/${b.id}`}><FileText size={14} />Acta</Link>
               </div>
             </div>
@@ -69,6 +74,8 @@ export default function Bajas() {
       )}
       {nueva && <NuevaBaja activoId={params.get('activo')} onCerrar={() => { setNueva(false); if (params.get('activo')) setParams({}) }} onListo={() => { setNueva(false); setParams({}); setTab('pendiente'); setN(x => x + 1) }} />}
       {resolver && <Resolver {...resolver} onCerrar={() => setResolver(null)} onListo={() => { setResolver(null); setN(x => x + 1) }} />}
+      {reactivar && <ReactivarActivo activoId={reactivar.activo_id} nombre={`${reactivar.activos?.codigo} · ${reactivar.activos?.descripcion}`} folio={reactivar.folio}
+        onCerrar={() => setReactivar(null)} onListo={() => { setReactivar(null); setTab('revertida'); setN(x => x + 1) }} />}
     </div>
   )
 }
@@ -199,5 +206,30 @@ export function ActaBaja() {
         </div>
       </article>
     </div>
+  )
+}
+
+/** Regresa a "Disponible" un activo dado de baja por error o que se recuperó (robo/extravío). Su baja queda como "Reactivada". */
+export function ReactivarActivo({ activoId, nombre, folio, onCerrar, onListo }: { activoId: string; nombre: string; folio?: string; onCerrar: () => void; onListo: () => void }) {
+  const [motivo, setMotivo] = useState('')
+  const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  async function ok() {
+    if (!motivo.trim()) { setError('Escribe por qué se reactiva.'); return }
+    setEnviando(true); setError('')
+    const { error } = await supabase.rpc('reactivar_activo', { p_activo: activoId, p_motivo: motivo })
+    setEnviando(false)
+    if (error) { setError(mensajeError(error)); return }
+    onListo()
+  }
+  return (
+    <Modal abierto titulo="Reactivar activo" onCerrar={onCerrar} ancho="max-w-md">
+      <p className="mb-3 text-sm"><b>{nombre}</b></p>
+      <Aviso tipo="info">Vuelve a estar <b>Disponible</b> (sin responsable) para asignarlo de nuevo.{folio ? <> La baja <b>{folio}</b> queda marcada como <b>Reactivada</b> y se conserva en el historial.</> : null}</Aviso>
+      <div className="mt-3"><Campo label="¿Por qué se reactiva? *"><textarea className="campo" rows={3} value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ej. Se dio de baja por error / Se recuperó el equipo robado (denuncia …)" /></Campo></div>
+      {error && <div className="mt-2"><Aviso>{error}</Aviso></div>}
+      <div className="mt-4 flex justify-end gap-2"><button className="btn-sec" onClick={onCerrar}>Cancelar</button>
+        <button className="btn-primario" onClick={ok} disabled={enviando}><RotateCcw size={15} />{enviando ? 'Reactivando…' : 'Reactivar activo'}</button></div>
+    </Modal>
   )
 }

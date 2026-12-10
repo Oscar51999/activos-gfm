@@ -346,6 +346,34 @@ export default function Layout() {
     const p = loc.pathname.split('/').filter(Boolean); p.pop(); navegar('/' + p.join('/'))
   }
 
+  // Migas de pan: la ruta que fuiste siguiendo (Activos / Kevin López / Monitor Dell…). Cada una regresa a esa pantalla tal como estaba.
+  type Miga = { key: string; path: string; t: string; raiz: boolean }
+  const [migas, setMigas] = useState<Miga[]>(() => { try { return JSON.parse(sessionStorage.getItem('gfm.migas') ?? '[]') as Miga[] } catch { return [] } })
+  useEffect(() => { try { sessionStorage.setItem('gfm.migas', JSON.stringify(migas)) } catch { /* sin almacenamiento */ } }, [migas])
+  useEffect(() => {
+    const path = loc.pathname + loc.search
+    const menu = grupos.flatMap(g => g.items).find(i => i.to === loc.pathname)
+    const nueva: Miga = { key: loc.key, path, t: menu?.texto ?? '', raiz: enRaiz }
+    setMigas(prev => {
+      const i = prev.findIndex(m => m.key === loc.key)
+      if (i >= 0) return prev.slice(0, i + 1)
+      if (tipoNav === 'REPLACE' && prev.length) return [...prev.slice(0, -1), { ...prev[prev.length - 1], key: loc.key, path }]
+      if (enRaiz) return [nueva]
+      return [...prev, nueva].slice(-6)
+    })
+    if (menu) return
+    // el nombre de la pantalla sale de su título (h1) cuando termina de cargar
+    let n = 0
+    const iv = setInterval(() => {
+      n++
+      const h = mainRef.current?.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()
+      if (h) setMigas(prev => prev.map(m => m.key === loc.key ? { ...m, t: h.length > 48 ? h.slice(0, 47) + '…' : h } : m))
+      if (n > 15) clearInterval(iv)
+    }, 250)
+    return () => clearInterval(iv)
+  }, [loc.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const irMiga = (j: number) => { const d = j - (migas.length - 1); if (d) navegar(d) }
+
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setBuscar(b => !b) } }
     window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f)
@@ -428,12 +456,21 @@ export default function Layout() {
           <MonogramaFirme className="h-6 w-auto text-tinta lg:hidden" />
           {!enRaiz && <button onClick={regresar} title="Regresar a la pantalla anterior" aria-label="Regresar"
             className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-stone-300 px-2.5 text-sm text-stone-600 transition hover:border-marca/60 hover:text-tinta"><ArrowLeft size={16} /><span className="hidden md:inline">Regresar</span></button>}
-          <div className="hidden min-w-0 items-center gap-2 text-sm sm:flex">
-            <span className="text-stone-400">{actual.grupo}</span><span className="text-stone-300">/</span>
-            <span className="truncate font-medium">{actual.texto}</span>
+          <div className="hidden min-w-0 flex-1 items-center gap-2 text-sm sm:flex">
+            {migas.length < 3 && <span className="shrink-0 text-stone-400">{actual.grupo}</span>}
+            {(!migas.length || !migas[0].raiz) && <><span className="text-stone-300">/</span><Link to={actual.to} className="shrink-0 text-stone-500 hover:text-marca">{actual.texto}</Link></>}
+            {migas.map((m, j) => {
+              const ultima = j === migas.length - 1
+              if (migas.length > 4 && j > 0 && j < migas.length - 2) return j === 1 ? <span key="mas" className="flex items-center gap-2"><span className="text-stone-300">/</span><button onClick={() => irMiga(migas.length - 3)} title="Pantallas anteriores" className="text-stone-500 hover:text-marca">…</button></span> : null
+              return <span key={m.key} className={`flex items-center gap-2 ${j === 0 && !ultima ? 'shrink-0' : 'min-w-0'}`}>{(j > 0 || migas.length < 3 || !migas[0].raiz) && <span className="text-stone-300">/</span>}
+                {!ultima
+                  ? <button onClick={() => irMiga(j)} title={`Ir a ${m.t}`} className={`truncate text-stone-500 hover:text-marca ${j === 0 ? 'shrink-0' : 'max-w-[11rem]'}`}>{m.t || '…'}</button>
+                  : <span className="truncate font-medium">{m.t || actual.texto}</span>}
+              </span>
+            })}
           </div>
           <button onClick={() => setBuscar(true)}
-            className="ml-auto flex h-10 min-w-0 items-center gap-2 rounded-xl border border-stone-300 bg-stone-50 px-3 text-sm text-stone-400 transition hover:border-marca/60 hover:text-tinta sm:w-72 lg:w-96">
+            className="ml-auto flex h-10 min-w-0 shrink-0 items-center gap-2 rounded-xl border border-stone-300 bg-stone-50 px-3 text-sm text-stone-400 transition hover:border-marca/60 hover:text-tinta sm:w-56 xl:w-80">
             <Search size={16} className="shrink-0 text-marca" />
             <span className="hidden truncate sm:inline">Buscar activo, empleado…</span>
             <kbd className="ml-auto hidden rounded-md border border-stone-300 px-1.5 font-mono text-[10px] sm:inline">Ctrl K</kbd>

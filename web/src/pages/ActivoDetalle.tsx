@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { ReactivarActivo } from './Bajas'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { Pencil, Printer, Trash2, Camera, MapPin, User, Building2, UserPlus, Undo2, ArrowLeftRight, Siren, Archive, Car, CalendarClock, ShieldCheck, Nfc, Route, Images, Star, PenLine, FileText } from 'lucide-react'
+import { Pencil, Printer, Trash2, Camera, MapPin, User, Building2, UserPlus, Undo2, ArrowLeftRight, Siren, Archive, Car, CalendarClock, ShieldCheck, Nfc, Route, Images, Star, PenLine, FileText, RotateCcw } from 'lucide-react'
 import { LigarNfc, prepararEstacion, soltarEstacion } from '../components/Nfc'
 import ReportarFalla, { TIPOS_REPORTE, type TipoReporte } from '../components/ReportarFalla'
 import { PrestamoBadge } from '../components/Prestamo'
@@ -61,6 +62,7 @@ export default function ActivoDetalle() {
   const [error, setError] = useState('')
   const [reportar, setReportar] = useState(false)
   const [nfc, setNfc] = useState(false)
+  const [reactivar, setReactivar] = useState(false)
   const [estacion, setEstacion] = useState<'lista' | 'grabado' | null>(null)
   const [verFirmas, setVerFirmas] = useState(false)
   const [docsAct, setDocsAct] = useState<Documento[] | null>(null)
@@ -170,6 +172,7 @@ export default function ActivoDetalle() {
           {a.es_vehiculo && a.estatus !== 'baja' && <Link className="btn-sec" to={`/checklist-vehicular?activo=${a.id}`}><Car size={16} />Checklist</Link>}
           {a.es_vehiculo && a.estatus !== 'baja' && <Link className="btn-sec" to={`/viajes?activo=${a.id}`}><Route size={16} />Viaje</Link>}
           {puedeResguardar && a.estatus !== 'baja' && <Link className="btn-sec hover:!text-red-700" to={`/bajas?activo=${a.id}`}><Archive size={16} />Dar de baja</Link>}
+          {puedeEditar && a.estatus === 'baja' && <button className="btn-sec" onClick={() => setReactivar(true)}><RotateCcw size={16} />Reactivar activo</button>}
           {puedeEditar && <Link className="btn-primario" to={`/activos/${a.id}/editar`}><Pencil size={16} />Editar</Link>}
           {esAdmin && <button className="btn-peligro" onClick={borrar}><Trash2 size={16} /></button>}
         </div>
@@ -199,6 +202,7 @@ export default function ActivoDetalle() {
           </ul>)}
         <p className="mt-3 text-[11px] text-stone-400">Verde = firmó. En el documento puedes firmar en pantalla, mandar el enlace para firmar desde el celular o subir la carta firmada en papel.</p>
       </Modal>}
+      {reactivar && <ReactivarActivo activoId={a.id} nombre={`${a.codigo} · ${a.descripcion}`} onCerrar={() => setReactivar(false)} onListo={() => { setReactivar(false); location.reload() }} />}
       {nfc && <Modal abierto titulo={`Sticker NFC · ${a.codigo}`} onCerrar={() => { if (estacion === 'lista') soltarEstacion(); setEstacion(null); setNfc(false) }} ancho="max-w-lg">
         <LigarNfc activo={a} estacion={estacion === 'lista'} onCambio={(uid, grabado) => { if (grabado) setEstacion('grabado'); setA({ ...a, nfc_uid: uid, ...(grabado ? { nfc_grabado_at: new Date().toISOString() } : {}) }) }} />
       </Modal>}
