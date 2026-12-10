@@ -386,10 +386,15 @@ class Sesion:
             q += '&responsable_id=is.null'
         elif empleado_id:
             q += f'&responsable_id=eq.{empleado_id}'
-        if t:
-            pat = urllib.parse.quote(f'*{t}*')
-            q += ('&or=(' + ','.join(f'{c}.ilike.{pat}' for c in
-                                     ('codigo', 'descripcion', 'numero_economico', 'serie', 'responsable', 'placa')) + ')')
+        palabras = t.split()
+        if palabras:
+            # cada palabra debe aparecer en algún campo (así "enrique ortega" encuentra "ENRIQUE ORTEGA GONZALEZ")
+            grupos = []
+            for w in palabras[:6]:
+                pat = urllib.parse.quote(f'*{w}*')
+                grupos.append('or(' + ','.join(f'{c}.ilike.{pat}' for c in
+                                              ('codigo', 'descripcion', 'numero_economico', 'serie', 'responsable', 'placa')) + ')')
+            q += '&and=(' + ','.join(grupos) + ')'
         filas = self.pedir('GET', q)
         g = self.grabados([f['id'] for f in filas])
         for f in filas:
@@ -787,14 +792,14 @@ class App:
         emp, gente = datos
         self.empresas = {(e.get('nombre') or e.get('nombre_corto')): e['id'] for e in emp}
         self.c_empresa['values'] = ['Todas'] + list(self.empresas)
-        self.empleados = [(' '.join(x for x in (g.get('nombres'), g.get('apellidos')) if x).strip()
+        self.empleados = [(' '.join(' '.join(x for x in (g.get('nombres'), g.get('apellidos')) if x).split())
                            + (f' · {g["puesto"]}' if g.get('puesto') else ''), g['id'], g.get('empresa_id')) for g in gente]
         self.lista_empleados()
 
     def lista_empleados(self, texto=''):
         emp_id = self.empresas.get(self.c_empresa.get())
-        t = texto.lower().strip()
-        nombres = [n for n, _i, e in self.empleados if (not emp_id or e == emp_id) and (not t or t in n.lower())]
+        ps = texto.lower().split()
+        nombres = [n for n, _i, e in self.empleados if (not emp_id or e == emp_id) and all(w in n.lower() for w in ps)]
         self.c_empleado['values'] = ['Todos', '(Sin responsable)'] + nombres[:400]
 
     def cambio_empresa(self, _e=None):
