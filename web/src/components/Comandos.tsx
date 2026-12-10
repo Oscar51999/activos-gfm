@@ -33,7 +33,7 @@ export default function Comandos({ abierto, onCerrar, destinos }: { abierto: boo
           id: 'a' + r.id, to: `/activos/${r.id}`, titulo: `${r.codigo} · ${r.descripcion}`, sub: r.responsable ?? r.ubicacion ?? undefined, icono: Boxes, tipo: 'Activo' as const, estatus: r.estatus,
         })),
         ...((e.data ?? []) as { id: string; nombres: string; apellidos: string | null; puesto: string | null }[]).map(r => ({
-          id: 'e' + r.id, to: `/empleados/${r.id}/resguardo`, titulo: [r.nombres, r.apellidos].filter(Boolean).join(' '), sub: r.puesto ?? 'Resguardo vigente', icono: User, tipo: 'Empleado' as const,
+          id: 'e' + r.id, to: `/empleados/${r.id}/resguardo`, titulo: [r.nombres, r.apellidos].filter(Boolean).join(' '), sub: r.puesto ?? 'Resguardo general', icono: User, tipo: 'Empleado' as const,
         })),
       ])
       setSel(0)

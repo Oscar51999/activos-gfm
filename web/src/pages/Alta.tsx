@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { OpcionesUbicacion, ubicacionesDe } from '../components/OpcionesUbicacion'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Check, ChevronLeft, ChevronRight, Plus, Search, Trash2, PackagePlus, Tags, PenLine, Sparkles, ClipboardPaste, UserRound, MapPin, Camera, Loader2, ScanText, FileUp, Car, MessageSquareText, AlertTriangle } from 'lucide-react'
 import { leerEtiqueta, buscarProducto, type Lectura } from '../lib/ia'
@@ -24,7 +25,7 @@ export default function Alta() {
   const [paso, setPaso] = useState(0)
   const [productos, setProductos] = useState<Producto[] | null>(null)
   const [empresas, setEmpresas] = useState<Empresa[]>([])
-  const ubicaciones = useLista('ubicaciones', 'id,nombre,empresa_id,tipo')
+  const ubicaciones = useLista('ubicaciones', 'id,nombre,empresa_id,tipo,general')
   const empleados = useLista('empleados', 'id,nombres,apellidos,empresa_id,puesto', 'nombres')
 
   const [prod, setProd] = useState<Producto | null>(null)
@@ -185,7 +186,7 @@ export default function Alta() {
   const t = q.trim().toLowerCase()
   const lista = productos.filter(p => !t || [p.nombre, p.marcas?.nombre, p.descripcion, p.categorias?.nombre].some(x => x?.toLowerCase().includes(t)))
   const emp = empresas.find(e => e.id === empresa)
-  const ubis = ubicaciones.items.filter(u => (u as { empresa_id?: string }).empresa_id === empresa)
+  const ubis = ubicacionesDe(ubicaciones.items, empresa).todas
   const nomEmpresa = (id: unknown) => { const e = empresas.find(x => x.id === id); return e ? (e.nombre_corto || e.nombre) : '' }
   const tq = qEmp.trim().toLowerCase()
   const emps = empleados.items.filter(u => (todasEmp || (u as { empresa_id?: string }).empresa_id === empresa || u.id === empleado)
@@ -368,7 +369,7 @@ export default function Alta() {
               <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><MapPin size={16} className="text-marca" />¿Dónde va a estar?</h2>
               <select className="campo" value={ubicacion} onChange={e => setUbicacion(e.target.value)}>
                 <option value="">— Sin ubicación por ahora —</option>
-                {ubis.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+                <OpcionesUbicacion items={ubicaciones.items} empresa={empresa} />
               </select>
             </div>
             <div className="tarjeta p-5">

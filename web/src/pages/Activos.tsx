@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { OpcionesUbicacion } from '../components/OpcionesUbicacion'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Search, ChevronLeft, ChevronRight, Printer, FileSpreadsheet, FileText, X, SlidersHorizontal, Upload } from 'lucide-react'
 import { ImportarActivos } from '../components/Importadores'
@@ -32,7 +33,7 @@ export default function Activos() {
   const marcas = useLista('marcas')
   const [masFiltros, setMasFiltros] = useState(false)
   const [importar, setImportar] = useState(false)
-  const ubicaciones = useLista('ubicaciones', 'id,nombre,empresa_id')
+  const ubicaciones = useLista('ubicaciones', 'id,nombre,empresa_id,general')
   const [filas, setFilas] = useState<ActivoFila[] | null>(null)
   const [total, setTotal] = useState(0)
   const [error, setError] = useState('')
@@ -135,7 +136,6 @@ export default function Activos() {
   const limpiar = () => { setTexto(''); setSp(new URLSearchParams(), { replace: true }) }
 
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA))
-  const ubicVisibles = f.empresa ? ubicaciones.items.filter(u => u.empresa_id === f.empresa) : ubicaciones.items
 
   return (
     <div>
@@ -176,7 +176,7 @@ export default function Activos() {
           <button className={`btn-sec justify-center ${masFiltros || nFiltros > 2 ? '!border-marca/50 !text-marca' : ''}`} onClick={() => setMasFiltros(x => !x)}><SlidersHorizontal size={15} />Más filtros{nFiltros ? ` · ${nFiltros}` : ''}</button>
           {(masFiltros || f.ubicacion || f.marca || f.resp || f.serie || f.desde || f.hasta || f.garantia) && <>
             <select className="campo" value={f.ubicacion} onChange={e => setF('ubicacion', e.target.value)}>
-              <option value="">Todas las ubicaciones</option>{ubicVisibles.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
+              <option value="">Todas las ubicaciones</option><OpcionesUbicacion items={ubicaciones.items} empresa={f.empresa} />
             </select>
             <select className="campo" value={f.marca} onChange={e => setF('marca', e.target.value)}>
               <option value="">Todas las marcas</option>{marcas.items.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}

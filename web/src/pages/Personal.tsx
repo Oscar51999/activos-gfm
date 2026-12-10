@@ -97,7 +97,7 @@ export function EmpleadoDetalle() {
             <div className="mt-5 flex flex-wrap gap-2">
               {puedeResguardar && <Link to={`/resguardos/nuevo?tipo=asignacion&empresa=${e.empresa_id}&empleado=${e.id}`} className="btn-primario"><ClipboardSignature size={16} />Asignar activos</Link>}
               {puedeResguardar && acts.length > 0 && <button className="btn-sec" onClick={() => setQuitar(acts)}><Undo2 size={16} />Desasignar todo</button>}
-              {acts.length > 0 && <Link to={`/empleados/${e.id}/resguardo`} className="btn-sec"><Printer size={16} />Resguardo vigente</Link>}
+              {acts.length > 0 && <Link to={`/empleados/${e.id}/resguardo`} className="btn-sec"><Printer size={16} />Resguardo general (PDF)</Link>}
               {puedeResguardar && <Link to={`/kits?empleado=${e.id}`} className="btn-sec"><Package size={16} />Entregar kit</Link>}
               {puedeResguardar && acts.length > 0 && <button className="btn-sec" onClick={() => setConfirmar(true)}><ShieldCheck size={16} />Pedir confirmación</button>}
               {puedeResguardar && <Link to={`/empleados/${e.id}/salida`} className="btn-sec"><FileCheck2 size={16} />Salida / no adeudo</Link>}

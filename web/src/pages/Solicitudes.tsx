@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { OpcionesUbicacion } from '../components/OpcionesUbicacion'
 import { Link, useNavigate } from 'react-router-dom'
 import { Inbox, Plus, Check, X, PackageCheck, Ban, Clock, MapPin, User, CalendarDays, Trash2, Search, Package, HardHat, PenLine, Minus, AlertTriangle } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
@@ -146,7 +147,7 @@ function NuevaSolicitud({ modelos, consumibles, hayDe, solicitante, onCerrar, on
   modelos: Modelo[]; consumibles: Consumible[]; hayDe: (it: ItemSolicitud, e: string) => number | null; solicitante: string; onCerrar: () => void; onListo: () => void
 }) {
   const { items: empresas } = useLista('empresas', 'id,nombre,nombre_corto')
-  const { items: ubis } = useLista('ubicaciones', 'id,nombre,empresa_id')
+  const { items: ubis } = useLista('ubicaciones', 'id,nombre,empresa_id,general')
   const { items: emps } = useLista('empleados', 'id,nombre:nombres,apellidos,empresa_id,puesto', 'nombres')
   const [empresa, setEmpresa] = useState('')
   const [empleado, setEmpleado] = useState('')
@@ -190,7 +191,7 @@ function NuevaSolicitud({ modelos, consumibles, hayDe, solicitante, onCerrar, on
           <Campo label="Empresa"><select className="campo" value={empresa} onChange={e => { setEmpresa(e.target.value); setEmpleado(''); setUbicacion('') }}>{empresas.map(e => <option key={e.id} value={e.id}>{(e.nombre_corto as string) || e.nombre}</option>)}</select></Campo>
           <Campo label="¿Para cuándo?"><input className="campo" type="date" value={fecha} onChange={e => setFecha(e.target.value)} /></Campo>
           <Campo label="¿Para quién?"><select className="campo" value={empleado} onChange={e => setEmpleado(e.target.value)}><option value="">Para la obra en general</option>{emps.filter(x => x.empresa_id === empresa).map(x => <option key={x.id} value={x.id}>{x.nombre} {x.apellidos as string}</option>)}</select></Campo>
-          <Campo label="¿A dónde va?"><select className="campo" value={ubicacion} onChange={e => setUbicacion(e.target.value)}><option value="">—</option>{ubis.filter(u => u.empresa_id === empresa).map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}</select></Campo>
+          <Campo label="¿A dónde va?"><select className="campo" value={ubicacion} onChange={e => setUbicacion(e.target.value)}><option value="">—</option><OpcionesUbicacion items={ubis} empresa={empresa} /></select></Campo>
         </div>
 
         <div>

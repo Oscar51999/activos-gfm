@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { OpcionesUbicacion } from '../components/OpcionesUbicacion'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { SelectorPrestamo } from '../components/Prestamo'
 import { ArrowLeft, Search, X, Plus } from 'lucide-react'
@@ -33,7 +34,7 @@ export default function MovimientoNuevo() {
   const nav = useNavigate()
   const { perfil, esAdmin } = useAuth()
   const empresas = useLista('empresas')
-  const ubicaciones = useLista('ubicaciones', 'id,nombre,empresa_id,tipo')
+  const ubicaciones = useLista('ubicaciones', 'id,nombre,empresa_id,tipo,general')
   const empleados = useLista('empleados', 'id,nombres,apellidos,empresa_id,puesto', 'nombres')
 
   const [tipo, setTipo] = useState<TipoMov>((sp.get('tipo') as TipoMov) || 'asignacion')
@@ -117,7 +118,6 @@ export default function MovimientoNuevo() {
   }, [tipo, aEmpleado, sel])
   const bloqueado = faltas.some(f => f.bloquea) && !autorizo
 
-  const ubicVis = useMemo(() => ubicaciones.items.filter(u => u.empresa_id === empresa), [ubicaciones.items, empresa])
   const empVis = useMemo(() => empleados.items.filter(u => todasEmp || u.empresa_id === empresa || u.id === aEmpleado), [empleados.items, empresa, todasEmp, aEmpleado])
   const yaSel = new Set(sel.map(a => a.id))
 
@@ -268,7 +268,7 @@ export default function MovimientoNuevo() {
               <Campo label={tipo === 'devolucion' ? 'Regresa a *' : tipo === 'asignacion' ? 'Ubicación de uso' : 'Nueva ubicación'}>
                 <select className="campo" required={tipo === 'devolucion'} disabled={!empresa} value={aUbicacion} onChange={e => setAUbicacion(e.target.value)}>
                   <option value="">{tipo === 'devolucion' ? '— Selecciona —' : '— Misma ubicación —'}</option>
-                  {ubicVis.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
+                  <OpcionesUbicacion items={ubicaciones.items} empresa={empresa} />
                 </select>
               </Campo>
               {tipo !== 'devolucion' && <SelectorPrestamo valor={fechaDev} onCambio={setFechaDev} />}

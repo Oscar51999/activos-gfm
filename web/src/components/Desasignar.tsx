@@ -30,8 +30,9 @@ export function DesasignarModal({ empleado, activos, onCerrar, onListo }: { empl
   const fuera = activos.filter(a => !validos.includes(a))
 
   useEffect(() => {
-    supabase.from('ubicaciones').select('id,nombre,tipo').eq('empresa_id', empleado.empresa_id).eq('activo', true).order('nombre').then(({ data }) => {
-      const l = (data as { id: string; nombre: string; tipo: string }[]) ?? []
+    supabase.from('ubicaciones').select('id,nombre,tipo,general').or(`empresa_id.eq.${empleado.empresa_id},general.eq.true`).eq('activo', true).order('nombre').then(({ data }) => {
+      const d = (data as { id: string; nombre: string; tipo: string; general: boolean }[]) ?? []
+      const l = [...d.filter(u => u.general), ...d.filter(u => !u.general)]
       setUbis(l)
       const alm = l.find(u => u.tipo === 'almacen')?.id ?? l.find(u => u.id === validos[0]?.ubicacion_id)?.id ?? l[0]?.id ?? ''
       setDestino(d => d || alm)
@@ -92,7 +93,7 @@ export function DesasignarModal({ empleado, activos, onCerrar, onListo }: { empl
           <Campo label="Regresa a">
             <select className="campo" value={destino} onChange={e => setDestino(e.target.value)}>
               {ubis.length === 0 && <option value="">La empresa no tiene ubicaciones</option>}
-              {ubis.map(u => <option key={u.id} value={u.id}>{u.nombre}{u.tipo === 'almacen' ? ' · almacén' : ''}</option>)}
+              {ubis.map(u => <option key={u.id} value={u.id}>{u.nombre}{u.tipo === 'almacen' ? ' · almacén' : (u as { general?: boolean }).general ? ' · oficina general' : ''}</option>)}
             </select>
           </Campo>
           <Campo label="Estado en que lo entrega"><select className="campo" value={estado} onChange={e => setEstado(e.target.value)}>{ESTADOS.map(x => <option key={x}>{x}</option>)}</select></Campo>

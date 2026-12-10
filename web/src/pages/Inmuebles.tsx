@@ -15,7 +15,7 @@ import { DocumentosPanel, TIPOS_DOC, BASICOS_INMUEBLE, estadoDoc, type Documento
 export type Inmueble = { id: string; codigo: string; empresa_id: string; nombre: string; propietario: string | null; clave_catastral: string | null
   superficie_terreno: number | null; superficie_construccion: number | null; calle: string | null; numero_ext: string | null; numero_int: string | null; manzana: string | null; lote: string | null
   colonia: string | null; entre_calles: string | null; municipio: string | null; estado: string | null; cp: string | null; tipo: string; clasificacion: string | null; situacion: string | null
-  servicios: string[]; colindancias: string | null; observaciones: string | null; foto: string | null; latitud: number | null; longitud: number | null; ubicacion_id: string | null; activo: boolean
+  servicios: string[]; colindancias: string | null; observaciones: string | null; foto: string | null; latitud: number | null; longitud: number | null; ubicacion_id: string | null; activo: boolean; oficina_general?: boolean
   encargado_id?: string | null; telefono?: string | null; estatus_operacion?: string; puestos_trabajo?: number | null; horario?: string | null
   capacidad_personas?: number | null; ocupacion?: number | null; cuartos?: number | null; banos?: number | null; obra_cc_id?: string | null; fecha_apertura?: string | null; fecha_cierre?: string | null
   encargado?: { nombres: string; apellidos: string | null } | null; obra?: { clave: string; nombre: string } | null
@@ -83,7 +83,7 @@ export default function Inmuebles() {
   }
   useEffect(cargar, [])
 
-  const vis = useMemo(() => (lista ?? []).filter(i => (grupo === 'todos' || grupoDe(i.tipo) === grupo) && (!empresa || i.empresa_id === empresa) && (!tipo || i.tipo === tipo)
+  const vis = useMemo(() => (lista ?? []).filter(i => (grupo === 'todos' || (grupo === 'generales' ? !!i.oficina_general : grupoDe(i.tipo) === grupo)) && (!empresa || i.empresa_id === empresa) && (!tipo || i.tipo === tipo)
     && (!q || [i.codigo, i.nombre, i.clave_catastral, i.colonia, i.propietario].some(x => x?.toLowerCase().includes(q.toLowerCase())))), [lista, empresa, tipo, q, grupo])
   if (!lista) return <Cargando />
   const exps = new Map(lista.map(i => [i.id, expediente(docs.filter(d => d.inmueble_id === i.id))]))
@@ -101,16 +101,16 @@ export default function Inmuebles() {
         <div className="flex flex-wrap gap-2">
         {puedeEditar && <button className={editando ? 'btn-primario' : 'btn-sec'} onClick={() => setEditando(v => !v)}>{editando ? <><Check size={16} />Terminar</> : <><Pencil size={16} />Editar</>}</button>}
         {puedeEditar && <button className="btn-sec" onClick={() => setImportar(true)}><Upload size={16} />Importar Excel</button>}
-        {puedeEditar && <button className="btn-primario" onClick={() => setNuevo(true)}><Plus size={16} />{grupo === 'campamentos' ? 'Nuevo campamento' : grupo === 'oficinas' ? 'Nueva oficina' : 'Nuevo inmueble'}</button>}
+        {puedeEditar && <button className="btn-primario" onClick={() => setNuevo(true)}><Plus size={16} />{grupo === 'campamentos' ? 'Nuevo campamento' : grupo === 'oficinas' || grupo === 'generales' ? 'Nueva oficina' : 'Nuevo inmueble'}</button>}
         </div>
         {importar && <ImportarInmuebles abierto onCerrar={() => setImportar(false)} onListo={() => { setImportar(false); cargar() }} />}
       </div>
 
       <div className="mb-5">
         <p className="mb-2 text-[11px] font-medium uppercase tracking-[.16em] text-stone-500">Ver</p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="tablist">
-          {[...GRUPOS_INM, { k: 'todos', t: 'Todos', tipos: [], icono: Landmark }].map(g => {
-            const n = g.k === 'todos' ? lista.length : lista.filter(i => grupoDe(i.tipo) === g.k).length
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" role="tablist">
+          {[{ k: 'generales', t: 'Oficinas generales', tipos: [], icono: MapPin }, ...GRUPOS_INM, { k: 'todos', t: 'Todos', tipos: [], icono: Landmark }].map(g => {
+            const n = g.k === 'todos' ? lista.length : g.k === 'generales' ? lista.filter(i => i.oficina_general).length : lista.filter(i => grupoDe(i.tipo) === g.k).length
             const on = grupo === g.k
             return <button key={g.k} role="tab" aria-selected={on} onClick={() => setGrupo(g.k)} className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-left transition ${on ? 'border-marca bg-marca/15 text-tinta shadow-[0_0_0_1px_var(--color-marca)]' : 'border-stone-200 text-stone-500 hover:border-stone-300 hover:text-tinta'}`}>
               <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${on ? 'bg-marca text-[#120D04]' : 'bg-stone-100'}`}><g.icono size={18} /></span>
@@ -120,7 +120,7 @@ export default function Inmuebles() {
         </div>
       </div>
 
-      {grupo === 'campamentos' ? (() => {
+      {grupo === 'generales' ? <OficinasGenerales lista={lista} puedeEditar={puedeEditar} onCambio={cargar} /> : grupo === 'campamentos' ? (() => {
         const cs = lista.filter(i => grupoDe(i.tipo) === 'campamentos' && i.estatus_operacion !== 'cerrado')
         const cap = cs.reduce((s, i) => s + (i.capacidad_personas ?? 0), 0), oc = cs.reduce((s, i) => s + (i.ocupacion ?? 0), 0)
         return <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -144,7 +144,7 @@ export default function Inmuebles() {
       <div className="mb-4 flex flex-wrap gap-2">
         <div className="relative min-w-0 flex-1 sm:max-w-xs"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input className="campo !pl-9" value={q} onChange={e => setQ(e.target.value)} placeholder="Nombre, clave catastral, colonia…" /></div>
         <select className="campo !w-auto" value={empresa} onChange={e => setEmpresa(e.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{empresas.map(e => <option key={e.id} value={e.id}>{(e.nombre_corto as string) || e.nombre}</option>)}</select>
-        <select className="campo !w-auto" value={tipo} onChange={e => setTipo(e.target.value)} aria-label="Tipo"><option value="">Todos los tipos</option>{Object.entries(TIPOS_INM).filter(([k]) => grupo === 'todos' || grupoDe(k) === grupo).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
+        <select className="campo !w-auto" value={tipo} onChange={e => setTipo(e.target.value)} aria-label="Tipo"><option value="">Todos los tipos</option>{Object.entries(TIPOS_INM).filter(([k]) => grupo === 'todos' || grupo === 'generales' || grupoDe(k) === grupo).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
       </div>
 
       {editando && <p className="mb-3 rounded-xl border border-marca/30 bg-marca/10 px-4 py-2.5 text-sm">Modo edición: toca <Pencil size={13} className="inline" /> para cambiar los datos o <Trash2 size={13} className="inline text-red-600" /> para eliminar.</p>}
@@ -161,6 +161,7 @@ export default function Inmuebles() {
                 <div className="relative h-32 overflow-hidden bg-gradient-to-br from-stone-100 to-transparent">
                   {i.foto ? <img src={i.foto} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /> : <div className="grid h-full place-items-center text-stone-300"><Building2 size={40} strokeWidth={1.2} /></div>}
                   <span className="absolute left-3 top-3 rounded-full bg-lienzo/80 px-2.5 py-0.5 text-[11px] font-medium text-tinta backdrop-blur">{TIPOS_INM[i.tipo]}</span>
+                  {i.oficina_general && <span className="absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full bg-marca px-2.5 py-0.5 text-[11px] font-semibold text-[#120D04]"><MapPin size={11} />Oficina general</span>}
                   {grupoDe(i.tipo) !== 'otros' && i.estatus_operacion && <span className={`absolute right-3 top-3 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${OPERACION[i.estatus_operacion]?.c}`}>{OPERACION[i.estatus_operacion]?.t}</span>}
                   <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5" style={{ background: i.empresas?.color ?? '#E2A64B' }} />
                 </div>
@@ -193,7 +194,7 @@ export default function Inmuebles() {
           <button className="btn-peligro" onClick={async () => { const { error } = await supabase.from('inmuebles').update({ activo: false }).eq('id', borrar.id); if (!error) { setLista(l => (l ?? []).filter(x => x.id !== borrar.id)); setBorrar(null) } }}><Trash2 size={15} />Eliminar</button>
         </div>
       </Modal>}
-      {nuevo && <InmuebleModal tipoInicial={grupo === 'campamentos' ? 'campamento' : grupo === 'oficinas' ? 'oficina' : 'terreno'} onCerrar={() => setNuevo(false)} onListo={id => { setNuevo(false); nav(`/inmuebles/${id}`) }} />}
+      {nuevo && <InmuebleModal general={grupo === 'generales'} tipoInicial={grupo === 'campamentos' ? 'campamento' : grupo === 'oficinas' || grupo === 'generales' ? 'oficina' : 'terreno'} onCerrar={() => setNuevo(false)} onListo={id => { setNuevo(false); nav(`/inmuebles/${id}`) }} />}
     </div>
   )
 }
@@ -289,7 +290,8 @@ export function InmuebleDetalle() {
   )
 }
 
-function InmuebleModal({ inmueble, tipoInicial = 'terreno', onCerrar, onListo }: { inmueble?: Inmueble; tipoInicial?: string; onCerrar: () => void; onListo: (id: string) => void }) {
+function InmuebleModal({ inmueble, tipoInicial = 'terreno', general: generalIni = false, onCerrar, onListo }: { inmueble?: Inmueble; tipoInicial?: string; general?: boolean; onCerrar: () => void; onListo: (id: string) => void }) {
+  const [general, setGeneral] = useState<boolean>(inmueble ? !!inmueble.oficina_general : generalIni)
   const { items: emps } = useLista('empleados', 'id,nombres,apellidos,empresa_id', 'nombres')
   const { items: ccs } = useLista('centros_costo', 'id,clave,nombre,empresa_id,es_obra', 'clave')
   const { items: empresas } = useLista('empresas', 'id,nombre,nombre_corto')
@@ -317,7 +319,7 @@ function InmuebleModal({ inmueble, tipoInicial = 'terreno', onCerrar, onListo }:
     datos.superficie_construccion = f.superficie_construccion ? Number(f.superficie_construccion) : null
     for (const k of ['puestos_trabajo', 'capacidad_personas', 'ocupacion', 'cuartos', 'banos']) datos[k] = f[k] ? Number(f[k]) : null
     datos.estatus_operacion = f.estatus_operacion || 'operando'
-    Object.assign(datos, { servicios, foto, latitud: c?.lat ?? null, longitud: c?.lng ?? null, nombre: f.nombre.trim() })
+    Object.assign(datos, { servicios, foto, latitud: c?.lat ?? null, longitud: c?.lng ?? null, nombre: f.nombre.trim(), oficina_general: general })
     const r = inmueble ? await supabase.from('inmuebles').update(datos).eq('id', inmueble.id).select('id').single() : await supabase.from('inmuebles').insert(datos).select('id').single()
     if (r.error) return setError(mensajeError(r.error))
     onListo((r.data as { id: string }).id)
@@ -385,6 +387,8 @@ function InmuebleModal({ inmueble, tipoInicial = 'terreno', onCerrar, onListo }:
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Campo label="Ubicación en Google Maps"><input className="campo" value={coord} onChange={e => setCoord(e.target.value)} placeholder="Pega el enlace o 24.1426, -110.3128" /></Campo>
+          <label className="flex items-start gap-2.5 rounded-xl border border-marca/30 bg-marca/5 p-3 text-sm sm:col-span-2"><input type="checkbox" className="mt-0.5" checked={general} onChange={e => setGeneral(e.target.checked)} />
+            <span><b>Oficina general</b><span className="block text-xs text-stone-500">Aparece como ubicación para los activos de <b>todas</b> las empresas (ej. Oficina Durango). Un equipo de Vanguardia puede quedar físicamente aquí.</span></span></label>
           <Campo label="También es lugar de activos (opcional)"><select className="campo" value={f.ubicacion_id} onChange={set('ubicacion_id')}><option value="">No</option>{ubis.filter(u => u.empresa_id === f.empresa_id).map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}</select></Campo>
           <Campo label="Colindancias"><textarea className="campo" rows={2} value={f.colindancias} onChange={set('colindancias')} placeholder="Norte: 20 m con… Sur: …" /></Campo>
           <Campo label="Observaciones"><textarea className="campo" rows={2} value={f.observaciones} onChange={set('observaciones')} /></Campo>
@@ -398,5 +402,53 @@ function InmuebleModal({ inmueble, tipoInicial = 'terreno', onCerrar, onListo }:
         </div>
       </div>
     </Modal>
+  )
+}
+
+/** Edificios del grupo que sirven de ubicación para activos de cualquier empresa. */
+function OficinasGenerales({ lista, puedeEditar, onCambio }: { lista: Inmueble[]; puedeEditar: boolean; onCambio: () => void }) {
+  const gen = lista.filter(i => i.oficina_general)
+  const [conteo, setConteo] = useState<Record<string, number>>({})
+  const [agregar, setAgregar] = useState('')
+  const [error, setError] = useState('')
+  const ids = gen.map(i => i.ubicacion_id).filter(Boolean).join(',')
+  useEffect(() => {
+    if (!ids) { setConteo({}); return }
+    supabase.from('activos').select('ubicacion_id').in('ubicacion_id', ids.split(',')).neq('estatus', 'baja').then(({ data }) => {
+      const c: Record<string, number> = {}
+      for (const r of (data as { ubicacion_id: string }[]) ?? []) c[r.ubicacion_id] = (c[r.ubicacion_id] ?? 0) + 1
+      setConteo(c)
+    })
+  }, [ids])
+  async function marcar(id: string, valor: boolean) {
+    setError('')
+    const { error } = await supabase.from('inmuebles').update({ oficina_general: valor }).eq('id', id)
+    if (error) { setError(mensajeError(error)); return }
+    setAgregar(''); onCambio()
+  }
+  const candidatos = lista.filter(i => !i.oficina_general && ['oficina', 'bodega', 'taller'].includes(i.tipo))
+  return (
+    <div className="mb-6 space-y-3">
+      <div className="tarjeta p-4 text-sm">
+        <p className="flex items-center gap-2 font-semibold"><MapPin size={16} className="text-marca" />Oficinas generales · {gen.length}</p>
+        <p className="mt-1 text-stone-500">Son los edificios donde físicamente están los equipos. Aparecen primero al elegir la ubicación de un activo o de un resguardo, <b>sin importar la empresa</b> del activo o del empleado. Los centros de costo siguen disponibles, pero ya no es necesario usarlos como ubicación.</p>
+        {puedeEditar && candidatos.length > 0 && <div className="mt-3 flex flex-wrap gap-2">
+          <select className="campo !w-auto min-w-0 flex-1 sm:max-w-sm" value={agregar} onChange={e => setAgregar(e.target.value)} aria-label="Inmueble para agregar"><option value="">Agregar un inmueble como oficina general…</option>{candidatos.map(i => <option key={i.id} value={i.id}>{i.nombre} · {i.empresas?.nombre_corto || i.empresas?.nombre}</option>)}</select>
+          <button className="btn-primario" disabled={!agregar} onClick={() => marcar(agregar, true)}><Plus size={16} />Agregar</button>
+        </div>}
+        {error && <div className="mt-2"><Aviso>{error}</Aviso></div>}
+      </div>
+      {gen.length > 0 && <div className="tarjeta overflow-x-auto">
+        <table className="w-full min-w-[520px] text-sm">
+          <thead><tr className="border-b border-stone-200 text-left text-[11px] uppercase tracking-wider text-stone-500"><th className="px-4 py-2.5">Oficina</th><th className="px-4 py-2.5">Inmueble de</th><th className="px-4 py-2.5 text-right">Activos aquí</th><th className="px-4 py-2.5" /></tr></thead>
+          <tbody>{gen.map(i => <tr key={i.id} className="border-b border-stone-100 last:border-0">
+            <td className="px-4 py-2.5"><Link to={`/inmuebles/${i.id}`} className="font-medium hover:text-marca">{i.nombre}</Link>{i.municipio && <span className="block text-xs text-stone-500">{i.municipio}</span>}</td>
+            <td className="px-4 py-2.5 text-stone-600">{i.empresas?.nombre_corto || i.empresas?.nombre}</td>
+            <td className="cifra px-4 py-2.5 text-right">{i.ubicacion_id ? <Link className="text-marca hover:underline" to={`/activos?ubicacion=${i.ubicacion_id}`}>{conteo[i.ubicacion_id] ?? 0}</Link> : 0}</td>
+            <td className="px-4 py-2.5 text-right">{puedeEditar && <button className="text-xs text-stone-500 hover:text-red-700" onClick={() => marcar(i.id, false)}>Quitar</button>}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+    </div>
   )
 }

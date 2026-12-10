@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { OpcionesUbicacion, ubicacionesDe } from '../components/OpcionesUbicacion'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { ArrowLeft, Camera, X, Plus, Images } from 'lucide-react'
 import { supabase, ESTATUS, mensajeError, TIPOS_UBICACION, type Estatus } from '../lib/supabase'
@@ -26,7 +27,7 @@ export default function ActivoForm() {
   const categorias = useLista('categorias', 'id,nombre,es_vehiculo,padre_id')
   const marcas = useLista('marcas')
   const modelos = useLista('modelos', 'id,nombre,marca_id,categoria_id,descripcion')
-  const ubicaciones = useLista('ubicaciones', 'id,nombre,empresa_id,tipo')
+  const ubicaciones = useLista('ubicaciones', 'id,nombre,empresa_id,tipo,general')
   const empleados = useLista('empleados', 'id,nombres,apellidos,empresa_id', 'nombres')
   const [a, setA] = useState<Activo | null>(null)
   const [v, setV] = useState<Vehiculo>(VEH_VACIO)
@@ -148,7 +149,7 @@ export default function ActivoForm() {
     }
   }
 
-  const ubicVis = ubicaciones.items.filter(u => u.empresa_id === a.empresa_id)
+  const ubicVis = ubicacionesDe(ubicaciones.items, a.empresa_id).todas
   const empVis = empleados.items.filter(u => todasEmp || u.empresa_id === a.empresa_id || u.id === a.responsable_id)
   const nomEmpresa = (eid: unknown) => empresas.items.find(x => x.id === eid)?.nombre ?? ''
   const modVis = modelos.items.filter(m => m.marca_id === a.marca_id)
@@ -245,7 +246,7 @@ export default function ActivoForm() {
                 <div className="flex gap-2">
                   <select className="campo min-w-0 flex-1" value={a.ubicacion_id ?? ''} disabled={!a.empresa_id} onChange={e => set('ubicacion_id', e.target.value || null)}>
                     <option value="">{a.empresa_id ? (ubicVis.length ? '— Elige —' : '— Sin ubicaciones, crea una —') : '— Elige primero la empresa —'}</option>
-                    {(Object.keys(TIPOS_UBICACION) as (keyof typeof TIPOS_UBICACION)[]).map(t => { const l = ubicVis.filter(o => o.tipo === t); return l.length ? <optgroup key={t} label={TIPOS_UBICACION[t]}>{l.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}</optgroup> : null })}
+                    <OpcionesUbicacion items={ubicaciones.items} empresa={a.empresa_id} tipos={TIPOS_UBICACION} />
                   </select>
                   <button type="button" className="btn-sec shrink-0 px-3" disabled={!a.empresa_id} title="Nueva ubicación" aria-label="Nueva ubicación" onClick={() => { setErrUbi(''); setNuevaUbi({ nombre: '', tipo: 'oficina' }) }}><Plus size={16} /></button>
                 </div>

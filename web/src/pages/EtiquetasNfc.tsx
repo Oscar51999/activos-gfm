@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { OpcionesUbicacion } from '../components/OpcionesUbicacion'
 import { Link } from 'react-router-dom'
 import { Nfc, CheckCircle2, AlertTriangle, SkipForward, Search, Undo2 } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
@@ -19,7 +20,7 @@ export default function EtiquetasNfc() {
   const { puedeEditar } = useAuth()
   const empresas = useLista('empresas')
   const categorias = useLista('categorias', 'id,nombre')
-  const ubicaciones = useLista('ubicaciones', 'id,nombre,empresa_id')
+  const ubicaciones = useLista('ubicaciones', 'id,nombre,empresa_id,general')
   const [f, setF] = useState({ empresa: '', categoria: '', ubicacion: '', q: '', estado: 'sin' as Estado })
   const [resumen, setResumen] = useState<Record<Estado, number> | null>(null)
   const [lista, setLista] = useState<A[] | null>(null)
@@ -102,7 +103,6 @@ export default function EtiquetasNfc() {
   }
 
   if (!puedeEditar) return <div className="tarjeta"><Vacio titulo="Sin permiso" texto="Solo quien puede editar activos liga stickers NFC." /></div>
-  const ubis = ubicaciones.items.filter(u => !f.empresa || u.empresa_id === f.empresa)
 
   return (
     <div>
@@ -121,7 +121,7 @@ export default function EtiquetasNfc() {
           <input className="campo !pl-9" placeholder="Buscar código, No. económico, serie, responsable…" value={f.q} onChange={e => setF({ ...f, q: e.target.value })} /></label>
         <select className="campo" value={f.empresa} onChange={e => setF({ ...f, empresa: e.target.value, ubicacion: '' })}><option value="">Todas las empresas</option>{empresas.items.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</select>
         <select className="campo" value={f.categoria} onChange={e => setF({ ...f, categoria: e.target.value })}><option value="">Todas las categorías</option>{categorias.items.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select>
-        <select className="campo" value={f.ubicacion} onChange={e => setF({ ...f, ubicacion: e.target.value })}><option value="">Todas las ubicaciones</option>{ubis.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}</select>
+        <select className="campo" value={f.ubicacion} onChange={e => setF({ ...f, ubicacion: e.target.value })}><option value="">Todas las ubicaciones</option><OpcionesUbicacion items={ubicaciones.items} empresa={f.empresa} /></select>
       </div>
 
       {!lista ? <Cargando /> : (
