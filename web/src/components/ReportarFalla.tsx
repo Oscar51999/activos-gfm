@@ -45,7 +45,7 @@ export default function ReportarFalla({ qr, anonimo = false, onListo, nombreInic
     <div className="py-6 text-center">
       <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 shadow-[0_0_40px_-8px_rgb(52_211_153/.7)]"><Check size={30} /></div>
       <p className="text-lg font-semibold">Reporte enviado</p>
-      <p className="mt-1 text-sm text-stone-500">Folio <span className="font-mono text-marca">{folio}</span>. Almacén ya lo puede ver y le dará seguimiento.</p>
+      <p className="mt-1 text-sm text-stone-500">Folio <span className="font-mono text-marca">{folio}</span>. También se abrió un ticket en la Mesa de ayuda IT para darle seguimiento.</p>
     </div>
   )
 
