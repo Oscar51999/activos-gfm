@@ -13,7 +13,7 @@ import { pdfTabla } from '../lib/pdf'
 import { iconoCategoria } from '../components/FotoActivo'
 import { Firmas } from '../components/Firmas'
 
-type Resg = { activo_id: string; movimiento_id: string; folio: string; firma_entrega_ok: boolean; firma_recibe_ok: boolean }
+type Resg = { activo_id: string; movimiento_id: string; folio: string; tipo: string; fecha: string; firma_entrega_ok: boolean; firma_recibe_ok: boolean }
 
 export type ActivoFila = {
   id: string; codigo: string; qr: string; descripcion: string; serie: string | null; numero_economico: string | null
@@ -94,7 +94,7 @@ export default function Activos() {
       if (error) setError(mensajeError(error))
       const l = (data as ActivoFila[]) ?? []
       setFilas(l); setTotal(count ?? 0)
-      if (l.length) supabase.from('v_activo_resguardo').select('activo_id,movimiento_id,folio,firma_entrega_ok,firma_recibe_ok').in('activo_id', l.map(x => x.id))
+      if (l.length) supabase.from('v_activo_resguardo').select('activo_id,movimiento_id,folio,tipo,fecha,firma_entrega_ok,firma_recibe_ok').in('activo_id', l.map(x => x.id))
         .then(({ data: rs }) => { if (vivo) setResg(new Map(((rs as Resg[]) ?? []).map(x => [x.activo_id, x]))) })
     })
     return () => { vivo = false }
@@ -122,10 +122,20 @@ export default function Activos() {
     if (error) { setError(mensajeError(error)); return null }
     return (data as ActivoFila[]) ?? []
   }
+  async function fechasAsignacion(d: ActivoFila[]) {
+    const m = new Map<string, string>()
+    const ids = d.filter(x => x.estatus === 'asignado').map(x => x.id)
+    for (let i = 0; i < ids.length; i += 300) {
+      const { data } = await supabase.from('v_activo_resguardo').select('activo_id,tipo,fecha').in('activo_id', ids.slice(i, i + 300))
+      for (const x of (data as { activo_id: string; tipo: string; fecha: string }[]) ?? []) if (['asignacion', 'traspaso'].includes(x.tipo)) m.set(x.activo_id, new Date(x.fecha).toLocaleDateString('es-MX'))
+    }
+    return m
+  }
   async function exportar() {
     const d = await datosExport(); if (!d) return
+    const fa = await fechasAsignacion(d)
     descargar(libroExcel<ActivoFila>([{ nombre: 'Activos', titulo: `Activos${descripcionFiltros() ? ' · ' + descripcionFiltros() : ''}`, filas: d,
-      columnas: cols.map(([k, t, w]) => ({ titulo: t, valor: (r: ActivoFila) => valor(r, k), ancho: w })) }]), `activos-${new Date().toISOString().slice(0, 10)}.xlsx`)
+      columnas: [...cols.map(([k, t, w]) => ({ titulo: t, valor: (r: ActivoFila) => valor(r, k), ancho: w })), { titulo: 'Asignado el', valor: (r: ActivoFila) => fa.get(r.id) ?? '', ancho: 14 }] }]), `activos-${new Date().toISOString().slice(0, 10)}.xlsx`)
   }
   async function exportarPdf() {
     const d = await datosExport(); if (!d) return
@@ -209,7 +219,7 @@ export default function Activos() {
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Código</th><th className="px-4 py-2.5 font-medium">Activo</th>
                   <th className="px-4 py-2.5 font-medium">No. econ. / Serie</th><th className="px-4 py-2.5 font-medium">Ubicación</th>
-                  <th className="px-4 py-2.5 font-medium">Responsable</th><th className="px-4 py-2.5 font-medium">Estatus</th><th className="px-4 py-2.5 font-medium">Firmas</th>
+                  <th className="px-4 py-2.5 font-medium">Responsable</th><th className="whitespace-nowrap px-4 py-2.5 font-medium">Asignado el</th><th className="px-4 py-2.5 font-medium">Estatus</th><th className="px-4 py-2.5 font-medium">Firmas</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -226,6 +236,11 @@ export default function Activos() {
                     </td>
                     <td className="px-4 py-2.5"><p>{r.ubicacion ?? '—'}</p><p className="text-xs text-stone-500">{r.empresa}</p></td>
                     <td className="px-4 py-2.5">{r.responsable || '—'}</td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-xs">{(() => { const g = resg.get(r.id)
+                      if (r.estatus !== 'asignado' || !g || !['asignacion', 'traspaso'].includes(g.tipo)) return <span className="text-stone-400">—</span>
+                      const d = new Date(g.fecha), dias = Math.floor((Date.now() - d.getTime()) / 864e5)
+                      return <><p>{d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })}</p><p className="text-stone-500">{dias <= 0 ? 'hoy' : dias === 1 ? 'hace 1 día' : dias < 60 ? `hace ${dias} días` : `hace ${Math.round(dias / 30)} meses`}</p></>
+                    })()}</td>
                     <td className="px-4 py-2.5"><EstatusBadge estatus={r.estatus} /></td>
                     <td className="px-4 py-2.5" onClick={e => e.stopPropagation()}>{(() => { const g = resg.get(r.id); return g ? (
                       <div className="space-y-1">
