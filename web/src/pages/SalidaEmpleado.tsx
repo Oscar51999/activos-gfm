@@ -5,7 +5,7 @@ import { supabase, mensajeError } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { nombreEmpleado, fecha } from '../lib/hooks'
 import { nombresUsuarios } from '../lib/nombresUsuarios'
-import { Cargando, Aviso, Campo } from '../components/ui'
+import { Cargando, Aviso, Campo, Regreso } from '../components/ui'
 import { LogoFirme } from '../components/Logo'
 
 type Emp = { id: string; nombres: string; apellidos: string | null; puesto: string | null; codigo: string | null; activo: boolean; empresa_id: string; empresas: { nombre: string; razon_social: string | null } | null }
@@ -58,7 +58,7 @@ export default function SalidaEmpleado() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <Link to={`/empleados/${emp.id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta"><ArrowLeft size={15} />{nombre}</Link>
+      <Regreso to={`/empleados/${emp.id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta">{nombre}</Regreso>
       <h1 className="text-2xl font-semibold sm:text-3xl">Salida del empleado</h1>
       <p className="mb-6 mt-1 text-sm text-stone-500">{[emp.puesto, emp.empresas?.nombre].filter(Boolean).join(' · ')}. Antes de emitir la carta de no adeudo debe entregar todo su equipo y liberar sus licencias.</p>
 

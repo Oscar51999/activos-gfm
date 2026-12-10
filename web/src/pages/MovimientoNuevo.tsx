@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { OpcionesUbicacion } from '../components/OpcionesUbicacion'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { SelectorPrestamo } from '../components/Prestamo'
-import { ArrowLeft, Search, X, Plus } from 'lucide-react'
+import { Search, X, Plus } from 'lucide-react'
 import { supabase, mensajeError, TIPOS_MOV, BUCKET, type TipoMov, type Estatus } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLista, nombreEmpleado } from '../lib/hooks'
-import { Encabezado, Campo, Aviso, EstatusBadge } from '../components/ui'
+import { Encabezado, Campo, Aviso, EstatusBadge, Regreso } from '../components/ui'
 import FirmaPad, { type FirmaPadRef } from '../components/FirmaPad'
 import { revisarRequisitos, type Falta } from '../lib/requisitos'
 import { IdCard, Camera } from 'lucide-react'
@@ -164,7 +164,7 @@ export default function MovimientoNuevo() {
 
   return (
     <form onSubmit={guardar}>
-      <Link to="/resguardos" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta"><ArrowLeft size={15} />Resguardos</Link>
+      <Regreso to="/resguardos" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta">Resguardos</Regreso>
       <Encabezado titulo="Nuevo movimiento" sub={AYUDA[tipo]} />
 
       <div className="mb-6 inline-flex rounded-lg border border-stone-300 bg-white p-1">

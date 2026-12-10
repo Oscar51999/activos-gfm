@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { ArrowLeft, Printer, Radio, Send, Download, FileText, Ticket, Info } from 'lucide-react'
+import { Printer, Radio, Send, Download, FileText, Ticket, Info } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
 import { urlQR, epcDeCodigo } from '../lib/qr'
 import { FORMATOS, zplEtiqueta, enviarABrowserPrint, descargarTexto, type DatosEtiqueta } from '../lib/zpl'
-import { Cargando, Aviso } from '../components/ui'
+import { Cargando, Aviso, Regreso } from '../components/ui'
 import type { ActivoFila } from './Activos'
 import { MonogramaFirme } from '../components/Logo'
 
@@ -78,7 +78,7 @@ export default function Etiquetas() {
       {modo === 'termica' && <style>{`@media print { @page { size: ${formato.anchoMm}mm ${formato.altoMm}mm; margin: 0 } body * { visibility: hidden } #etq-termicas, #etq-termicas * { visibility: visible } #etq-termicas { position: absolute; inset: 0 auto auto 0; gap: 0 !important; padding: 0 !important; background: #fff } .etq-term { border: 0 !important; border-radius: 0 !important; break-after: page; page-break-after: always } }`}</style>}
       <div className="no-print mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link to={esPos ? '/posiciones' : '/activos'} className="mb-2 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta"><ArrowLeft size={15} />{esPos ? 'Posiciones' : 'Activos'}</Link>
+          <Regreso to={esPos ? '/posiciones' : '/activos'} className="mb-2 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta">{esPos ? 'Posiciones' : 'Activos'}</Regreso>
           <h1 className="text-2xl font-semibold">{esPos ? 'Etiquetas de posiciones' : 'Etiquetas QR y RFID'}</h1>
           <p className="text-sm text-stone-500">{items.length} etiqueta(s){items.length === 500 ? ' (máximo 500 por impresión)' : ''}.</p>
         </div>

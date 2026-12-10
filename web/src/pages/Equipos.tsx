@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { UsersRound, Plus, Pencil, ArrowLeft, Crown, AlertTriangle, CheckCircle2, CircleDot, Search, Trash2 } from 'lucide-react'
+import { UsersRound, Plus, Pencil, Crown, AlertTriangle, CheckCircle2, CircleDot, Search, Trash2 } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
 import { useAuth, fotoPerfil } from '../lib/auth'
-import { Encabezado, Cargando, Vacio, Modal, Campo, Aviso } from '../components/ui'
+import { Encabezado, Cargando, Vacio, Modal, Campo, Aviso, Regreso } from '../components/ui'
 import Actividades from './Actividades'
 
 type Equipo = { id: string; nombre: string; descripcion: string | null; color: string; miembros: number; abiertas: number; atoradas: number; vencidas: number; listas: number; soy_miembro: boolean }
@@ -91,7 +91,7 @@ function EquipoDetalle({ id }: { id: string }) {
   const soyLider = miembros.some(m => m.id === perfil?.id && m.es_lider)
   return (
     <div>
-      <Link to="/equipos" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-marca"><ArrowLeft size={15} />Equipos de trabajo</Link>
+      <Regreso to="/equipos" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-marca">Equipos de trabajo</Regreso>
       <section className="tarjeta mb-6 overflow-hidden p-0">
         <div className="h-1.5" style={{ background: e.color }} />
         <div className="flex flex-wrap items-center justify-between gap-4 p-5">

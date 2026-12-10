@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Printer, Undo2, PenLine, Upload, FileText, CheckCircle2, History, AlertTriangle } from 'lucide-react'
+import { Printer, Undo2, PenLine, Upload, FileText, CheckCircle2, History, AlertTriangle } from 'lucide-react'
 import { supabase, mensajeError, BUCKET } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { nombreEmpleado, moneda } from '../lib/hooks'
 import { urlFirmada } from '../lib/fotos'
-import { Cargando, Aviso, Vacio, Modal, Campo } from '../components/ui'
+import { Cargando, Aviso, Vacio, Modal, Campo, Regreso } from '../components/ui'
 import FirmaPad, { type FirmaPadRef } from '../components/FirmaPad'
 import type { ActivoFila } from './Activos'
 import { LogoFirme } from '../components/Logo'
@@ -116,7 +116,7 @@ export default function ResguardoEmpleado() {
     <div>
       <div className="no-print mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link to={`/empleados/${emp.id}`} className="mb-2 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta"><ArrowLeft size={15} />{nombre}</Link>
+          <Regreso to={`/empleados/${emp.id}`} className="mb-2 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta">{nombre}</Regreso>
           <h1 className="text-2xl font-semibold">Resguardo general · {nombre}</h1>
           <p className="text-sm text-stone-500">{kit ? `${kit.folio} · firmado el ${fechaLarga(kit.created_at)} · ${kit.activos.length} activo(s)` : `Todos los activos a su cargo hoy (${activos.length}) en una sola carta para firmar.`}</p>
         </div>

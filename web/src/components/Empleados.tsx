@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Search, UserPlus, FileSpreadsheet, ClipboardSignature, ChevronRight, ChevronDown, Check, Undo2 } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { nombreEmpleado } from '../lib/hooks'
+import { nombreEmpleado, useRecordado } from '../lib/hooks'
 import { Modal, Campo, Aviso, Cargando, Vacio } from './ui'
 import FotoActivo from './FotoActivo'
 import { DesasignarModal, type ActAsignado } from './Desasignar'
@@ -27,8 +27,8 @@ export function ListaEmpleados({ empresaId, recargarFuera }: { empresaId?: strin
   const { puedeEditar, puedeResguardar } = useAuth()
   const [lista, setLista] = useState<Empleado[] | null>(null)
   const [acts, setActs] = useState<ActMini[]>([])
-  const [q, setQ] = useState('')
-  const [depto, setDepto] = useState('')
+  const [q, setQ] = useRecordado('empleados-q:' + (empresaId ?? 'todas'), '')
+  const [depto, setDepto] = useRecordado('empleados-depto:' + (empresaId ?? 'todas'), '')
   const [soloCon, setSoloCon] = useState(false)
   const [nuevo, setNuevo] = useState(false)
   const [importar, setImportar] = useState(false)

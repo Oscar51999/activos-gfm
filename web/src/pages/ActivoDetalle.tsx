@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { ArrowLeft, Pencil, Printer, Trash2, Camera, MapPin, User, Building2, UserPlus, Undo2, ArrowLeftRight, Siren, Archive, Car, CalendarClock, ShieldCheck, Nfc, Route, Images, Star, PenLine, FileText } from 'lucide-react'
+import { Pencil, Printer, Trash2, Camera, MapPin, User, Building2, UserPlus, Undo2, ArrowLeftRight, Siren, Archive, Car, CalendarClock, ShieldCheck, Nfc, Route, Images, Star, PenLine, FileText } from 'lucide-react'
 import { LigarNfc, prepararEstacion, soltarEstacion } from '../components/Nfc'
 import ReportarFalla, { TIPOS_REPORTE, type TipoReporte } from '../components/ReportarFalla'
 import { PrestamoBadge } from '../components/Prestamo'
@@ -23,7 +23,7 @@ import { useAuth } from '../lib/auth'
 import { fecha, moneda } from '../lib/hooks'
 import { subirFoto, urlFirmada } from '../lib/fotos'
 import { urlQR } from '../lib/qr'
-import { EstatusBadge, Cargando, Aviso, Modal } from '../components/ui'
+import { EstatusBadge, Cargando, Aviso, Modal, Regreso } from '../components/ui'
 import type { ActivoFila } from './Activos'
 import { TipoBadge } from './Movimientos'
 import { Firmas } from '../components/Firmas'
@@ -145,7 +145,7 @@ export default function ActivoDetalle() {
 
   return (
     <div>
-      <Link to="/activos" className="no-print mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta"><ArrowLeft size={15} />Activos</Link>
+      <Regreso to="/activos" className="no-print mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta">Activos</Regreso>
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>

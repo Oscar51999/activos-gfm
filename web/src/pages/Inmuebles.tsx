@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Landmark, Plus, Search, MapPin, Ruler, Pencil, ArrowLeft, Camera, ExternalLink, AlertTriangle, CheckCircle2, Droplets, Zap, Waves, Wifi, Flame, Route, FileText, Building2, Upload, Tent, Users, BedDouble, HardHat, Trash2, Check, X } from 'lucide-react'
+import { Landmark, Plus, Search, MapPin, Ruler, Pencil, Camera, ExternalLink, AlertTriangle, CheckCircle2, Droplets, Zap, Waves, Wifi, Flame, Route, FileText, Building2, Upload, Tent, Users, BedDouble, HardHat, Trash2, Check, X } from 'lucide-react'
 import { ImportarInmuebles } from '../components/Importadores'
 import { supabase, mensajeError } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { useLista } from '../lib/hooks'
+import { useLista, useRecordado } from '../lib/hooks'
 import { fotoProducto } from '../lib/logos'
 import { coordenadasDe, linkMaps, num } from '../lib/almacen'
-import { Cargando, Vacio, Aviso, Modal, Campo } from '../components/ui'
+import { Cargando, Vacio, Aviso, Modal, Campo, Regreso } from '../components/ui'
 import { PagosInmueble, FallasInmueble } from '../components/InmuebleExtras'
 import { registrarReciente } from '../lib/recientes'
 import { DocumentosPanel, TIPOS_DOC, BASICOS_INMUEBLE, estadoDoc, type Documento } from '../components/Documentos'
@@ -64,9 +64,9 @@ export default function Inmuebles() {
   const { puedeEditar } = useAuth()
   const [lista, setLista] = useState<Inmueble[] | null>(null)
   const [docs, setDocs] = useState<DocMin[]>([])
-  const [q, setQ] = useState('')
-  const [empresa, setEmpresa] = useState('')
-  const [tipo, setTipo] = useState('')
+  const [q, setQ] = useRecordado('inmuebles-q', '')
+  const [empresa, setEmpresa] = useRecordado('inmuebles-empresa', '')
+  const [tipo, setTipo] = useRecordado('inmuebles-tipo', '')
   const [grupo, setGrupoS] = useState<string>(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('grupo') ?? 'oficinas')
   const setGrupo = (g: string) => { setGrupoS(g); setTipo(''); history.replaceState(null, '', `#/inmuebles?grupo=${g}`) }
   const [nuevo, setNuevo] = useState(false)
@@ -222,7 +222,7 @@ export function InmuebleDetalle() {
   ]
   return (
     <div>
-      <Link to={`/inmuebles?grupo=${grupoDe(i.tipo)}`} className="mb-4 inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-marca"><ArrowLeft size={15} />{GRUPOS_INM.find(g => g.k === grupoDe(i.tipo))?.t ?? 'Inmuebles'}</Link>
+      <Regreso to={`/inmuebles?grupo=${grupoDe(i.tipo)}`} className="mb-4 inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-marca">{GRUPOS_INM.find(g => g.k === grupoDe(i.tipo))?.t ?? 'Inmuebles'}</Regreso>
       <div className="tarjeta relative mb-6 overflow-hidden">
         <div className="grid md:grid-cols-[300px_minmax(0,1fr)]">
           <div className="relative h-48 bg-gradient-to-br from-stone-100 to-transparent md:h-full">

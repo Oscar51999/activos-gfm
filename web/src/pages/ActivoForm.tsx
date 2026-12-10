@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { OpcionesUbicacion, ubicacionesDe } from '../components/OpcionesUbicacion'
 import { useNavigate, useParams, Link } from 'react-router-dom'
-import { ArrowLeft, Camera, X, Plus, Images } from 'lucide-react'
+import { Camera, X, Plus, Images } from 'lucide-react'
 import { supabase, ESTATUS, mensajeError, TIPOS_UBICACION, type Estatus } from '../lib/supabase'
 import { useLista, nombreEmpleado } from '../lib/hooks'
 import { subirFoto } from '../lib/fotos'
-import { Encabezado, Campo, Aviso, Cargando } from '../components/ui'
+import { Encabezado, Campo, Aviso, Cargando, Regreso } from '../components/ui'
 import { OpcionesCategoria, NuevoEnLinea, asegurarMarca } from '../components/CatalogoEnLinea'
 
 type Activo = {
@@ -156,7 +156,7 @@ export default function ActivoForm() {
 
   return (
     <form onSubmit={guardar}>
-      <Link to={id ? `/activos/${id}` : '/activos'} className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta"><ArrowLeft size={15} />Volver</Link>
+      <Regreso to={id ? `/activos/${id}` : '/activos'} className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta">Volver</Regreso>
       <Encabezado titulo={id ? 'Editar activo' : 'Nuevo activo'} sub={id ? undefined : 'El código y el QR se generan solos al guardar.'} />
 
       <div className="grid gap-6 lg:grid-cols-3">

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Boxes, Users, ClipboardSignature, PackagePlus, Pencil, Plus, ImagePlus, MapPin, Building2, ArrowUpRight, PenLine, Search } from 'lucide-react'
+import { Boxes, Users, ClipboardSignature, PackagePlus, Pencil, Plus, ImagePlus, MapPin, Building2, ArrowUpRight, PenLine, Search } from 'lucide-react'
 import { supabase, mensajeError, ESTATUS, TIPOS_UBICACION, type Estatus, type TipoMov } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { procesarLogo, type EmpresaLogo } from '../lib/logos'
-import { Cargando, Modal, Campo, Aviso, EstatusBadge, Vacio } from '../components/ui'
+import { Cargando, Modal, Campo, Aviso, EstatusBadge, Vacio, Regreso } from '../components/ui'
 import LogoEmpresa from '../components/LogoEmpresa'
 import MapaMexico from '../components/MapaMexico'
 import BuscadorEmpresa from '../components/BuscadorEmpresa'
@@ -203,7 +203,7 @@ export function EmpresaDetalle() {
 
   return (
     <div>
-      <Link to="/empresas" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta"><ArrowLeft size={15} />Empresas</Link>
+      <Regreso to="/empresas" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta">Empresas</Regreso>
       <header className="tarjeta relative mb-6 overflow-hidden">
         <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(40rem 14rem at 15% 120%, ${color}2e, transparent 70%)` }} />
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-px" style={{ background: `linear-gradient(90deg, ${color}, transparent 70%)` }} />

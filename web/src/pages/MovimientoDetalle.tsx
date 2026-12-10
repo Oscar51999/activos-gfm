@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Printer, PenLine, Upload, FileText, Send, CheckCircle2 } from 'lucide-react'
+import { useParams, useSearchParams } from 'react-router-dom'
+import { Printer, PenLine, Upload, FileText, Send, CheckCircle2 } from 'lucide-react'
 import { supabase, mensajeError, BUCKET, type TipoMov } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { nombreEmpleado } from '../lib/hooks'
 import { urlFirmada } from '../lib/fotos'
 import { EntregaVehiculoVista } from '../components/EntregaVehiculo'
-import { Cargando, Aviso, Modal } from '../components/ui'
+import { Cargando, Aviso, Modal, Regreso } from '../components/ui'
 import FirmaPad, { type FirmaPadRef } from '../components/FirmaPad'
 import { TipoBadge } from './Movimientos'
 import { LogoFirme } from '../components/Logo'
@@ -129,7 +129,7 @@ export default function MovimientoDetalle() {
     <div>
       <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link to="/resguardos" className="mb-2 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta"><ArrowLeft size={15} />Resguardos</Link>
+          <Regreso to="/resguardos" className="mb-2 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta">Resguardos</Regreso>
           <div className="flex items-center gap-3"><h1 className="text-2xl font-semibold">{m.folio}</h1><TipoBadge tipo={m.tipo} /></div>
         </div>
         <div className="flex flex-wrap gap-2">

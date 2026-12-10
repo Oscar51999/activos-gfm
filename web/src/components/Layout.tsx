@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate, useNavigationType, Link } from 'react-router-dom'
 import {
   LayoutDashboard, Boxes, ClipboardSignature, MapPin, Users, Tags, Building2, Truck, UserCog, ScanLine, LogOut,
   X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff, ScanFace, ClipboardList, PackageOpen, Gavel, ArrowLeft, History,
@@ -278,6 +278,29 @@ export default function Layout() {
   const [buscar, setBuscar] = useState(false)
   const loc = useLocation()
   useReflejo()
+  // Al regresar (atrás), la pantalla vuelve a la misma altura donde estaba; al entrar a una nueva, empieza arriba.
+  const mainRef = useRef<HTMLElement>(null)
+  const tipoNav = useNavigationType()
+  const alturas = useRef(new Map<string, number>())
+  const clavePrev = useRef(loc.key)
+  useEffect(() => {
+    const m = mainRef.current
+    if (!m) return
+    clavePrev.current = loc.key
+    const y = tipoNav === 'POP' ? alturas.current.get(loc.key) ?? 0 : 0
+    if (!y) { m.scrollTop = 0; return }
+    let n = 0
+    const t = setInterval(() => { n++; if (m.scrollHeight - m.clientHeight >= y || n > 25) { m.scrollTop = y; clearInterval(t) } }, 80)
+    return () => clearInterval(t)
+  }, [loc.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const m = mainRef.current
+    if (!m) return
+    // se anota la altura justo al tocar algo (antes de cambiar de pantalla)
+    const anotar = () => alturas.current.set(clavePrev.current, m.scrollTop)
+    m.addEventListener('pointerdown', anotar, true); m.addEventListener('keydown', anotar, true)
+    return () => { m.removeEventListener('pointerdown', anotar, true); m.removeEventListener('keydown', anotar, true) }
+  }, [])
   const versionNueva = useVersionNueva()
   const { n: fresco, refrescar } = useRefresco()
   const [girando, setGirando] = useState(false)
@@ -423,7 +446,7 @@ export default function Layout() {
         </header>
         {versionNueva && <button onClick={() => location.reload()} className="no-print flex items-center justify-center gap-2 bg-marca px-4 py-1.5 text-sm font-medium text-[#120D04]"><RotateCw size={14} />Hay una versión nueva del sistema · toca aquí para actualizar</button>}
 
-        <main className="flex-1 overflow-y-auto pb-24 lg:pb-0">
+        <main ref={mainRef} className="flex-1 overflow-y-auto pb-24 lg:pb-0">
           <div key={loc.pathname} className="mx-auto max-w-7xl animate-entrar p-4 sm:p-6 lg:p-8"><SugerenciaInstalar /><OfrecerCara /><OfrecerAvisos />{loc.pathname !== '/viajes' && <ViajeActivo />}<ErrorBoundary key={loc.pathname + ':' + fresco}>{puedeVer(loc.pathname) ? <Outlet /> : <SinAcceso />}</ErrorBoundary><PieLegal className="mt-12 pb-24 lg:pb-2" /></div>
         </main>
 

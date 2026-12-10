@@ -4,7 +4,7 @@ import { Plus, Search, PenLine } from 'lucide-react'
 import { Firmas } from '../components/Firmas'
 import { supabase, mensajeError, TIPOS_MOV, type TipoMov } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { useLista } from '../lib/hooks'
+import { useLista, useRecordado } from '../lib/hooks'
 import { Encabezado, Cargando, Vacio, Aviso } from '../components/ui'
 
 type Mov = { id: string; folio: string; tipo: TipoMov; fecha: string; empresa: string; a_empleado: string | null; a_ubicacion: string | null
@@ -21,10 +21,10 @@ export default function Movimientos() {
   const nav = useNavigate()
   const empresas = useLista('empresas')
   const [filas, setFilas] = useState<Mov[] | null>(null)
-  const [q, setQ] = useState('')
-  const [tipo, setTipo] = useState('')
-  const [empresa, setEmpresa] = useState('')
-  const [firma, setFirma] = useState('')
+  const [q, setQ] = useRecordado('resguardos-q', '')
+  const [tipo, setTipo] = useRecordado('resguardos-tipo', '')
+  const [empresa, setEmpresa] = useRecordado('resguardos-empresa', '')
+  const [firma, setFirma] = useRecordado('resguardos-firma', '')
   const [error, setError] = useState('')
 
   useEffect(() => {

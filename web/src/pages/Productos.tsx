@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Plus, Search, PackagePlus, Pencil, ArrowLeft, Tags, Layers } from 'lucide-react'
+import { Plus, Search, PackagePlus, Pencil, Tags, Layers } from 'lucide-react'
 import { supabase, type Estatus } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { Cargando, Vacio, EstatusBadge } from '../components/ui'
+import { Cargando, Vacio, EstatusBadge, Regreso } from '../components/ui'
 import FotoActivo, { iconoCategoria } from '../components/FotoActivo'
 import ProductoModal, { type Producto } from '../components/ProductoModal'
 
@@ -140,7 +140,7 @@ export function ProductoDetalle() {
   const k = (e: Estatus) => vivos.filter(u => u.estatus === e).length
   return (
     <div>
-      <Link to="/catalogo" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta"><ArrowLeft size={15} />Catálogo</Link>
+      <Regreso to="/catalogo" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta">Catálogo</Regreso>
       <div className="mb-6 grid gap-6 lg:grid-cols-[22rem_1fr]">
         <div className="tarjeta overflow-hidden"><FotoActivo fotoModelo={p.foto_path} categoria={p.categorias?.nombre} className="aspect-square w-full" icono={80} /></div>
         <div className="flex min-w-0 flex-col">

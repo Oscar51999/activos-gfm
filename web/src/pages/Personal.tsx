@@ -1,11 +1,11 @@
 import { IncidenciasEmpleado } from './Incidencias'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ClipboardSignature, Undo2, Printer, Pencil, Mail, Phone, Hash, ArrowLeftRight, History, PenLine, Package, ShieldCheck, UserMinus, FileCheck2 } from 'lucide-react'
+import { ClipboardSignature, Undo2, Printer, Pencil, Mail, Phone, Hash, ArrowLeftRight, History, PenLine, Package, ShieldCheck, UserMinus, FileCheck2 } from 'lucide-react'
 import { supabase, mensajeError, type Estatus, type TipoMov } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { nombreEmpleado } from '../lib/hooks'
-import { Cargando, Vacio, EstatusBadge } from '../components/ui'
+import { Cargando, Vacio, EstatusBadge, Regreso } from '../components/ui'
 import FotoActivo from '../components/FotoActivo'
 import LogoEmpresa from '../components/LogoEmpresa'
 import { ListaEmpleados, Avatar, EmpleadoModal, type Empleado } from '../components/Empleados'
@@ -80,7 +80,7 @@ export function EmpleadoDetalle() {
 
   return (
     <div>
-      <Link to={`/empresas/${e.empresa_id}?tab=empleados`} className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta"><ArrowLeft size={15} />{e.empresas?.nombre_corto || e.empresas?.nombre || 'Empleados'}</Link>
+      <Regreso to={`/empresas/${e.empresa_id}?tab=empleados`} className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta">{e.empresas?.nombre_corto || e.empresas?.nombre || 'Empleados'}</Regreso>
 
       <header className="tarjeta relative mb-6 overflow-hidden">
         <span aria-hidden className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-marca/15 blur-3xl" />

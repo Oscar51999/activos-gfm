@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ScanLine, Plus, ArrowLeft, CheckCircle2, AlertTriangle, MapPinned, HelpCircle, Keyboard, Camera, Lock, Trash2, MoveRight, ClipboardCheck } from 'lucide-react'
+import { ScanLine, Plus, CheckCircle2, AlertTriangle, MapPinned, HelpCircle, Keyboard, Camera, Lock, Trash2, MoveRight, ClipboardCheck } from 'lucide-react'
 import { supabase, mensajeError, type Estatus } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { coincideLectura, separarLecturas } from '../lib/qr'
 import { BotonNfcCelular } from '../components/Nfc'
-import { Cargando, Vacio, Aviso, Modal, Campo, EstatusBadge } from '../components/ui'
+import { Cargando, Vacio, Aviso, Modal, Campo, EstatusBadge, Regreso } from '../components/ui'
 import FotoActivo from '../components/FotoActivo'
 import LogoEmpresa from '../components/LogoEmpresa'
 import type { EmpresaLogo } from '../lib/logos'
@@ -172,7 +172,7 @@ export function InventarioConteo() {
 
   return (
     <div>
-      <Link to="/inventarios" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta"><ArrowLeft size={15} />Inventario físico</Link>
+      <Regreso to="/inventarios" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta">Inventario físico</Regreso>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="font-mono text-xs text-stone-500">{inv.folio} · {inv.empresas?.nombre}</p>

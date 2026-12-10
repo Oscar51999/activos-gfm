@@ -1,4 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+
+/** Estado que se recuerda mientras la pestaña siga abierta: al regresar a la pantalla, la búsqueda y filtros siguen igual. */
+export function useRecordado<T>(clave: string, inicial: T) {
+  const k = 'rec:' + clave
+  const [v, setV] = useState<T>(() => { try { const s = sessionStorage.getItem(k); return s != null ? JSON.parse(s) as T : inicial } catch { return inicial } })
+  useEffect(() => { try { sessionStorage.setItem(k, JSON.stringify(v)) } catch { /* sin almacenamiento */ } }, [k, v])
+  return [v, setV] as const
+}
 import { supabase } from './supabase'
 
 export type Opcion = { id: string; nombre: string; [k: string]: unknown }

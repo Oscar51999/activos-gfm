@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
-import { X, Loader2 } from 'lucide-react'
+import { X, Loader2, ArrowLeft } from 'lucide-react'
 import { ESTATUS, type Estatus } from '../lib/supabase'
 
 export function Encabezado({ titulo, sub, acciones }: { titulo: string; sub?: string; acciones?: ReactNode }) {
@@ -71,4 +72,18 @@ export function Vacio({ titulo, texto, accion }: { titulo: string; texto?: strin
 export function Aviso({ tipo = 'error', children }: { tipo?: 'error' | 'ok' | 'info'; children: ReactNode }) {
   const c = { error: 'border-red-200 bg-red-50 text-red-800', ok: 'border-emerald-200 bg-emerald-50 text-emerald-800', info: 'border-stone-200 bg-stone-50 text-stone-700' }[tipo]
   return <div className={`rounded-lg border px-3 py-2 text-sm ${c}`}>{children}</div>
+}
+
+/**
+ * Enlace "← Regresar" de las pantallas internas: si llegaste navegando, vuelve a la pantalla anterior tal como estaba
+ * (con su búsqueda y filtros); si entraste directo con un enlace, va a la sección indicada en `to`.
+ */
+export function Regreso({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+  const nav = useNavigate()
+  const atras = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
+  return (
+    <Link to={to} className={className} onClick={e => { if (atras) { e.preventDefault(); nav(-1) } }}>
+      <ArrowLeft size={15} />{atras ? 'Regresar' : children}
+    </Link>
+  )
 }

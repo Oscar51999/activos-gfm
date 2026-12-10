@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Wrench, CalendarClock, Gauge, Plus, ArrowLeft, Play, PauseCircle, CheckCircle2, XCircle, Camera, Trash2, Pencil, Search, AlertOctagon, Hourglass, ClipboardList } from 'lucide-react'
+import { Wrench, CalendarClock, Gauge, Plus, Play, PauseCircle, CheckCircle2, XCircle, Camera, Trash2, Pencil, Search, AlertOctagon, Hourglass, ClipboardList } from 'lucide-react'
 import { supabase, mensajeError, type Estatus } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { fotoProducto } from '../lib/logos'
 import { useLista } from '../lib/hooks'
 import { RefaccionesOT } from '../components/Refacciones'
 import { ESTATUS_OT, DISPARO, type EstatusOT, type Disparo } from '../lib/mantenimiento'
-import { Cargando, Vacio, Modal, Campo, Aviso, EstatusBadge } from '../components/ui'
+import { Cargando, Vacio, Modal, Campo, Aviso, EstatusBadge, Regreso } from '../components/ui'
 import FotoActivo from '../components/FotoActivo'
 import { fechaCorta } from '../components/Prestamo'
 import ServicioVehiculos from '../components/ServicioVehiculos'
@@ -320,7 +320,7 @@ export function OrdenTrabajo() {
   const pasos: EstatusOT[] = ['abierta', 'en_proceso', 'terminada']
   return (
     <div>
-      <Link to="/mantenimiento?tab=ordenes" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta"><ArrowLeft size={15} />Órdenes de trabajo</Link>
+      <Regreso to="/mantenimiento?tab=ordenes" className="mb-3 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta">Órdenes de trabajo</Regreso>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm text-stone-500">{o.folio}</span><span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${E.clase}`}>{E.texto}</span>
