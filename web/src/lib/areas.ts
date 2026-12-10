@@ -7,7 +7,7 @@ export type Modulo = { id: string; t: string; d: string; rutas: string[] }
 
 export const MODULOS_APP: Modulo[] = [
   { id: 'activos', t: 'Activos', d: 'Activos, bienes patrimoniales, catálogo, empresas, mapa y bitácoras', rutas: ['/activos', '/bienes', '/almacen-activos', '/catalogo', '/empresas', '/mapa', '/bitacoras', '/ubicaciones', '/alta', '/etiquetas', '/etiquetas-nfc'] },
-  { id: 'resguardos', t: 'Resguardos', d: 'Resguardos y firmas, préstamos, confirmaciones, traspasos y kits', rutas: ['/resguardos', '/prestamos', '/confirmaciones', '/traspasos', '/kits'] },
+  { id: 'resguardos', t: 'Resguardos', d: 'Resguardos y firmas, préstamos, confirmaciones, traspasos y kits', rutas: ['/resguardos', '/movimientos', '/prestamos', '/confirmaciones', '/traspasos', '/kits'] },
   { id: 'empleados', t: 'Empleados', d: 'Empleados y expedientes, departamentos, puestos, salidas y bajas con equipo', rutas: ['/empleados', '/departamentos', '/puestos', '/sucursales', '/bajas-con-equipo'] },
   { id: 'incidencias', t: 'Incidencias de RH', d: 'Permisos, vacaciones y faltas', rutas: ['/incidencias'] },
   { id: 'compras', t: 'Compras y gastos', d: 'Órdenes de compra, comprobaciones y solicitudes de recurso', rutas: ['/compras'] },

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, Link } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom'
 import {
   LayoutDashboard, Boxes, ClipboardSignature, MapPin, Users, Tags, Building2, Truck, UserCog, ScanLine, LogOut,
-  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff, ScanFace, ClipboardList, PackageOpen, Gavel,
+  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff, ScanFace, ClipboardList, PackageOpen, Gavel, ArrowLeft, History,
 } from 'lucide-react'
 import { hayBiometria, esMovil, ofrecerCara, noOfrecerCara, activarCara } from '../lib/biometria'
 import { soportaPush, permisoPush, activarPush, refrescarPush, esIOS, instalada } from '../lib/push'
@@ -35,6 +35,7 @@ const grupos: { titulo: string; items: Entrada[] }[] = [
     { to: '/almacen-activos', icono: PackageOpen, texto: 'Almacén de activos' },
     { to: '/catalogo', icono: PackageSearch, texto: 'Catálogo' },
     { to: '/resguardos', icono: ClipboardSignature, texto: 'Resguardos' },
+    { to: '/movimientos', icono: History, texto: 'Últimos movimientos' },
     { to: '/solicitudes', icono: Inbox, texto: 'Solicitudes', alerta: 'solicitudes' },
     { to: '/almacen', icono: Warehouse, texto: 'Almacén', alerta: 'almacen' },
     { to: '/mapa', icono: MapaIcono, texto: 'Mapa de obras' },
@@ -314,6 +315,13 @@ export default function Layout() {
     { to: '/cambiar-contrasena', texto: 'Cambiar contraseña', icono: KeyRound, grupo: 'Cuenta' },
   ].filter(d => puedeVer(d.to)), [todos]) // eslint-disable-line react-hooks/exhaustive-deps
   const actual = destinos.find(d => d.to !== '/' && loc.pathname.startsWith(d.to)) ?? destinos[0]
+  // Flecha para regresar en cualquier pantalla interna (fichas, detalles, formularios): vuelve a la anterior o, si se entró directo, a la sección madre.
+  const navegar = useNavigate()
+  const enRaiz = loc.pathname === '/' || grupos.some(g => g.items.some(i => i.to === loc.pathname))
+  const regresar = () => {
+    if (((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0) { navegar(-1); return }
+    const p = loc.pathname.split('/').filter(Boolean); p.pop(); navegar('/' + p.join('/'))
+  }
 
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setBuscar(b => !b) } }
@@ -395,6 +403,8 @@ export default function Layout() {
         <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-stone-200 bg-fondo/70 px-4 backdrop-blur-xl sm:px-6">
           <button className="lg:hidden" onClick={() => setAbierto(true)} aria-label="Abrir menú"><Menu size={22} /></button>
           <MonogramaFirme className="h-6 w-auto text-tinta lg:hidden" />
+          {!enRaiz && <button onClick={regresar} title="Regresar a la pantalla anterior" aria-label="Regresar"
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-stone-300 px-2.5 text-sm text-stone-600 transition hover:border-marca/60 hover:text-tinta"><ArrowLeft size={16} /><span className="hidden md:inline">Regresar</span></button>}
           <div className="hidden min-w-0 items-center gap-2 text-sm sm:flex">
             <span className="text-stone-400">{actual.grupo}</span><span className="text-stone-300">/</span>
             <span className="truncate font-medium">{actual.texto}</span>

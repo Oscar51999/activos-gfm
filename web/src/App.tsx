@@ -17,6 +17,7 @@ const Avisos = lazy(() => import('./pages/Avisos'))
 const Legal = lazy(() => import('./pages/Legal'))
 import Usuarios from './pages/Usuarios'
 import Movimientos from './pages/Movimientos'
+import UltimosMovimientos from './pages/UltimosMovimientos'
 import MovimientoNuevo from './pages/MovimientoNuevo'
 import MovimientoDetalle from './pages/MovimientoDetalle'
 import ResguardoEmpleado from './pages/ResguardoEmpleado'
@@ -162,6 +163,7 @@ function Rutas() {
         <Route path="avisos" element={<Suspense fallback={<Cargando />}><Avisos /></Suspense>} />
         <Route path="q/:qr" element={<AbrirQR />} />
         <Route path="resguardos" element={<Movimientos />} />
+        <Route path="movimientos" element={<UltimosMovimientos />} />
         <Route path="resguardos/nuevo" element={<MovimientoNuevo />} />
         <Route path="resguardos/:id" element={<MovimientoDetalle />} />
         <Route path="empleados/:id/resguardo" element={<ResguardoEmpleado />} />
