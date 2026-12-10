@@ -6,10 +6,10 @@ import { useAuth } from '../lib/auth'
 import { useLista, nombreEmpleado } from '../lib/hooks'
 import { Encabezado, Modal, Campo, Aviso, Cargando } from '../components/ui'
 import { Sugerencias } from '../components/Catalogo'
-import { AREAS, MODULOS_APP, type Area } from '../lib/areas'
+import { AREAS, MODULOS_APP, type Area, ROL_AREA, AVISOS_AREA } from '../lib/areas'
 
 type EstadoClave = { perfil_id: string; estado: 'visible' | 'cambiada'; asignada_at: string | null; cambiada_at: string | null }
-type Perfil = { id: string; nombre: string; usuario?: string | null; email: string | null; rol: Rol; activo: boolean; todas_empresas: boolean; empleado_id: string | null; created_at: string; avisos?: string[]; avisos_correo?: string | null; avisos_activos?: boolean; compras?: string[]; puesto?: string | null; area?: string | null; modulos?: string[] | null }
+type Perfil = { id: string; nombre: string; usuario?: string | null; email: string | null; rol: Rol; activo: boolean; todas_empresas: boolean; empleado_id: string | null; created_at: string; avisos?: string[]; avisos_correo?: string | null; avisos_activos?: boolean; compras?: string[]; puesto?: string | null; area?: string | null; modulos?: string[] | null; segun_area?: boolean }
 
 export default function Usuarios() {
   const { perfil: yo, esSuper } = useAuth()
@@ -58,6 +58,7 @@ export default function Usuarios() {
       nombre: edit.nombre, usuario: edit.usuario?.trim().toUpperCase() || null, rol: edit.rol, activo: edit.activo, todas_empresas: edit.todas_empresas, empleado_id: edit.empleado_id || null,
       avisos: edit.avisos ?? [], avisos_correo: edit.avisos_correo?.trim() || null, compras: edit.rol === 'admin' ? [] : edit.compras ?? [], puesto: edit.puesto?.trim() || null,
       area: edit.rol === 'admin' ? null : edit.area || null, modulos: edit.rol === 'admin' || !edit.area || !edit.modulos?.length ? null : edit.modulos,
+      segun_area: edit.rol !== 'admin' && !!edit.area && !!edit.segun_area,
     }).eq('id', edit.id)
     if (error) { setError(mensajeError(error)); return }
     // el puesto es el mismo en su ficha de empleado
@@ -102,7 +103,7 @@ export default function Usuarios() {
                 <td className="px-4 py-2.5">{(() => { const em = empleados.items.find(x => x.id === f.empleado_id)
                   return em ? <button className="text-left hover:text-marca" title="Cambiar ficha o puesto" onClick={() => setLigar(f)}><span className="block text-sm">{nombreEmpleado(em as never)}</span><span className="block text-xs text-stone-500">{f.puesto || (em.puesto as string) || 'Sin puesto'}</span></button>
                     : <button className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100" onClick={() => setLigar(f)}><Link2 size={12} />Ligar{f.puesto ? ` · ${f.puesto}` : ''}</button> })()}</td>
-                <td className="px-4 py-2.5">{ROLES[f.rol]}{f.area && f.rol !== 'admin' && <span className="block text-[11px] text-marca">{AREAS[f.area as Area]?.t ?? f.area}{f.modulos?.length ? ' (ajustado)' : ''}</span>}</td>
+                <td className="px-4 py-2.5">{f.segun_area && <span className="block text-[11px] font-medium text-marca">Según su área</span>}{ROLES[f.rol]}{f.area && f.rol !== 'admin' && <span className="block text-[11px] text-marca">{AREAS[f.area as Area]?.t ?? f.area}{f.modulos?.length ? ' (ajustado)' : ''}</span>}</td>
                 <td className="px-4 py-2.5 text-xs">{f.todas_empresas || f.rol === 'admin' ? 'Todas' : (accesos[f.id] ?? []).map(id => empresas.items.find(e => e.id === id)?.nombre).filter(Boolean).join(', ') || <span className="text-rojo">Ninguna</span>}</td>
                 <td className="px-4 py-2.5"><span className="flex max-w-[16rem] flex-wrap gap-1">{(f.avisos ?? []).length ? (f.avisos ?? []).map(m => <span key={m} className="rounded-full bg-marca/10 px-2 py-0.5 text-[10px] text-marca-oscuro ring-1 ring-inset ring-marca/30">{nombreModulo(m)}</span>) : <span className="text-xs text-stone-400">—</span>}</span></td>
                 <td className="px-4 py-2.5">{f.activo ? <span className="text-emerald-700">Activo</span> : <span className="font-medium text-amber-700">Pendiente</span>}</td>
@@ -164,7 +165,7 @@ function CampoClave({ valor, onChange, label = 'Contraseña (mín. 8)' }: { valo
   )
 }
 
-export type Permisos = { rol: Rol; todas_empresas: boolean; empresas: string[]; limitar: boolean; obras: string[]; empleado_id: string | null; avisos?: string[]; avisos_correo?: string | null; compras?: string[]; area?: string | null; modulos?: string[] | null }
+export type Permisos = { rol: Rol; todas_empresas: boolean; empresas: string[]; limitar: boolean; obras: string[]; empleado_id: string | null; avisos?: string[]; avisos_correo?: string | null; compras?: string[]; area?: string | null; modulos?: string[] | null; segun_area?: boolean }
 type Op = { id: string; nombre: string; [k: string]: unknown }
 
 const QUE_HACE: Record<Rol, { t: string; si: string[]; no: string[] }> = {
@@ -196,7 +197,9 @@ function AreaUsuario({ v, onChange }: { v: Permisos; onChange: (x: Partial<Permi
   const efectivos = propios ?? base ?? []
   function elegir(a: Area | '') {
     const x: Partial<Permisos> = { area: a || null, modulos: null }
-    if (a && AREAS[a].rol && v.rol !== 'admin') x.rol = AREAS[a].rol as Rol
+    if (v.segun_area) {
+      if (a) { x.rol = ROL_AREA[a] as Rol; x.avisos = AVISOS_AREA[a] } else x.segun_area = false
+    } else if (a && AREAS[a].rol && v.rol !== 'admin') x.rol = AREAS[a].rol as Rol
     if (a && SUGERIR_PERM[a]) x.compras = [...new Set([...(v.compras ?? []), ...SUGERIR_PERM[a]!])]
     onChange(x)
   }
@@ -246,11 +249,19 @@ function PermisosUsuario({ v, onChange, empresas, empleados, ubicaciones, puedeA
       <div>
         <p className="mb-2 text-sm font-medium">Rol</p>
         <div className="grid gap-2 sm:grid-cols-2">
+          <label className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm transition sm:col-span-2 ${v.segun_area ? 'border-marca bg-marca/10' : 'border-stone-200 hover:border-stone-300'} ${bloquearRol ? 'pointer-events-none opacity-60' : ''}`}>
+            <input type="radio" name="rol" className="mt-0.5" checked={!!v.segun_area} disabled={bloquearRol} onChange={() => {
+              const a = (v.area ?? '') as Area | ''
+              onChange(a ? { segun_area: true, rol: ROL_AREA[a] as Rol, avisos: AVISOS_AREA[a] } : { segun_area: true })
+            }} />
+            <span className="min-w-0"><span className="block font-semibold">Según su área <span className="font-normal text-marca">(recomendado)</span></span>
+              <span className="mt-1 block text-[11px] leading-snug text-stone-600">{v.area ? <>Como <b>{AREAS[v.area as Area]?.t}</b>: {ROLES[ROL_AREA[v.area as Area] as Rol]?.toLowerCase()}, ve {AREAS[v.area as Area]?.d.charAt(0).toLowerCase()}{AREAS[v.area as Area]?.d.slice(1)} Sus avisos por correo: {AVISOS_AREA[v.area as Area].map(nombreModulo).join(', ') || 'ninguno'}.</> : 'Elige arriba su área (por ejemplo Recursos Humanos) y el sistema le da los permisos y los avisos por correo de esa área.'}</span></span>
+          </label>
           {(Object.keys(QUE_HACE) as Rol[]).filter(r => r !== 'admin' || puedeAdmin || v.rol === 'admin').map(r => {
-            const on = v.rol === r, q = QUE_HACE[r]
+            const on = !v.segun_area && v.rol === r, q = QUE_HACE[r]
             return (
               <label key={r} className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm transition ${on ? 'border-marca bg-marca/10' : 'border-stone-200 hover:border-stone-300'} ${bloquearRol ? 'pointer-events-none opacity-60' : ''}`}>
-                <input type="radio" name="rol" className="mt-0.5" checked={on} disabled={bloquearRol} onChange={() => onChange({ rol: r })} />
+                <input type="radio" name="rol" className="mt-0.5" checked={on} disabled={bloquearRol} onChange={() => onChange({ rol: r, segun_area: false })} />
                 <span className="min-w-0"><span className="block font-semibold">{q.t}</span>
                   <span className="mt-1 block text-[11px] leading-snug text-emerald-700">{q.si.map(x => `✓ ${x}`).join('  ')}</span>
                   {q.no.length > 0 && <span className="block text-[11px] leading-snug text-stone-500">{q.no.map(x => `✕ ${x}`).join('  ')}</span>}</span>
@@ -326,7 +337,7 @@ function PermisosUsuario({ v, onChange, empresas, empleados, ubicaciones, puedeA
 
       <div className="rounded-xl border border-stone-200 p-3">
         <p className="flex items-center gap-2 text-sm font-medium"><Mail size={15} className="text-marca" />Encargado de (avisos por correo)</p>
-        <p className="mt-1 text-xs text-stone-500">Cada mañana le llega un correo con lo pendiente de estos temas, de las empresas que puede ver.</p>
+        <p className="mt-1 text-xs text-stone-500">Cada mañana le llega un correo con lo pendiente de estos temas, de las empresas que puede ver.{v.segun_area && v.area ? ' Ya están marcados los de su área; puedes agregar o quitar.' : ''}</p>
         <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
           {MODULOS.map(m => { const on = (v.avisos ?? []).includes(m.id)
             return (
@@ -377,7 +388,7 @@ function NuevoUsuario({ abierto, empresas, empleados, ubicaciones, puedeAdmin, o
       if (e.error) { setGuardando(false); return setError('El usuario se creó, pero no la ficha de empleado: ' + mensajeError(e.error)) }
       empleado_id = (e.data as { id: string }).id
     }
-    const u = await supabase.from('perfiles').update({ empleado_id, avisos: perm.avisos ?? [], avisos_correo: perm.avisos_correo?.trim() || null, compras: perm.rol === 'admin' ? [] : perm.compras ?? [], puesto: ce.on ? ce.puesto.trim() || null : undefined, area: perm.rol === 'admin' ? null : perm.area || null, modulos: perm.rol === 'admin' || !perm.area || !perm.modulos?.length ? null : perm.modulos }).eq('id', uid)
+    const u = await supabase.from('perfiles').update({ empleado_id, avisos: perm.avisos ?? [], avisos_correo: perm.avisos_correo?.trim() || null, compras: perm.rol === 'admin' ? [] : perm.compras ?? [], puesto: ce.on ? ce.puesto.trim() || null : undefined, area: perm.rol === 'admin' ? null : perm.area || null, modulos: perm.rol === 'admin' || !perm.area || !perm.modulos?.length ? null : perm.modulos, segun_area: perm.rol !== 'admin' && !!perm.area && !!perm.segun_area }).eq('id', uid)
     if (u.error) { setGuardando(false); return setError('El usuario se creó, pero faltó guardar sus avisos: ' + mensajeError(u.error)) }
     if (perm.limitar && perm.obras.length) {
       const o = await supabase.from('perfil_ubicaciones').insert(perm.obras.map(ubicacion_id => ({ perfil_id: uid, ubicacion_id })))

@@ -14,6 +14,8 @@ export const MODULOS: { id: string; t: string; d: string }[] = [
   { id: 'documentos', t: 'Documentos y vigencias', d: 'Documentos de personal y de equipo por vencer' },
   { id: 'contratos', t: 'Contratos y pólizas', d: 'Contratos de soporte, arrendamiento y pólizas por vencer' },
   { id: 'escaneos', t: 'Equipo fuera de su lugar', d: 'Al momento: equipo escaneado a más de 5 km de su obra' },
+  { id: 'incidencias', t: 'Incidencias de RH', d: 'Permisos, vacaciones y faltas esperando al jefe o por registrar en RH' },
+  { id: 'compras', t: 'Compras y gastos', d: 'Órdenes de compra, comprobaciones y solicitudes de recurso por autorizar' },
 ]
 export const nombreModulo = (id: string) => MODULOS.find(m => m.id === id)?.t ?? id
 

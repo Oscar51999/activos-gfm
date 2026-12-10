@@ -35,6 +35,21 @@ export const AREAS: Record<Area, { t: string; d: string; modulos: string[] | '*'
   empleado: { t: 'Empleado', d: 'Solo sus activos, firmar, pedir equipo y reportar fallas.', modulos: [], rol: 'consulta' },
 }
 
+/** Rol que toma un usuario "Según su área" (si puede o no modificar). */
+export const ROL_AREA: Record<Area, 'supervisor' | 'almacen' | 'captura' | 'consulta'> = {
+  tics: 'supervisor', rh: 'consulta', finanzas: 'consulta', flotilla: 'almacen', direccion: 'consulta', obra: 'almacen', empleado: 'consulta',
+}
+/** Avisos por correo que le llegan a cada área. */
+export const AVISOS_AREA: Record<Area, string[]> = {
+  tics: ['reportes', 'resguardos', 'mantenimiento', 'solicitudes', 'almacen', 'licencias', 'garantias', 'escaneos'],
+  rh: ['incidencias', 'documentos', 'resguardos'],
+  finanzas: ['compras', 'contratos', 'inmuebles'],
+  flotilla: ['vehiculos', 'reportes', 'resguardos', 'prestamos'],
+  direccion: ['gerencia', 'compras', 'incidencias'],
+  obra: ['reportes', 'resguardos', 'prestamos'],
+  empleado: [],
+}
+
 /** Módulos que puede ver: null = todos. */
 export function modulosDe(area: string | null | undefined, propios: string[] | null | undefined, esAdmin: boolean): Set<string> | null {
   if (esAdmin || !area) return null
