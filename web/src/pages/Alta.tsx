@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { SugerirEconomico, masEconomico } from '../components/SugerirEconomico'
 import { OpcionesUbicacion, ubicacionesDe } from '../components/OpcionesUbicacion'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Check, ChevronLeft, ChevronRight, Plus, Search, Trash2, PackagePlus, Tags, PenLine, Sparkles, ClipboardPaste, UserRound, MapPin, Camera, Loader2, ScanText, FileUp, Car, MessageSquareText, AlertTriangle } from 'lucide-react'
@@ -305,6 +306,8 @@ export default function Alta() {
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-sm font-semibold">{esVehiculo && <Car size={16} className="text-marca" />}{esVehiculo ? 'Unidades (VIN, placas y datos del vehículo)' : 'Números de serie'} <span className="ml-1 rounded-full bg-marca/15 px-2 py-0.5 text-xs text-marca">{cantidad} unidad(es)</span></h2>
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-stone-500"><ClipboardPaste size={13} />Puedes pegar una columna de Excel · Enter agrega renglón</span>
+                <div className="w-full"><span className="text-[11px] text-stone-500">No. económico consecutivo para las unidades sin número:</span>
+                  <SugerirEconomico categoriaId={prod?.categoria_id} texto="Numerar desde" onElegir={base => setFilas(fs => { let k = 0; return fs.map(x => x.eco.trim() ? x : { ...x, eco: masEconomico(base, k++) }) })} /></div>
               </div>
               <div className="space-y-3">
                 {filas.map((f, i) => {

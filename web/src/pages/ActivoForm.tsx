@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { SugerirEconomico } from '../components/SugerirEconomico'
 import { OpcionesUbicacion, ubicacionesDe } from '../components/OpcionesUbicacion'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { Camera, X, Plus, Images } from 'lucide-react'
@@ -198,7 +199,8 @@ export default function ActivoForm() {
                 </div>
               </Campo>
               <Campo label="Número de serie"><input className="campo" value={a.serie ?? ''} onChange={e => set('serie', e.target.value)} /></Campo>
-              <Campo label="Número económico"><input className="campo" value={a.numero_economico ?? ''} onChange={e => set('numero_economico', e.target.value)} /></Campo>
+              <Campo label="Número económico"><input className="campo" value={a.numero_economico ?? ''} onChange={e => set('numero_economico', e.target.value)} placeholder="Ej. V-076, EC-014" />
+                {!a.numero_economico && <SugerirEconomico categoriaId={a.categoria_id} onElegir={n => set('numero_economico', n)} />}</Campo>
             </div>
           </section>
 
