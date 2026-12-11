@@ -61,6 +61,7 @@ import MarcasMenu from './pages/MarcasMenu'
 import Actividades from './pages/Actividades'
 import Licencias from './pages/Licencias'
 import Tickets from './pages/Tickets'
+import FallasInmuebles from './pages/FallasInmuebles'
 import Combustible from './pages/Combustible'
 import Contratos from './pages/Contratos'
 import Renovacion from './pages/Renovacion'
@@ -200,6 +201,7 @@ function Rutas() {
         <Route path="codigos-falla" element={<CodigosFalla />} />
         <Route path="requisitos" element={<RequisitosOperacion />} />
         <Route path="inmuebles/:id" element={<InmuebleDetalle />} />
+        <Route path="fallas-inmuebles" element={<FallasInmuebles />} />
         <Route path="traspasos" element={<Traspasos />} />
         <Route path="reportes" element={<Reportes />} />
         <Route path="inventarios" element={<Inventarios />} />
