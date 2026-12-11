@@ -7,7 +7,7 @@ import { useLista, fecha } from '../lib/hooks'
 import { libroExcel, descargar } from '../lib/excel'
 import { pdfTabla } from '../lib/pdf'
 import { Encabezado, Campo, Modal, Cargando, Vacio } from '../components/ui'
-import { TIPOS_PAGO, PERIODOS, dinero, estadoPago, EditarPago, RegistrarPago, verComprobante, type Pago } from '../components/InmuebleExtras'
+import { TIPOS_PAGO, PERIODOS, dinero, estadoPago, EditarPago, RegistrarPago, verComprobante, etiquetaFiscal, type Pago } from '../components/InmuebleExtras'
 import { ImportarServicios } from '../components/Importadores'
 
 export type Servicio = Pago & { inmueble: string; inmueble_codigo: string; empresa: string; dias_restantes: number }
@@ -49,7 +49,7 @@ export default function Servicios() {
   const cols = [
     { titulo: 'Servicio', valor: (s: Servicio) => s.concepto, ancho: 24 }, { titulo: 'Tipo', valor: (s: Servicio) => TIPOS_PAGO[s.tipo]?.t ?? s.tipo, ancho: 16 },
     { titulo: 'Inmueble', valor: (s: Servicio) => s.inmueble, ancho: 28 }, { titulo: 'Empresa', valor: (s: Servicio) => s.empresa, ancho: 18 },
-    { titulo: 'A quién se paga', valor: (s: Servicio) => s.proveedor ?? '', ancho: 16 }, { titulo: 'No. de servicio', valor: (s: Servicio) => s.cuenta ?? '', ancho: 16 },
+    { titulo: 'A quién se paga', valor: (s: Servicio) => s.proveedor ?? '', ancho: 16 }, { titulo: 'No. de servicio', valor: (s: Servicio) => s.cuenta ?? '', ancho: 16 }, { titulo: 'Fiscal', valor: (s: Servicio) => etiquetaFiscal(s.fiscal) ?? '', ancho: 10 },
     { titulo: 'Cada cuándo', valor: (s: Servicio) => PERIODOS[s.periodicidad]?.[0] ?? '', ancho: 12 }, { titulo: 'Vence', valor: (s: Servicio) => fecha(s.fecha_limite), ancho: 12 },
     ...(tab === 'pagados' ? [{ titulo: 'Pagado', valor: (s: Servicio) => fecha(s.pagado_at), ancho: 12 }, { titulo: 'Referencia', valor: (s: Servicio) => s.referencia_pago ?? '', ancho: 16 }]
       : [{ titulo: 'Estado', valor: (s: Servicio) => estadoPago(s).t, ancho: 18 }]),
@@ -67,7 +67,7 @@ export default function Servicios() {
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-marca/10 text-marca"><T.i size={17} /></span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{s.concepto} <Link to={`/inmuebles/${s.inmueble_id}`} className="font-normal text-stone-500 hover:text-marca">· {s.inmueble}</Link></p>
-          <p className="truncate text-xs text-stone-500">{[s.empresa, s.proveedor, s.cuenta && `No. ${s.cuenta}`, PERIODOS[s.periodicidad]?.[0], dinero(s.monto)].filter(Boolean).join(' · ')}</p>
+          <p className="truncate text-xs text-stone-500">{[s.empresa, s.proveedor, s.cuenta && `No. ${s.cuenta}`, PERIODOS[s.periodicidad]?.[0], dinero(s.monto), etiquetaFiscal(s.fiscal)].filter(Boolean).join(' · ')}</p>
         </div>
         {tab === 'pagados' ? (
           <span className="flex items-center gap-2 text-xs text-emerald-700">Pagado {fecha(s.pagado_at)}{s.referencia_pago ? ` · Ref. ${s.referencia_pago}` : ''}{s.comprobante && <button className="text-marca underline" onClick={() => verComprobante(s.comprobante!)}>Comprobante</button>}</span>

@@ -18,17 +18,30 @@ export type Inmueble = { id: string; codigo: string; empresa_id: string; nombre:
   servicios: string[]; colindancias: string | null; observaciones: string | null; foto: string | null; latitud: number | null; longitud: number | null; ubicacion_id: string | null; activo: boolean; oficina_general?: boolean
   encargado_id?: string | null; telefono?: string | null; estatus_operacion?: string; puestos_trabajo?: number | null; horario?: string | null
   capacidad_personas?: number | null; ocupacion?: number | null; cuartos?: number | null; banos?: number | null; obra_cc_id?: string | null; fecha_apertura?: string | null; fecha_cierre?: string | null
+  categoria?: string | null; tenencia?: string | null; arrendador?: string | null; renta_monto?: number | null; renta_dia?: string | null; contrato_vence?: string | null; maps_url?: string | null
   encargado?: { nombres: string; apellidos: string | null } | null; obra?: { clave: string; nombre: string } | null
   empresas?: { nombre: string; nombre_corto: string | null; color: string | null } | null }
 
-export const TIPOS_INM: Record<string, string> = { terreno: 'Terreno', oficina: 'Oficina corporativa', bodega: 'Bodega', taller: 'Taller', campamento: 'Campamento', patio: 'Patio de maquinaria', casa_personal: 'Casa para personal', edificacion_proceso: 'Edificación en proceso' }
+export const TIPOS_INM: Record<string, string> = { terreno: 'Terreno', oficina: 'Oficina', hospedaje: 'Unidades de hospedaje', residencia: 'Residencia ejecutiva', bodega: 'Bodega', taller: 'Taller', campamento: 'Campamento', patio: 'Patio de maquinaria', casa_personal: 'Casa para personal', edificacion_proceso: 'Edificación en proceso' }
 /** Separadores de la página: oficinas y campamentos llevan datos distintos. */
 export const GRUPOS_INM = [
   { k: 'oficinas', t: 'Oficinas', tipos: ['oficina'], icono: Building2 },
   { k: 'campamentos', t: 'Campamentos', tipos: ['campamento', 'casa_personal'], icono: Tent },
+  { k: 'hospedaje', t: 'Hospedaje y residencias', tipos: ['hospedaje', 'residencia'], icono: BedDouble },
   { k: 'otros', t: 'Terrenos, bodegas y otros', tipos: ['terreno', 'bodega', 'taller', 'patio', 'edificacion_proceso'], icono: Landmark },
 ] as const
 export const grupoDe = (tipo: string) => GRUPOS_INM.find(g => (g.tipos as readonly string[]).includes(tipo))?.k ?? 'otros'
+/** Campamentos, hospedaje y residencias llevan capacidad, cuartos y ocupación. */
+const alojamiento = (tipo: string) => ['campamentos', 'hospedaje'].includes(grupoDe(tipo))
+const TENENCIA: Record<string, string> = { propio: 'Propio', rentado: 'Rentado', comodato: 'Comodato' }
+const fechaMx = (d?: string | null) => d ? new Date(d + 'T12:00').toLocaleDateString('es-MX', { dateStyle: 'medium' }) : null
+const pesos = (n?: number | null) => n != null ? Number(n).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' }) : null
+/** Estado del contrato de renta: vencido, por vencer (60 días) o vigente. */
+export function contratoRenta(i: Pick<Inmueble, 'tenencia' | 'contrato_vence'>) {
+  if (i.tenencia !== 'rentado' || !i.contrato_vence) return null
+  const dias = Math.round((new Date(i.contrato_vence + 'T12:00').getTime() - Date.now()) / 864e5)
+  return dias < 0 ? { t: `Contrato vencido hace ${-dias} días`, c: 'bg-red-50 text-red-700' } : dias <= 60 ? { t: `Contrato vence en ${dias} días`, c: 'bg-amber-50 text-amber-700' } : { t: `Contrato hasta ${fechaMx(i.contrato_vence)}`, c: 'bg-emerald-50 text-emerald-700' }
+}
 const OPERACION: Record<string, { t: string; c: string }> = { por_abrir: { t: 'Por abrir', c: 'bg-sky-50 text-sky-700' }, operando: { t: 'Operando', c: 'bg-emerald-50 text-emerald-700' }, cerrado: { t: 'Cerrado', c: 'bg-stone-100 text-stone-500' } }
 const SEL_INM = '*, empresas(nombre,nombre_corto,color), encargado:encargado_id(nombres,apellidos), obra:obra_cc_id(clave,nombre)'
 const nomEnc = (i: Inmueble) => i.encargado ? [i.encargado.nombres, i.encargado.apellidos].filter(Boolean).join(' ') : null
@@ -170,12 +183,13 @@ export default function Inmuebles() {
                     <p className="font-mono text-[11px] text-marca">{i.codigo}</p>
                     <p className="truncate font-medium">{i.nombre}</p>
                     <p className="truncate text-xs text-stone-500">{i.empresas?.nombre_corto || i.empresas?.nombre}{i.superficie_terreno ? ` · ${num(i.superficie_terreno)} m²` : ''}</p>
-                    {grupoDe(i.tipo) === 'campamentos' && <>
+                    {alojamiento(i.tipo) && <>
                       <p className="mt-1 truncate text-xs text-stone-600">{[i.obra && `Obra ${i.obra.clave}`, nomEnc(i) && `Encargado: ${nomEnc(i)}`].filter(Boolean).join(' · ') || 'Sin obra ni encargado'}</p>
                       {i.capacidad_personas ? <div className="mt-1.5"><div className="flex justify-between text-[11px] text-stone-500"><span>{i.ocupacion ?? 0} de {i.capacidad_personas} personas</span><span>{Math.round((i.ocupacion ?? 0) / i.capacidad_personas * 100)}%</span></div>
                         <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-stone-100"><div className={`h-full rounded-full ${(i.ocupacion ?? 0) >= i.capacidad_personas ? 'bg-red-500' : 'bg-marca'}`} style={{ width: `${Math.min(100, (i.ocupacion ?? 0) / i.capacidad_personas * 100)}%` }} /></div></div> : null}
                     </>}
                     {grupoDe(i.tipo) === 'oficinas' && <p className="mt-1 truncate text-xs text-stone-600">{[i.puestos_trabajo != null && `${i.puestos_trabajo} puestos`, nomEnc(i) && `Encargado: ${nomEnc(i)}`, i.horario].filter(Boolean).join(' · ') || 'Sin datos de operación'}</p>}
+                    {(i.tenencia || contratoRenta(i)) && <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">{i.tenencia && <span className="rounded-full bg-stone-100 px-2 py-0.5 text-stone-600">{TENENCIA[i.tenencia]}{i.renta_monto ? ` · ${pesos(i.renta_monto)}` : ''}</span>}{contratoRenta(i) && <span className={`rounded-full px-2 py-0.5 ${contratoRenta(i)!.c}`}>{contratoRenta(i)!.t}</span>}</p>}
                     <p className="mt-1 text-[11px] text-stone-400">{e.tiene} de {e.total} documentos básicos{e.vencidos ? <span className="text-red-700"> · {e.vencidos} vencido{e.vencidos > 1 ? 's' : ''}</span> : e.porVencer ? <span className="text-amber-700"> · {e.porVencer} por vencer</span> : ''}</p>
                   </div>
                   <Anillo pct={e.pct} rojo={e.vencidos > 0} />
@@ -211,12 +225,14 @@ export function InmuebleDetalle() {
   if (!i) return <Aviso>No encontré este inmueble.</Aviso>
   const e = expediente(docs.filter(d => d.vigente))
   const datos: [string, string | null][] = [
-    ['Tipo', TIPOS_INM[i.tipo]], ['Clasificación', i.clasificacion ? CLASIF[i.clasificacion] : null], ['Situación', i.situacion ? SITUACION[i.situacion] : null],
+    ['Tipo', TIPOS_INM[i.tipo]], ['Categoría', i.categoria ?? null], ['Centro de costo', i.obra ? `${i.obra.clave} · ${i.obra.nombre}` : null],
+    ['Tenencia', i.tenencia ? TENENCIA[i.tenencia] : null], ['Arrendador', i.arrendador ?? null], ['Renta mensual', pesos(i.renta_monto)], ['Día de pago', i.renta_dia ?? null],
+    ['Contrato vence', fechaMx(i.contrato_vence)], ['Clasificación', i.clasificacion ? CLASIF[i.clasificacion] : null], ['Situación', i.situacion ? SITUACION[i.situacion] : null],
     ['Propietario', i.propietario], ['Clave catastral', i.clave_catastral], ['Terreno', i.superficie_terreno ? `${num(i.superficie_terreno)} m²` : null],
     ['Construcción', i.superficie_construccion ? `${num(i.superficie_construccion)} m²` : null], ['Entre calles', i.entre_calles], ['C.P.', i.cp],
     ...(grupoDe(i.tipo) !== 'otros' ? [['Estatus', OPERACION[i.estatus_operacion ?? 'operando']?.t ?? null], ['Encargado', nomEnc(i)], ['Teléfono', i.telefono ?? null]] as [string, string | null][] : []),
     ...(grupoDe(i.tipo) === 'oficinas' ? [['Puestos de trabajo', i.puestos_trabajo != null ? String(i.puestos_trabajo) : null], ['Horario', i.horario ?? null]] as [string, string | null][] : []),
-    ...(grupoDe(i.tipo) === 'campamentos' ? [['Obra que atiende', i.obra ? `${i.obra.clave} · ${i.obra.nombre}` : null], ['Capacidad', i.capacidad_personas != null ? `${i.capacidad_personas} personas` : null],
+    ...(alojamiento(i.tipo) ? [['Capacidad', i.capacidad_personas != null ? `${i.capacidad_personas} personas` : null],
       ['Ocupación', i.ocupacion != null ? `${i.ocupacion} personas${i.capacidad_personas ? ` (${Math.round(i.ocupacion / i.capacidad_personas * 100)}%)` : ''}` : null], ['Cuartos', i.cuartos != null ? String(i.cuartos) : null], ['Baños', i.banos != null ? String(i.banos) : null],
       ['Apertura', i.fecha_apertura ? new Date(i.fecha_apertura + 'T12:00').toLocaleDateString('es-MX', { dateStyle: 'medium' }) : null], ['Cierre', i.fecha_cierre ? new Date(i.fecha_cierre + 'T12:00').toLocaleDateString('es-MX', { dateStyle: 'medium' }) : null]] as [string, string | null][] : []),
   ]
@@ -234,6 +250,7 @@ export function InmuebleDetalle() {
               <div className="min-w-0 flex-1">
                 <p className="font-mono text-xs text-marca">{i.codigo}</p>
                 <h1 className="text-2xl font-semibold leading-tight sm:text-3xl">{i.nombre}</h1>
+                {contratoRenta(i) && <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${contratoRenta(i)!.c}`}>{contratoRenta(i)!.t}</span>}
                 <p className="mt-1 text-sm text-stone-500">{i.empresas?.nombre}</p>
                 {direccion(i) && <p className="mt-2 flex items-start gap-1.5 text-sm text-stone-600"><MapPin size={15} className="mt-0.5 shrink-0 text-marca" />{direccion(i)}</p>}
               </div>
@@ -244,7 +261,7 @@ export function InmuebleDetalle() {
             </dl>
             {i.servicios.length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">{SERVICIOS.filter(([k]) => i.servicios.includes(k)).map(([k, t, I]) => <span key={k} className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-1 text-xs text-stone-600"><I size={12} className="text-marca" />{t}</span>)}</div>}
             <div className="mt-5 flex flex-wrap gap-2">
-              {i.latitud != null && <a className="btn-sec" href={linkMaps(i.latitud, i.longitud!)} target="_blank" rel="noreferrer"><ExternalLink size={15} />Ver en Google Maps</a>}
+              {(i.maps_url || i.latitud != null) && <a className="btn-sec" href={i.maps_url || linkMaps(i.latitud!, i.longitud!)} target="_blank" rel="noreferrer"><ExternalLink size={15} />Ver en Google Maps</a>}
               {i.latitud != null ? <Link className="btn-sec" to="/mapa"><MapPin size={15} />Ver en el mapa de obras</Link>
                 : puedeEditar && <button className="btn-sec" onClick={() => setEditar(true)}><MapPin size={15} />Ubicar en el mapa</button>}
               {i.ubicacion_id && <Link className="btn-sec" to={`/activos?ubicacion=${i.ubicacion_id}`}><MapPin size={15} />Activos en este lugar</Link>}
@@ -298,6 +315,7 @@ function InmuebleModal({ inmueble, tipoInicial = 'terreno', general: generalIni 
   const { items: ubis } = useLista('ubicaciones', 'id,nombre,empresa_id')
   const base = { empresa_id: '', nombre: '', propietario: '', clave_catastral: '', superficie_terreno: '', superficie_construccion: '', calle: '', numero_ext: '', numero_int: '', manzana: '', lote: '', colonia: '',
     entre_calles: '', municipio: 'La Paz', estado: 'Baja California Sur', cp: '', tipo: tipoInicial, clasificacion: 'urbana', situacion: '', colindancias: '', observaciones: '', ubicacion_id: '',
+    categoria: '', tenencia: '', arrendador: '', renta_monto: '', renta_dia: '', contrato_vence: '', maps_url: '',
     encargado_id: '', telefono: '', estatus_operacion: 'operando', puestos_trabajo: '', horario: '', capacidad_personas: '', ocupacion: '', cuartos: '', banos: '', obra_cc_id: '', fecha_apertura: '', fecha_cierre: '' }
   const [f, setF] = useState<Record<string, string>>(() => inmueble ? Object.fromEntries(Object.keys(base).map(k => [k, String((inmueble as unknown as Record<string, unknown>)[k] ?? '')])) : base)
   const [servicios, setServicios] = useState<string[]>(inmueble?.servicios ?? [])
@@ -317,7 +335,8 @@ function InmuebleModal({ inmueble, tipoInicial = 'terreno', general: generalIni 
     const datos: Record<string, unknown> = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v === '' ? null : v]))
     datos.superficie_terreno = f.superficie_terreno ? Number(f.superficie_terreno) : null
     datos.superficie_construccion = f.superficie_construccion ? Number(f.superficie_construccion) : null
-    for (const k of ['puestos_trabajo', 'capacidad_personas', 'ocupacion', 'cuartos', 'banos']) datos[k] = f[k] ? Number(f[k]) : null
+    for (const k of ['puestos_trabajo', 'capacidad_personas', 'ocupacion', 'cuartos', 'banos', 'renta_monto']) datos[k] = f[k] ? Number(f[k]) : null
+    if (f.tenencia !== 'rentado') Object.assign(datos, { arrendador: null, renta_monto: null, renta_dia: null, contrato_vence: null })
     datos.estatus_operacion = f.estatus_operacion || 'operando'
     Object.assign(datos, { servicios, foto, latitud: c?.lat ?? null, longitud: c?.lng ?? null, nombre: f.nombre.trim(), oficina_general: general })
     const r = inmueble ? await supabase.from('inmuebles').update(datos).eq('id', inmueble.id).select('id').single() : await supabase.from('inmuebles').insert(datos).select('id').single()
@@ -348,7 +367,7 @@ function InmuebleModal({ inmueble, tipoInicial = 'terreno', general: generalIni 
         </div>
         {grupoDe(f.tipo) !== 'otros' && (
           <div className="rounded-xl border border-marca/30 bg-marca/5 p-4">
-            <p className="mb-3 flex items-center gap-2 text-sm font-semibold">{grupoDe(f.tipo) === 'campamentos' ? <><Tent size={16} className="text-marca" />Datos del campamento</> : <><Building2 size={16} className="text-marca" />Datos de la oficina</>}</p>
+            <p className="mb-3 flex items-center gap-2 text-sm font-semibold">{grupoDe(f.tipo) === 'campamentos' ? <><Tent size={16} className="text-marca" />Datos del campamento</> : grupoDe(f.tipo) === 'hospedaje' ? <><BedDouble size={16} className="text-marca" />Datos del hospedaje</> : <><Building2 size={16} className="text-marca" />Datos de la oficina</>}</p>
             <div className="grid gap-3 sm:grid-cols-3">
               <Campo label="Estatus"><select className="campo" value={f.estatus_operacion} onChange={set('estatus_operacion')}>{Object.entries(OPERACION).map(([k, x]) => <option key={k} value={k}>{x.t}</option>)}</select></Campo>
               <Campo label="Encargado"><select className="campo" value={f.encargado_id} onChange={set('encargado_id')}><option value="">—</option>{emps.map(e => <option key={e.id} value={e.id}>{[e.nombres, e.apellidos].filter(Boolean).join(' ')}</option>)}</select></Campo>
@@ -357,7 +376,7 @@ function InmuebleModal({ inmueble, tipoInicial = 'terreno', general: generalIni 
                 <Campo label="Puestos de trabajo"><input className="campo cifra" type="number" min={0} value={f.puestos_trabajo} onChange={set('puestos_trabajo')} /></Campo>
                 {txt('horario', 'Horario', 'L-V 8:00 a 18:00', 'sm:col-span-2')}
               </> : <>
-                <Campo label="Obra que atiende" className="sm:col-span-3"><select className="campo" value={f.obra_cc_id} onChange={set('obra_cc_id')}><option value="">—</option>{ccs.filter(c => c.empresa_id === f.empresa_id || !f.empresa_id).map(c => <option key={c.id} value={c.id}>{String(c.clave)} · {c.nombre}</option>)}</select></Campo>
+                <Campo label={grupoDe(f.tipo) === 'campamentos' ? 'Obra que atiende' : 'Centro de costo'} className="sm:col-span-3"><select className="campo" value={f.obra_cc_id} onChange={set('obra_cc_id')}><option value="">—</option>{ccs.filter(c => c.empresa_id === f.empresa_id || !f.empresa_id).map(c => <option key={c.id} value={c.id}>{String(c.clave)} · {c.nombre}</option>)}</select></Campo>
                 <Campo label="Capacidad (personas)"><input className="campo cifra" type="number" min={0} value={f.capacidad_personas} onChange={set('capacidad_personas')} /></Campo>
                 <Campo label="Ocupación actual"><input className="campo cifra" type="number" min={0} value={f.ocupacion} onChange={set('ocupacion')} /></Campo>
                 <Campo label="Cuartos"><input className="campo cifra" type="number" min={0} value={f.cuartos} onChange={set('cuartos')} /></Campo>
@@ -368,6 +387,20 @@ function InmuebleModal({ inmueble, tipoInicial = 'terreno', general: generalIni 
             </div>
           </div>
         )}
+        <div className="rounded-xl border border-stone-200 p-4">
+          <p className="mb-3 text-sm font-semibold">Tenencia y renta</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Campo label="Tenencia"><select className="campo" value={f.tenencia} onChange={set('tenencia')}><option value="">—</option>{Object.entries(TENENCIA).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Campo>
+            {txt('categoria', 'Categoría', 'Oficina administrativa, Campamento…')}
+            {grupoDe(f.tipo) === 'oficinas' || grupoDe(f.tipo) === 'otros' ? <Campo label="Centro de costo"><select className="campo" value={f.obra_cc_id} onChange={set('obra_cc_id')}><option value="">—</option>{ccs.filter(c => c.empresa_id === f.empresa_id || !f.empresa_id).map(c => <option key={c.id} value={c.id}>{String(c.clave)} · {c.nombre}</option>)}</select></Campo> : <span />}
+            {f.tenencia === 'rentado' && <>
+              {txt('arrendador', 'Arrendador', 'A quién se le paga', 'sm:col-span-2')}
+              <Campo label="Renta mensual"><input className="campo cifra" type="number" min={0} step="0.01" value={f.renta_monto} onChange={set('renta_monto')} /></Campo>
+              {txt('renta_dia', 'Día de pago', '01 al 05 de cada mes')}
+              <Campo label="Vence el contrato"><input className="campo" type="date" value={f.contrato_vence} onChange={set('contrato_vence')} /></Campo>
+            </>}
+          </div>
+        </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <Campo label="Clasificación"><select className="campo" value={f.clasificacion} onChange={set('clasificacion')}><option value="">—</option>{Object.entries(CLASIF).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Campo>
           <Campo label="Situación"><select className="campo" value={f.situacion} onChange={set('situacion')}><option value="">—</option>{Object.entries(SITUACION).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Campo>
@@ -387,6 +420,7 @@ function InmuebleModal({ inmueble, tipoInicial = 'terreno', general: generalIni 
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Campo label="Ubicación en Google Maps"><input className="campo" value={coord} onChange={e => setCoord(e.target.value)} placeholder="Pega el enlace o 24.1426, -110.3128" /></Campo>
+          {txt('maps_url', 'Liga de Google Maps (opcional)', 'https://maps.app.goo.gl/…')}
           <label className="flex items-start gap-2.5 rounded-xl border border-marca/30 bg-marca/5 p-3 text-sm sm:col-span-2"><input type="checkbox" className="mt-0.5" checked={general} onChange={e => setGeneral(e.target.checked)} />
             <span><b>Oficina general</b><span className="block text-xs text-stone-500">Aparece como ubicación para los activos de <b>todas</b> las empresas (ej. Oficina Durango). Un equipo de Vanguardia puede quedar físicamente aquí.</span></span></label>
           <Campo label="También es lugar de activos (opcional)"><select className="campo" value={f.ubicacion_id} onChange={set('ubicacion_id')}><option value="">No</option>{ubis.filter(u => u.empresa_id === f.empresa_id).map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}</select></Campo>

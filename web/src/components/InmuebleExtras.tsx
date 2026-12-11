@@ -7,7 +7,9 @@ import { fecha } from '../lib/hooks'
 import { Modal, Campo, Aviso } from './ui'
 
 export type Pago = { id: string; inmueble_id: string; empresa_id: string; concepto: string; tipo: string; proveedor: string | null; cuenta: string | null; periodicidad: string; monto: number | null
-  fecha_limite: string; pagado: boolean; pagado_at: string | null; notas: string | null; referencia_pago?: string | null; comprobante?: string | null; pagado_por?: string | null }
+  fecha_limite: string; pagado: boolean; pagado_at: string | null; notas: string | null; referencia_pago?: string | null; comprobante?: string | null; pagado_por?: string | null; fiscal?: boolean | null; dia_limite?: number | null }
+/** Fiscal / no fiscal, para saber si el pago lleva factura. */
+export const etiquetaFiscal = (f?: boolean | null) => f == null ? null : f ? 'Fiscal' : 'No fiscal'
 type Falla = { id: string; titulo: string; descripcion: string | null; prioridad: 'baja' | 'media' | 'alta'; estatus: 'abierta' | 'en_proceso' | 'resuelta'; foto: string | null; resolucion: string | null; created_at: string; resuelta_at: string | null }
 
 export const TIPOS_PAGO: Record<string, { t: string; i: typeof Zap }> = {
@@ -36,7 +38,7 @@ export async function registrarPago(p: Pago, extra: { fecha?: string; referencia
     const siguiente = sumarMeses(p.fecha_limite, meses)
     const { data: ya } = await supabase.from('inmueble_pagos').select('id').eq('inmueble_id', p.inmueble_id).eq('concepto', p.concepto).eq('fecha_limite', siguiente).limit(1)
     if (!ya?.length) await supabase.from('inmueble_pagos').insert({ inmueble_id: p.inmueble_id, empresa_id: p.empresa_id, concepto: p.concepto, tipo: p.tipo, proveedor: p.proveedor, cuenta: p.cuenta,
-      periodicidad: p.periodicidad, monto: p.monto, notas: p.notas, fecha_limite: siguiente })
+      periodicidad: p.periodicidad, monto: p.monto, notas: p.notas, fecha_limite: siguiente, fiscal: p.fiscal ?? null, dia_limite: p.dia_limite ?? null })
   }
 }
 
@@ -167,7 +169,7 @@ export function PagosInmueble({ inmuebleId, empresaId }: { inmuebleId: string; e
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-marca/10 text-marca"><T.i size={17} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{p.concepto}</span>
-                  <span className="block truncate text-xs text-stone-500">{[p.proveedor, p.cuenta && `Cuenta ${p.cuenta}`, PERIODOS[p.periodicidad]?.[0], dinero(p.monto)].filter(Boolean).join(' · ')}</span>
+                  <span className="block truncate text-xs text-stone-500">{[p.proveedor, p.cuenta && `Cuenta ${p.cuenta}`, PERIODOS[p.periodicidad]?.[0], dinero(p.monto), etiquetaFiscal(p.fiscal)].filter(Boolean).join(' · ')}</span>
                 </span>
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${e.c}`}>{e.t}</span>
                 {puedeEditar && <>
@@ -190,12 +192,12 @@ export function PagosInmueble({ inmuebleId, empresaId }: { inmuebleId: string; e
 
 export function EditarPago({ pago, inmuebleId, empresaId, onCerrar, onListo }: { pago: Partial<Pago>; inmuebleId: string; empresaId: string; onCerrar: () => void; onListo: () => void }) {
   const [f, setF] = useState({ tipo: pago.tipo ?? 'otro', concepto: pago.concepto ?? '', proveedor: pago.proveedor ?? '', cuenta: pago.cuenta ?? '', periodicidad: pago.periodicidad ?? 'mensual',
-    monto: pago.monto != null ? String(pago.monto) : '', fecha_limite: pago.fecha_limite ?? hoy(), notas: pago.notas ?? '' })
+    monto: pago.monto != null ? String(pago.monto) : '', fecha_limite: pago.fecha_limite ?? hoy(), notas: pago.notas ?? '', fiscal: pago.fiscal == null ? '' : pago.fiscal ? 'si' : 'no' })
   const [error, setError] = useState('')
   const sugerido = (t: string) => ({ luz: ['Luz', 'CFE', 'bimestral'], agua: ['Agua', 'OOMSAPAS', 'mensual'], predial: ['Predial', 'Municipio', 'anual'], internet: ['Internet', '', 'mensual'], telefono: ['Teléfono', 'Telmex', 'mensual'] } as Record<string, string[]>)[t]
   async function guardar() {
     if (!f.concepto.trim() || !f.fecha_limite) return setError('Escribe el concepto y la fecha límite.')
-    const datos = { ...f, concepto: f.concepto.trim(), proveedor: f.proveedor.trim() || null, cuenta: f.cuenta.trim() || null, monto: f.monto ? Number(f.monto) : null, notas: f.notas.trim() || null }
+    const datos = { ...f, concepto: f.concepto.trim(), proveedor: f.proveedor.trim() || null, cuenta: f.cuenta.trim() || null, monto: f.monto ? Number(f.monto) : null, notas: f.notas.trim() || null, fiscal: f.fiscal === '' ? null : f.fiscal === 'si' }
     const { error } = pago.id ? await supabase.from('inmueble_pagos').update(datos).eq('id', pago.id) : await supabase.from('inmueble_pagos').insert({ ...datos, inmueble_id: inmuebleId, empresa_id: empresaId })
     if (error) return setError(mensajeError(error))
     onListo()
@@ -215,6 +217,7 @@ export function EditarPago({ pago, inmuebleId, empresaId, onCerrar, onListo }: {
           <Campo label="Cada cuándo"><select className="campo" value={f.periodicidad} onChange={e => setF({ ...f, periodicidad: e.target.value })}>{Object.entries(PERIODOS).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}</select></Campo>
           <Campo label="Fecha límite *"><input className="campo" type="date" value={f.fecha_limite} onChange={e => setF({ ...f, fecha_limite: e.target.value })} /></Campo>
           <Campo label="Monto aproximado (opcional)"><input className="campo" type="number" min="0" step="0.01" value={f.monto} onChange={e => setF({ ...f, monto: e.target.value })} /></Campo>
+          <Campo label="Fiscal / no fiscal"><select className="campo" value={f.fiscal} onChange={e => setF({ ...f, fiscal: e.target.value })}><option value="">Sin definir</option><option value="si">Fiscal (con factura)</option><option value="no">No fiscal</option></select></Campo>
           <Campo label="Notas"><input className="campo" value={f.notas} onChange={e => setF({ ...f, notas: e.target.value })} placeholder="Se paga en línea, domiciliado…" /></Campo>
         </div>
         {error && <Aviso>{error}</Aviso>}
