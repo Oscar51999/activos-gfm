@@ -15,6 +15,7 @@ const ORDEN: [string, string, [string, string]][] = [
   ['Vehículos', 'Catálogo de vehículos', ['#075985', '#0284c7']],
   ['Maquinaria Pesada', 'Catálogo de maquinaria pesada', ['#a16207', '#eab308']],
   ['Maquinaria Ligera y Equipo Menor', 'Catálogo de maquinaria ligera y equipo menor', ['#c2410c', '#f97316']],
+  ['Otras Herramientas', 'Catálogo de otras herramientas', ['#854d0e', '#ca8a04']],
   ['Equipo Topográfico', 'Catálogo de equipo topográfico', ['#0f766e', '#14b8a6']],
   ['Equipo Informático', 'Catálogo de equipo informático', ['#4338ca', '#6366f1']],
   ['Mobiliario', 'Catálogo de mobiliario', ['#9f1239', '#e11d48']],
