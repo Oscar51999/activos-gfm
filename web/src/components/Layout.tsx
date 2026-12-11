@@ -72,6 +72,7 @@ const grupos: { titulo: string; items: Entrada[] }[] = [
   { titulo: 'Organización', items: [
     { to: '/empleados', icono: Users, texto: 'Empleados' },
     { to: '/inmuebles', icono: Landmark, texto: 'Inmuebles' },
+    { to: '/fallas-inmuebles', icono: Wrench, texto: 'Fallas en inmuebles' },
     { to: '/servicios', icono: Receipt, texto: 'Servicios por pagar', alerta: 'servicios' },
     { to: '/ubicaciones', icono: MapPin, texto: 'Ubicaciones' },
     { to: '/departamentos', icono: Briefcase, texto: 'Departamentos / Áreas' },
