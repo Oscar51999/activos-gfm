@@ -80,6 +80,13 @@ export default function Usuarios() {
     setEdit(null); cargar()
   }
 
+  async function cambiarBoveda(f: Perfil) {
+    setError('')
+    const { error } = await supabase.from('perfiles').update({ boveda: !f.boveda }).eq('id', f.id)
+    if (error) { setError(mensajeError(error)); return }
+    cargar()
+  }
+
   if (!filas) return <Cargando />
   const pendientes = filas.filter(f => !f.activo).length
 
@@ -91,10 +98,11 @@ export default function Usuarios() {
           <button className="btn-primario" onClick={() => setNuevo(true)}><UserPlus size={16} />Nuevo usuario</button>
         </>} />
       {pendientes > 0 && <div className="mb-4"><Aviso tipo="info">{pendientes} usuario(s) esperan activación.</Aviso></div>}
+      {error && !edit && <div className="mb-4"><Aviso>{error}</Aviso></div>}
       <div className="tarjeta overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-stone-500">
-            <tr><th className="px-4 py-2.5 font-medium">Nombre</th><th className="px-4 py-2.5 font-medium">Correo</th><th className="px-4 py-2.5 font-medium">Empleado · Puesto</th><th className="px-4 py-2.5 font-medium">Rol</th><th className="px-4 py-2.5 font-medium">Empresas</th><th className="px-4 py-2.5 font-medium">Encargado de</th><th className="px-4 py-2.5 font-medium">Estado</th><th className="w-12" /></tr>
+            <tr><th className="px-4 py-2.5 font-medium">Nombre</th><th className="px-4 py-2.5 font-medium">Correo</th><th className="px-4 py-2.5 font-medium">Empleado · Puesto</th><th className="px-4 py-2.5 font-medium">Rol</th><th className="px-4 py-2.5 font-medium">Empresas</th><th className="px-4 py-2.5 font-medium">Encargado de</th><th className="px-4 py-2.5 font-medium">Bóveda</th><th className="px-4 py-2.5 font-medium">Estado</th><th className="w-12" /></tr>
           </thead>
           <tbody className="divide-y divide-stone-100">
             {filas.map(f => (
@@ -107,6 +115,11 @@ export default function Usuarios() {
                 <td className="px-4 py-2.5">{f.segun_area && <span className="block text-[11px] font-medium text-marca">Según su área</span>}{ROLES[f.rol]}{f.area && f.rol !== 'admin' && <span className="block text-[11px] text-marca">{AREAS[f.area as Area]?.t ?? f.area}{f.modulos?.length ? ' (ajustado)' : ''}</span>}</td>
                 <td className="px-4 py-2.5 text-xs">{f.todas_empresas || f.rol === 'admin' ? 'Todas' : (accesos[f.id] ?? []).map(id => empresas.items.find(e => e.id === id)?.nombre).filter(Boolean).join(', ') || <span className="text-rojo">Ninguna</span>}</td>
                 <td className="px-4 py-2.5"><span className="flex max-w-[16rem] flex-wrap gap-1">{(f.avisos ?? []).length ? (f.avisos ?? []).map(m => <span key={m} className="rounded-full bg-marca/10 px-2 py-0.5 text-[10px] text-marca-oscuro ring-1 ring-inset ring-marca/30">{nombreModulo(m)}</span>) : <span className="text-xs text-stone-400">—</span>}</span></td>
+                <td className="px-4 py-2.5">{(() => { const si = !!f.boveda || !!(f as { es_super?: boolean }).es_super
+                  const cls = `inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${si ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-stone-100 text-stone-500 ring-stone-200'}`
+                  return esSuper && !(f as { es_super?: boolean }).es_super
+                    ? <button className={`${cls} hover:opacity-80`} title={si ? 'Quitar acceso a la Bóveda' : 'Dar acceso a la Bóveda'} onClick={() => cambiarBoveda(f)}><Lock size={12} />{si ? 'Sí' : 'No'}</button>
+                    : <span className={cls}><Lock size={12} />{si ? 'Sí' : 'No'}</span> })()}</td>
                 <td className="px-4 py-2.5">{f.activo ? <span className="text-emerald-700">Activo</span> : <span className="font-medium text-amber-700">Pendiente</span>}</td>
                 <td className="whitespace-nowrap px-2">
                   <button className="rounded p-1.5 text-stone-500 hover:bg-stone-200 hover:text-tinta" aria-label="Editar permisos" title="Editar rol y empresas" onClick={() => { setError(''); setEdit({ ...f, empresas: accesos[f.id] ?? [], obras: obrasDe[f.id] ?? [], limitar: (obrasDe[f.id] ?? []).length > 0 }) }}><Pencil size={15} /></button>
