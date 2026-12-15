@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate, useNavigationType, Link } fr
 import {
   LayoutDashboard, Boxes, ClipboardSignature, MapPin, Users, Tags, Building2, Truck, UserCog, ScanLine, LogOut,
   X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff, ScanFace, ClipboardList, PackageOpen, Gavel, ArrowLeft, History,
+  Lock,
 } from 'lucide-react'
 import { hayBiometria, esMovil, ofrecerCara, noOfrecerCara, activarCara } from '../lib/biometria'
 import { soportaPush, permisoPush, activarPush, refrescarPush, esIOS, instalada } from '../lib/push'
@@ -72,6 +73,8 @@ const grupos: { titulo: string; items: Entrada[] }[] = [
   { titulo: 'Organización', items: [
     { to: '/empleados', icono: Users, texto: 'Empleados' },
     { to: '/inmuebles', icono: Landmark, texto: 'Inmuebles' },
+    { to: '/boveda', icono: Lock, texto: 'Bóveda' },
+    { to: '/fallas-inmuebles', icono: Wrench, texto: 'Fallas en inmuebles' },
     { to: '/servicios', icono: Receipt, texto: 'Servicios por pagar', alerta: 'servicios' },
     { to: '/ubicaciones', icono: MapPin, texto: 'Ubicaciones' },
     { to: '/departamentos', icono: Briefcase, texto: 'Departamentos / Áreas' },
@@ -254,7 +257,7 @@ function SinAcceso() {
 }
 
 export default function Layout() {
-  const { esAdmin, esSuper, puedeEditar, salir, compras, puedeVer, modulos } = useAuth()
+  const { esAdmin, esSuper, puedeEditar, salir, compras, puedeVer, modulos, puedeBoveda } = useAuth()
   const verCompras = puedeEditar || compras('oc_ver') || compras('oc_autorizar') || compras('comp_ver') || compras('comp_autorizar')
   const verRH = compras('rh_ver') || compras('rh_registrar')
   const verReq = compras('req_ver') || compras('req_autorizar')
@@ -322,9 +325,9 @@ export default function Layout() {
     { to: '/indicadores', icono: BarChart3, texto: 'Indicadores' },
     ...(esAdmin ? [{ to: '/usuarios', icono: UserCog, texto: 'Usuarios' }, { to: '/avisos', icono: MailCheck, texto: 'Avisos por correo' }] : []),
     ...(esSuper ? [{ to: '/admin', icono: ShieldAlert, texto: 'Panel de administrador' }] : []),
-  ] }] : [])] as { titulo: string; items: Entrada[] }[]).map(g => ({ ...g, items: g.items.filter(i => puedeVer(i.to)) })).filter(g => g.items.length),
+  ] }] : [])] as { titulo: string; items: Entrada[] }[]).map(g => ({ ...g, items: g.items.filter(i => puedeVer(i.to) && (i.to !== '/boveda' || puedeBoveda)) })).filter(g => g.items.length),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [puedeEditar, esAdmin, esSuper, verCompras, verRH, verReq, modulos])
+  [puedeEditar, esAdmin, esSuper, verCompras, verRH, verReq, modulos, puedeBoveda])
   const destinos = useMemo<Destino[]>(() => [
     ...todos.flatMap(g => g.items.map(i => ({ to: i.to, texto: i.texto, icono: i.icono, grupo: g.titulo }))),
     { to: '/alta', texto: 'Alta de activos', icono: PackagePlus, grupo: 'Acción' },

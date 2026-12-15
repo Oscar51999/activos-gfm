@@ -18,6 +18,7 @@ const Legal = lazy(() => import('./pages/Legal'))
 import Usuarios from './pages/Usuarios'
 import Movimientos from './pages/Movimientos'
 import UltimosMovimientos from './pages/UltimosMovimientos'
+import Boveda from './pages/Boveda'
 import MovimientoNuevo from './pages/MovimientoNuevo'
 import MovimientoDetalle from './pages/MovimientoDetalle'
 import ResguardoEmpleado from './pages/ResguardoEmpleado'
@@ -61,6 +62,7 @@ import MarcasMenu from './pages/MarcasMenu'
 import Actividades from './pages/Actividades'
 import Licencias from './pages/Licencias'
 import Tickets from './pages/Tickets'
+import FallasInmuebles from './pages/FallasInmuebles'
 import Combustible from './pages/Combustible'
 import Contratos from './pages/Contratos'
 import Renovacion from './pages/Renovacion'
@@ -164,6 +166,7 @@ function Rutas() {
         <Route path="q/:qr" element={<AbrirQR />} />
         <Route path="resguardos" element={<Movimientos />} />
         <Route path="movimientos" element={<UltimosMovimientos />} />
+        <Route path="boveda" element={<Boveda />} />
         <Route path="resguardos/nuevo" element={<MovimientoNuevo />} />
         <Route path="resguardos/:id" element={<MovimientoDetalle />} />
         <Route path="empleados/:id/resguardo" element={<ResguardoEmpleado />} />
@@ -200,6 +203,7 @@ function Rutas() {
         <Route path="codigos-falla" element={<CodigosFalla />} />
         <Route path="requisitos" element={<RequisitosOperacion />} />
         <Route path="inmuebles/:id" element={<InmuebleDetalle />} />
+        <Route path="fallas-inmuebles" element={<FallasInmuebles />} />
         <Route path="traspasos" element={<Traspasos />} />
         <Route path="reportes" element={<Reportes />} />
         <Route path="inventarios" element={<Inventarios />} />

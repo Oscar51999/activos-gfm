@@ -22,7 +22,7 @@ export const MODULOS_APP: Modulo[] = [
   { id: 'catalogos', t: 'Catálogos', d: 'Categorías, marcas, proveedores y centros de costo', rutas: ['/categorias', '/marcas', '/modelos', '/proveedores', '/centros-costo'] },
 ]
 /** Lo que todos ven siempre. */
-export const RUTAS_BASE = ['/', '/perfil', '/cambiar-contrasena', '/mis-equipos', '/legal', '/preguntar', '/escanear', '/q', '/solicitudes', '/reservas', '/firmar', '/confirmar', '/vale']
+export const RUTAS_BASE = ['/', '/perfil', '/cambiar-contrasena', '/mis-equipos', '/legal', '/preguntar', '/escanear', '/q', '/solicitudes', '/reservas', '/firmar', '/confirmar', '/vale', '/boveda']
 
 export type Area = 'tics' | 'rh' | 'finanzas' | 'flotilla' | 'direccion' | 'obra' | 'empleado'
 export const AREAS: Record<Area, { t: string; d: string; modulos: string[] | '*'; rol?: string }> = {

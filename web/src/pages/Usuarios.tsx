@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Pencil, UserPlus, KeyRound, Trash2, Eye, EyeOff, HardHat, Mail, Copy, Check, Wand2, LockKeyhole, ShoppingCart, Link2, Unlink } from 'lucide-react'
+import { Lock, Pencil, UserPlus, KeyRound, Trash2, Eye, EyeOff, HardHat, Mail, Copy, Check, Wand2, LockKeyhole, ShoppingCart, Link2, Unlink } from 'lucide-react'
 import { MODULOS, nombreModulo } from '../lib/avisos'
 import { supabase, ROLES, mensajeError, type Rol } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -9,7 +9,7 @@ import { Sugerencias } from '../components/Catalogo'
 import { AREAS, MODULOS_APP, type Area, ROL_AREA, AVISOS_AREA } from '../lib/areas'
 
 type EstadoClave = { perfil_id: string; estado: 'visible' | 'cambiada'; asignada_at: string | null; cambiada_at: string | null }
-type Perfil = { id: string; nombre: string; usuario?: string | null; email: string | null; rol: Rol; activo: boolean; todas_empresas: boolean; empleado_id: string | null; created_at: string; avisos?: string[]; avisos_correo?: string | null; avisos_activos?: boolean; compras?: string[]; puesto?: string | null; area?: string | null; modulos?: string[] | null; segun_area?: boolean }
+type Perfil = { id: string; nombre: string; usuario?: string | null; email: string | null; rol: Rol; activo: boolean; todas_empresas: boolean; empleado_id: string | null; created_at: string; avisos?: string[]; avisos_correo?: string | null; avisos_activos?: boolean; compras?: string[]; puesto?: string | null; area?: string | null; modulos?: string[] | null; segun_area?: boolean; boveda?: boolean }
 
 export default function Usuarios() {
   const { perfil: yo, esSuper } = useAuth()
@@ -59,6 +59,7 @@ export default function Usuarios() {
       avisos: edit.avisos ?? [], avisos_correo: edit.avisos_correo?.trim() || null, compras: edit.rol === 'admin' ? [] : edit.compras ?? [], puesto: edit.puesto?.trim() || null,
       area: edit.rol === 'admin' ? null : edit.area || null, modulos: edit.rol === 'admin' || !edit.area || !edit.modulos?.length ? null : edit.modulos,
       segun_area: edit.rol !== 'admin' && !!edit.area && !!edit.segun_area,
+      ...(esSuper ? { boveda: !!edit.boveda } : {}),
     }).eq('id', edit.id)
     if (error) { setError(mensajeError(error)); return }
     // el puesto es el mismo en su ficha de empleado
@@ -165,7 +166,7 @@ function CampoClave({ valor, onChange, label = 'Contraseña (mín. 8)' }: { valo
   )
 }
 
-export type Permisos = { rol: Rol; todas_empresas: boolean; empresas: string[]; limitar: boolean; obras: string[]; empleado_id: string | null; avisos?: string[]; avisos_correo?: string | null; compras?: string[]; area?: string | null; modulos?: string[] | null; segun_area?: boolean }
+export type Permisos = { rol: Rol; todas_empresas: boolean; empresas: string[]; limitar: boolean; obras: string[]; empleado_id: string | null; avisos?: string[]; avisos_correo?: string | null; compras?: string[]; area?: string | null; modulos?: string[] | null; segun_area?: boolean; boveda?: boolean }
 type Op = { id: string; nombre: string; [k: string]: unknown }
 
 const QUE_HACE: Record<Rol, { t: string; si: string[]; no: string[] }> = {
@@ -335,6 +336,14 @@ function PermisosUsuario({ v, onChange, empresas, empleados, ubicaciones, puedeA
         </div>
       )}
 
+      {puedeAdmin && (
+        <label className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-sm transition ${v.boveda ? 'border-marca/60 bg-marca/10' : 'border-stone-200'}`}>
+          <input type="checkbox" className="mt-0.5" checked={!!v.boveda} onChange={e => onChange({ boveda: e.target.checked })} />
+          <span><span className="flex items-center gap-1.5 font-medium"><Lock size={14} className="text-marca" />Acceso a la Bóveda</span>
+            <span className="block text-xs text-stone-500">Escrituras, poderes y documentos confidenciales de las empresas que puede ver. Para entrar vuelve a escribir su contraseña y todo queda registrado.</span></span>
+        </label>
+      )}
+
       <div className="rounded-xl border border-stone-200 p-3">
         <p className="flex items-center gap-2 text-sm font-medium"><Mail size={15} className="text-marca" />Encargado de (avisos por correo)</p>
         <p className="mt-1 text-xs text-stone-500">Cada mañana le llega un correo con lo pendiente de estos temas, de las empresas que puede ver.{v.segun_area && v.area ? ' Ya están marcados los de su área; puedes agregar o quitar.' : ''}</p>
@@ -388,7 +397,7 @@ function NuevoUsuario({ abierto, empresas, empleados, ubicaciones, puedeAdmin, o
       if (e.error) { setGuardando(false); return setError('El usuario se creó, pero no la ficha de empleado: ' + mensajeError(e.error)) }
       empleado_id = (e.data as { id: string }).id
     }
-    const u = await supabase.from('perfiles').update({ empleado_id, avisos: perm.avisos ?? [], avisos_correo: perm.avisos_correo?.trim() || null, compras: perm.rol === 'admin' ? [] : perm.compras ?? [], puesto: ce.on ? ce.puesto.trim() || null : undefined, area: perm.rol === 'admin' ? null : perm.area || null, modulos: perm.rol === 'admin' || !perm.area || !perm.modulos?.length ? null : perm.modulos, segun_area: perm.rol !== 'admin' && !!perm.area && !!perm.segun_area }).eq('id', uid)
+    const u = await supabase.from('perfiles').update({ empleado_id, avisos: perm.avisos ?? [], avisos_correo: perm.avisos_correo?.trim() || null, compras: perm.rol === 'admin' ? [] : perm.compras ?? [], puesto: ce.on ? ce.puesto.trim() || null : undefined, area: perm.rol === 'admin' ? null : perm.area || null, modulos: perm.rol === 'admin' || !perm.area || !perm.modulos?.length ? null : perm.modulos, segun_area: perm.rol !== 'admin' && !!perm.area && !!perm.segun_area, ...(puedeAdmin ? { boveda: !!perm.boveda } : {}) }).eq('id', uid)
     if (u.error) { setGuardando(false); return setError('El usuario se creó, pero faltó guardar sus avisos: ' + mensajeError(u.error)) }
     if (perm.limitar && perm.obras.length) {
       const o = await supabase.from('perfil_ubicaciones').insert(perm.obras.map(ubicacion_id => ({ perfil_id: uid, ubicacion_id })))

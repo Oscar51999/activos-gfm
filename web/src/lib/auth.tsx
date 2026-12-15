@@ -22,6 +22,7 @@ export type Perfil = {
   compras?: string[] | null
   area?: string | null
   modulos?: string[] | null
+  boveda?: boolean
 }
 
 /** URL pública de la foto de perfil. */
@@ -39,6 +40,8 @@ type Ctx = {
   puedeCapturar: boolean
   esAdmin: boolean
   esSuper: boolean
+  /** Puede entrar a la Bóveda (con su contraseña) */
+  puedeBoveda: boolean
   /** Permisos de Compras y gastos: oc_ver, oc_autorizar, comp_ver, comp_autorizar (el administrador los tiene todos) */
   compras: (p: 'oc_ver' | 'oc_autorizar' | 'comp_ver' | 'comp_autorizar' | 'rh_ver' | 'rh_registrar' | 'req_ver' | 'req_autorizar') => boolean
   apariencia: Apariencia
@@ -65,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function cargarPerfil(uid: string | undefined) {
     if (!uid) { setPerfil(null); return }
     const { data } = await supabase.from('perfiles')
-      .select('id,nombre,email,rol,activo,todas_empresas,usuario,foto_path,telefono,puesto,preferencias,es_super,empleado_id,compras,area,modulos').eq('id', uid).maybeSingle()
+      .select('id,nombre,email,rol,activo,todas_empresas,usuario,foto_path,telefono,puesto,preferencias,es_super,empleado_id,compras,area,modulos,boveda').eq('id', uid).maybeSingle()
     const p = (data as Perfil) ?? null
     setPerfil(p)
     // El tema elegido en el perfil sigue a la persona en cualquier equipo
@@ -100,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     puedeEditar: activo && (perfil!.rol === 'admin' || perfil!.rol === 'supervisor'),
     esAdmin: activo && perfil!.rol === 'admin',
     esSuper: activo && !!perfil!.es_super,
+    puedeBoveda: activo && (!!perfil!.es_super || !!perfil!.boveda),
     compras: (x: string) => activo && (perfil!.rol === 'admin' || (perfil!.compras ?? []).includes(x)),
     apariencia, setApariencia,
     puedeResguardar: activo && perfil!.rol !== 'consulta' && perfil!.rol !== 'captura',
