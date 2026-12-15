@@ -9,6 +9,7 @@ import { fotoProducto } from '../lib/logos'
 import { coordenadasDe, linkMaps, num } from '../lib/almacen'
 import { Cargando, Vacio, Aviso, Modal, Campo, Regreso } from '../components/ui'
 import { PagosInmueble, FallasInmueble } from '../components/InmuebleExtras'
+import { FallasDeInmueble } from './FallasInmuebles'
 import { registrarReciente } from '../lib/recientes'
 import { DocumentosPanel, TIPOS_DOC, BASICOS_INMUEBLE, estadoDoc, type Documento } from '../components/Documentos'
 
@@ -301,6 +302,7 @@ export function InmuebleDetalle() {
       <div className="mt-6 grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <PagosInmueble inmuebleId={i.id} empresaId={i.empresa_id} />
         <FallasInmueble inmuebleId={i.id} empresaId={i.empresa_id} />
+        <FallasDeInmueble inmuebleId={i.id} />
       </div>
       {editar && <InmuebleModal inmueble={i} onCerrar={() => setEditar(false)} onListo={() => { setEditar(false); cargar() }} />}
     </div>
