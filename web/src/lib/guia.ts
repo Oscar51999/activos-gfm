@@ -105,25 +105,35 @@ export const GUIA: Tema[] = [
     ruta: '/cambiar-contrasena', boton: 'Cambiar contraseña' },
 ]
 
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[¿?¡!.,]/g, ' ')
+const VACIAS = new Set('que como cual cuales donde cuando quien quienes los las del una uno unos unas para por con sin hay esta estan son mis tus sus esto eso ese esa nos les muy mas tiene tengo puedo puede hace hacer'.split(' '))
+export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[¿?¡!.,;:]/g, ' ').replace(/\s+/g, ' ').trim()
+
+/** Puntos de parecido entre una pregunta y una lista de frases o palabras clave ("transfiero" encuentra "transferir"). */
+export function puntuar(pregunta: string, claves: string[]): number {
+  const p = ' ' + norm(pregunta) + ' '
+  const palabras = p.split(/\s+/).filter(w => w.length > 2)
+  const raiz = (w: string) => w.length <= 4 ? w : w.slice(0, Math.max(4, Math.min(6, w.length - 3)))
+  const tiene = (w: string) => w.length <= 3 ? palabras.includes(w) : palabras.some(q => q.startsWith(raiz(w)) || (w.startsWith(raiz(q)) && q.length > 4))
+  let pts = 0
+  for (const c of claves) {
+    const n = norm(c); if (!n) continue
+    const ws = n.split(/\s+/).filter(w => w.length > 2 && !VACIAS.has(w))
+    if (p.trim() === n) { pts += 10; continue }                       // la misma pregunta
+    if (p.includes(' ' + n + ' ')) { pts += ws.length > 1 ? 3 : 2; continue }
+    if (!ws.length) continue
+    const ok = ws.filter(tiene).length, prop = ok / ws.length
+    if (prop === 1) pts += ws.length > 2 ? 3 : ws.length > 1 ? 2 : 1
+    else if (ok >= 2 && prop >= 0.6) pts += prop >= 0.8 ? 2 : 1          // casi todas las palabras
+  }
+  return pts
+}
 
 /** El tema de la guía que mejor contesta la pregunta (o null). */
 export function buscarTema(pregunta: string, puede: (ruta: string) => boolean = () => true): { tema: Tema; puntos: number } | null {
-  const p = ' ' + norm(pregunta) + ' '
-  const palabras = p.split(/\s+/).filter(w => w.length > 2)
-  // "transfiero" encuentra "transferir": se compara la raíz de cada palabra
-  const raiz = (w: string) => w.length <= 4 ? w : w.slice(0, Math.max(4, Math.min(6, w.length - 3)))
-  const tiene = (w: string) => w.length <= 3 ? palabras.includes(w) : palabras.some(q => q.startsWith(raiz(w)) || w.startsWith(raiz(q)) && q.length > 4)
   let mejor: { tema: Tema; puntos: number } | null = null
   for (const t of GUIA) {
     if (!puede(t.ruta)) continue
-    let pts = 0
-    for (const c of t.claves) {
-      const n = norm(c), ws = n.split(/\s+/).filter(w => w.length > 2)
-      if (p.includes(' ' + n) || p.includes(n + ' ')) pts += c.includes(' ') ? 3 : 2
-      else if (ws.length && ws.every(tiene)) pts += ws.length > 1 ? 2 : 1
-    }
-    if (p.includes(norm(t.titulo))) pts += 3
+    const pts = puntuar(pregunta, [...t.claves, t.titulo])
     if (pts && (!mejor || pts > mejor.puntos)) mejor = { tema: t, puntos: pts }
   }
   return mejor

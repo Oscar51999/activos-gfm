@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Sparkles, SendHorizontal, Mic, MicOff, Bot, Zap, Copy, Check, Volume2, VolumeX, ArrowRight, RotateCcw, Boxes, Users, ClipboardSignature, FileClock, Landmark, Wrench, Lightbulb } from 'lucide-react'
+import { Sparkles, SendHorizontal, Mic, MicOff, Bot, Zap, Copy, Check, Volume2, VolumeX, ArrowRight, RotateCcw, ThumbsUp, ThumbsDown, GraduationCap, Boxes, Users, ClipboardSignature, FileClock, Landmark, Wrench, Lightbulb } from 'lucide-react'
 import { preguntar, sugerenciasDe, CAPACIDADES, type Respuesta } from '../lib/preguntas'
 import { useAuth } from '../lib/auth'
+import { registrarPregunta, calificar } from '../lib/conocimiento'
+import { EnsenarModal } from './Ensenar'
 
-export type Msg = { id: number; rol: 'usuario' | 'asistente'; texto: string; r?: Omit<Respuesta, 'texto'> }
+export type Msg = { id: number; rol: 'usuario' | 'asistente'; texto: string; r?: Omit<Respuesta, 'texto'>; registro?: number | null; util?: boolean | null; pregunta?: string }
 
 // ── Conversación compartida entre la pantalla completa y el botón flotante (se conserva al navegar) ──
 const CLAVE = 'gfm.chat'
@@ -19,15 +21,23 @@ const poner = (m: Msg[], p: boolean) => { msgs = m; pensando = p; instantanea = 
 export const limpiarChat = () => poner([], false)
 let ultimoNuevo = 0   // el mensaje que se "escribe" en pantalla
 
-export async function enviarPregunta(q: string, ctx: Parameters<typeof preguntar>[2]) {
+export async function enviarPregunta(q: string, ctx: Parameters<typeof preguntar>[2] & { perfilId?: string }) {
   const t = q.trim(); if (!t || pensando) return
   const historial = msgs.map(m => ({ rol: m.rol, texto: m.texto }))
   poner([...msgs, { id: Date.now(), rol: 'usuario', texto: t }], true)
   let nuevo: Msg
-  try { const { texto, ...r } = await preguntar(t, historial, ctx); nuevo = { id: Date.now() + 1, rol: 'asistente', texto, r } }
-  catch (e) { nuevo = { id: Date.now() + 1, rol: 'asistente', texto: 'No pude contestar: ' + (e as Error).message, r: { fuente: 'local' } } }
+  try { const { texto, ...r } = await preguntar(t, historial, ctx); nuevo = { id: Date.now() + 1, rol: 'asistente', texto, r, pregunta: t } }
+  catch (e) { nuevo = { id: Date.now() + 1, rol: 'asistente', texto: 'No pude contestar: ' + (e as Error).message, r: { fuente: 'local', tema: 'sin_respuesta' }, pregunta: t } }
   ultimoNuevo = nuevo.id
   poner([...msgs, nuevo], false)
+  // se guarda la pregunta (para aprender de lo que no supo) y se liga para poder calificarla
+  const id = await registrarPregunta(t, nuevo.r?.tema ?? 'datos', ctx?.perfilId).catch(() => null)
+  if (id) poner(msgs.map(m => m.id === nuevo.id ? { ...m, registro: id } : m), pensando)
+}
+function calificarMsg(m: Msg, util: boolean) {
+  if (!m.registro) return
+  void calificar(m.registro, util)
+  poner(msgs.map(x => x.id === m.id ? { ...x, util } : x), pensando)
 }
 
 /** Texto con [enlace](#/ruta), **negritas**, ### títulos, listas "- " / "1." y tablas | a | b |. */
@@ -104,7 +114,7 @@ function useEscribir(texto: string, activo: boolean) {
   return { visible: texto.slice(0, n), listo: n >= texto.length, saltar: () => setN(texto.length) }
 }
 
-function Burbuja({ m, compacto, ultimo, onPregunta }: { m: Msg; compacto: boolean; ultimo: boolean; onPregunta: (q: string) => void }) {
+function Burbuja({ m, compacto, ultimo, onPregunta, onEnsenar }: { m: Msg; compacto: boolean; ultimo: boolean; onPregunta: (q: string) => void; onEnsenar?: (q: string) => void }) {
   const { visible, listo, saltar } = useEscribir(m.texto, m.rol === 'asistente' && m.id === ultimoNuevo)
   const [copiado, setCopiado] = useState(false)
   const [hablando, setHablando] = useState(false)
@@ -124,10 +134,17 @@ function Burbuja({ m, compacto, ultimo, onPregunta }: { m: Msg; compacto: boolea
         <div className={`rounded-2xl rounded-tl-md px-3.5 py-2.5 text-sm leading-relaxed text-stone-600 ring-1 ring-stone-200 ${compacto ? 'bg-stone-50' : 'tarjeta !rounded-2xl !rounded-tl-md sm:px-4'}`}>
           <Formato texto={visible} />{!listo && <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-marca align-middle" />}
           {listo && m.r && <Extras r={m.r} compacto={compacto} onPregunta={onPregunta} ultimo={ultimo} />}
+          {listo && onEnsenar && m.pregunta && (m.r?.tema === 'sin_respuesta' || m.util === false) && (
+            <button onClick={() => onEnsenar(m.pregunta!)} className="mt-2.5 flex w-full items-center gap-2 rounded-xl border border-dashed border-marca/60 bg-marca/5 px-3 py-2 text-left text-xs text-stone-700 transition hover:bg-marca/15">
+              <GraduationCap size={16} className="shrink-0 text-marca" /><span><b>Enséñale la respuesta</b><span className="block text-stone-500">La próxima vez que alguien pregunte esto, la sabrá.</span></span></button>)}
         </div>
         {listo && <div className="mt-1 flex items-center gap-1 pl-1 text-[10px] uppercase tracking-wider text-stone-400">
           {m.r?.fuente === 'local' ? <span className="inline-flex items-center gap-1" title="Contestó el intérprete del sistema, sin IA y sin costo"><Zap size={10} />Respuesta al instante</span> : <span className="inline-flex items-center gap-1"><Sparkles size={10} />IA</span>}
           <span className="flex-1" />
+          {m.registro && (m.util == null
+            ? <><button onClick={() => calificarMsg(m, true)} className="rounded p-1 hover:bg-stone-100 hover:text-emerald-700" aria-label="Me sirvió" title="Me sirvió"><ThumbsUp size={12} /></button>
+                <button onClick={() => calificarMsg(m, false)} className="rounded p-1 hover:bg-stone-100 hover:text-red-700" aria-label="No me sirvió" title="No me sirvió (el administrador se lo enseña)"><ThumbsDown size={12} /></button></>
+            : <span className={`normal-case tracking-normal ${m.util ? 'text-emerald-700' : 'text-stone-500'}`}>{m.util ? '¡Gracias!' : 'Gracias, lo aprenderá'}</span>)}
           <button onClick={copiar} className="rounded p-1 hover:bg-stone-100 hover:text-tinta" aria-label="Copiar respuesta" title="Copiar">{copiado ? <Check size={12} /> : <Copy size={12} />}</button>
           {'speechSynthesis' in window && <button onClick={hablar} className="rounded p-1 hover:bg-stone-100 hover:text-tinta" aria-label="Leer en voz alta" title="Leer en voz alta">{hablando ? <VolumeX size={12} /> : <Volume2 size={12} />}</button>}
         </div>}
@@ -154,9 +171,10 @@ type Reconocimiento = { lang: string; interimResults: boolean; start: () => void
 /** El chat del asistente. `compacto` = ventana flotante. */
 export default function Chat({ compacto = false, enfocar = false }: { compacto?: boolean; enfocar?: boolean }) {
   const { msgs: lista, pensando: ocupado } = useSyncExternalStore(suscribir, leer)
-  const { perfil, puedeVer } = useAuth()
+  const { perfil, puedeVer, esAdmin } = useAuth()
   const loc = useLocation()
   const [texto, setTexto] = useState('')
+  const [ensenar, setEnsenar] = useState<string | null>(null)
   const [oyendo, setOyendo] = useState(false)
   const fin = useRef<HTMLDivElement>(null)
   const entrada = useRef<HTMLInputElement>(null)
@@ -164,7 +182,7 @@ export default function Chat({ compacto = false, enfocar = false }: { compacto?:
   const W = window as unknown as { SpeechRecognition?: new () => Reconocimiento; webkitSpeechRecognition?: new () => Reconocimiento }
   const Voz = W.SpeechRecognition ?? W.webkitSpeechRecognition
   const pagina = compacto ? loc.pathname : '/'
-  const ctx = { puede: puedeVer, nombre: perfil?.nombre, pagina: loc.pathname }
+  const ctx = { puede: puedeVer, nombre: perfil?.nombre, pagina: loc.pathname, perfilId: perfil?.id }
   useEffect(() => { fin.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [lista.length, ocupado])
   // mientras la respuesta se "escribe" y aparecen sus gráficas, la vista la sigue
   const zona = useRef<HTMLDivElement>(null)
@@ -210,7 +228,7 @@ export default function Chat({ compacto = false, enfocar = false }: { compacto?:
             </div>
           </div>
         ))}
-        {lista.map((m, i) => <Burbuja key={m.id} m={m} compacto={compacto} ultimo={i === lista.length - 1} onPregunta={q => enviar(q)} />)}
+        {lista.map((m, i) => <Burbuja key={m.id} m={m} compacto={compacto} ultimo={i === lista.length - 1} onPregunta={q => enviar(q)} onEnsenar={esAdmin ? setEnsenar : undefined} />)}
         {ocupado && <Pensando compacto={compacto} />}
         <div ref={fin} />
       </div>
@@ -224,6 +242,7 @@ export default function Chat({ compacto = false, enfocar = false }: { compacto?:
         {Voz && <button type="button" onClick={dictar} className={`grid h-9 w-9 place-items-center rounded-xl border transition ${oyendo ? 'animate-pulso border-red-400 text-red-500' : 'border-stone-300 text-stone-500 hover:text-marca'}`} aria-label="Dictar" title="Dictar con la voz">{oyendo ? <MicOff size={16} /> : <Mic size={16} />}</button>}
         <button className="btn-primario !h-9 !px-3 !shadow-none" disabled={!texto.trim() || ocupado} aria-label="Preguntar"><SendHorizontal size={16} /></button>
       </form>
+      {ensenar != null && <EnsenarModal pregunta={ensenar} onCerrar={() => setEnsenar(null)} onListo={() => setEnsenar(null)} />}
     </div>
   )
 }

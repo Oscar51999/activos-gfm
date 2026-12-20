@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { bajoMinimo, num, plural, type Existencia } from './almacen'
 import { TIPOS_DOC } from '../components/Documentos'
 import { GUIA, buscarTema } from './guia'
+import { buscarAprendida } from './conocimiento'
 
 /** Respuesta del asistente: texto con [enlaces](#/ruta), **negritas**, listas "- " y extras interactivos. */
 export type Kpi = { etiqueta: string; valor: string; tono?: 'ok' | 'alerta' | 'peligro' | 'neutro'; ruta?: string }
@@ -77,9 +78,17 @@ export async function responderLocal(pregunta: string, ctx: Contexto = { puede: 
       { sugerencias: CAPACIDADES.filter(c => puede(c.ruta)).flatMap(c => c.ejemplos.slice(0, 1)).slice(0, 6), tema: 'ayuda' })
   }
 
+  // ── Lo que le enseñaron (gana si se parece más que la guía) ──
+  const ap = await buscarAprendida(pregunta).catch(() => null)
+  const tg = buscarTema(p, puede)
+  if (ap && ap.puntos >= 2 && (!tg || ap.puntos >= tg.puntos)) {
+    void supabase.rpc('asistente_uso', { p_id: ap.a.id })
+    return r(ap.a.respuesta, { acciones: ap.a.ruta ? [{ texto: ap.a.boton || 'Ir', ruta: ap.a.ruta }] : undefined, sugerencias: ap.a.sugerencias?.length ? ap.a.sugerencias : undefined, tema: 'aprendida' })
+  }
+
   // ── ¿Cómo se hace…? (guía del sistema) ──
   const pideGuia = /(^| )(como|pasos|que es|para que sirve|explica|explicame|enseñame|ensename|donde (se|puedo|hago)|se puede|puedo)( |$)/.test(p)
-  const t = buscarTema(p, puede)
+  const t = tg
   if (t && (pideGuia || t.puntos >= 3) && !/(cuant|quien tiene|que tiene|lista|vencid|pendient|por firmar|sigue|siguiente|hay )/.test(p)) {
     const g = t.tema
     const rel = (g.relacionadas ?? []).concat(GUIA.filter(x => x.id !== g.id && x.claves.some(c => g.claves.includes(c))).map(x => `¿${x.titulo}?`)).slice(0, 3)
@@ -396,7 +405,7 @@ export async function responderLocal(pregunta: string, ctx: Contexto = { puede: 
   const quien = p.match(/(?:que tiene( asignado)?|que trae|activos de|equipo de|resguardo de) ([a-zñ]+(?: [a-zñ]+)?)/)
   if (quien && !acts.some(a => sinAcentos([a.descripcion, a.marca, a.modelo, a.categoria].filter(Boolean).join(' ')).includes(quien[2].split(' ')[0]))) {
     const parecidos = ((emps ?? []) as { id: string; nombres: string; apellidos: string | null }[]).filter(e => sinAcentos(`${e.nombres} ${e.apellidos ?? ''}`).includes(quien[2].split(' ')[0].slice(0, 4))).slice(0, 5)
-    return r(`No encontré a un empleado activo llamado **${quien[2]}**.${parecidos.length ? ' ¿Quizá alguno de estos?' : ''}`, { sugerencias: parecidos.map(e => `¿Qué tiene asignado ${e.nombres} ${e.apellidos ?? ''}?`.replace(' ?', '?')) })
+    return r(`No encontré a un empleado activo llamado **${quien[2]}**.${parecidos.length ? ' ¿Quizá alguno de estos?' : ''}`, { tema: 'sin_respuesta', sugerencias: parecidos.map(e => `¿Qué tiene asignado ${e.nombres} ${e.apellidos ?? ''}?`.replace(' ?', '?')) })
   }
   const estatus = Object.entries(ESTATUS).find(([k]) => new RegExp(`\\b${k}\\b`).test(p))?.[1]
   const palabras = p.replace(/[^a-z0-9ñ\s-]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !VACIAS.has(w) && !ESTATUS[w])
@@ -412,7 +421,7 @@ export async function responderLocal(pregunta: string, ctx: Contexto = { puede: 
   if (!xs.length) {
     const g = t ? `\n\n¿Quizá preguntabas **${t.tema.titulo.toLowerCase()}**?` : ''
     return r(`No encontré nada con esas palabras.${g}\n\nPrueba con la marca, el modelo, el código (ACT-000012), una placa o el nombre de un empleado.`,
-      { sugerencias: t ? [`¿${t.tema.titulo}?`, '¿Qué puedes hacer?'] : ['¿Qué puedes hacer?', '¿Cómo vamos?'] })
+      { sugerencias: t ? [`¿${t.tema.titulo}?`, '¿Qué puedes hacer?'] : ['¿Qué puedes hacer?', '¿Cómo vamos?'], tema: 'sin_respuesta' })
   }
   if (/cuant/.test(p) || xs.length > 12) {
     return r(`Son **${xs.length}** activo(s)${estatus ? ` ${estatus}${xs.length === 1 ? '' : 's'}` : ''}.${xs.length <= 12 ? '\n' + lista(xs.map(etiqueta)) : ''}`,
