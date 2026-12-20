@@ -81,7 +81,9 @@ export async function responderLocal(pregunta: string, ctx: Contexto = { puede: 
   // ── Lo que le enseñaron (gana si se parece más que la guía) ──
   const ap = await buscarAprendida(pregunta).catch(() => null)
   const tg = buscarTema(p, puede)
-  if (ap && ap.puntos >= 2 && (!tg || ap.puntos >= tg.puntos)) {
+  // si la pregunta pide datos (cuántos, cuáles, pendientes…) solo gana una respuesta enseñada casi idéntica
+  const pideDatos = /(cuant|cuales|lista|vencid|vence|pendient|por firmar|hay |por (estatus|empresa|categoria|marca)|quien tiene|que tiene|donde esta)/.test(p)
+  if (ap && ap.puntos >= (pideDatos ? 6 : 2) && (!tg || ap.puntos >= tg.puntos)) {
     void supabase.rpc('asistente_uso', { p_id: ap.a.id })
     return r(ap.a.respuesta, { acciones: ap.a.ruta ? [{ texto: ap.a.boton || 'Ir', ruta: ap.a.ruta }] : undefined, sugerencias: ap.a.sugerencias?.length ? ap.a.sugerencias : undefined, tema: 'aprendida' })
   }

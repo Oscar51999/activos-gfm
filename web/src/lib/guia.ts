@@ -112,7 +112,7 @@ export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u
 export function puntuar(pregunta: string, claves: string[]): number {
   const p = ' ' + norm(pregunta) + ' '
   const palabras = p.split(/\s+/).filter(w => w.length > 2)
-  const raiz = (w: string) => w.length <= 4 ? w : w.slice(0, Math.max(4, Math.min(6, w.length - 3)))
+  const raiz = (w: string) => w.length <= 4 ? w : w.length >= 7 ? w.slice(0, Math.min(6, w.length - 2)) : w.slice(0, 4)
   const tiene = (w: string) => w.length <= 3 ? palabras.includes(w) : palabras.some(q => q.startsWith(raiz(w)) || (w.startsWith(raiz(q)) && q.length > 4))
   let pts = 0
   for (const c of claves) {
