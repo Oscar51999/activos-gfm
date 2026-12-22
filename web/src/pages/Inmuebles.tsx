@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Landmark, Plus, Search, MapPin, Ruler, Pencil, Camera, ExternalLink, AlertTriangle, CheckCircle2, Droplets, Zap, Waves, Wifi, Flame, Route, FileText, Building2, Upload, Tent, Users, BedDouble, HardHat, Trash2, Check, X } from 'lucide-react'
+import { Landmark, Plus, Search, MapPin, Ruler, Pencil, Camera, ExternalLink, AlertTriangle, CheckCircle2, Droplets, Zap, Waves, Wifi, Flame, Route, FileText, Building2, Upload, Tent, Users, BedDouble, HardHat, Trash2, Check, X, CalendarClock } from 'lucide-react'
 import { ImportarInmuebles } from '../components/Importadores'
 import { supabase, mensajeError } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -11,6 +11,7 @@ import { Cargando, Vacio, Aviso, Modal, Campo, Regreso } from '../components/ui'
 import { PagosInmueble, FallasInmueble } from '../components/InmuebleExtras'
 import { FallasDeInmueble } from './FallasInmuebles'
 import { registrarReciente } from '../lib/recientes'
+import { CronogramaPagos } from '../components/CronogramaPagos'
 import { DocumentosPanel, TIPOS_DOC, BASICOS_INMUEBLE, estadoDoc, type Documento } from '../components/Documentos'
 
 export type Inmueble = { id: string; codigo: string; empresa_id: string; nombre: string; propietario: string | null; clave_catastral: string | null
@@ -123,17 +124,18 @@ export default function Inmuebles() {
       <div className="mb-5">
         <p className="mb-2 text-[11px] font-medium uppercase tracking-[.16em] text-stone-500">Ver</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" role="tablist">
-          {[{ k: 'generales', t: 'Oficinas generales', tipos: [], icono: MapPin }, ...GRUPOS_INM, { k: 'todos', t: 'Todos', tipos: [], icono: Landmark }].map(g => {
-            const n = g.k === 'todos' ? lista.length : g.k === 'generales' ? lista.filter(i => i.oficina_general).length : lista.filter(i => grupoDe(i.tipo) === g.k).length
+          {[{ k: 'generales', t: 'Oficinas generales', tipos: [], icono: MapPin }, ...GRUPOS_INM, { k: 'todos', t: 'Todos', tipos: [], icono: Landmark }, { k: 'cronograma', t: 'Cronograma de pagos', tipos: [], icono: CalendarClock }].map(g => {
+            const n = g.k === 'cronograma' ? lista.filter(i => i.tenencia === 'rentado').length : g.k === 'todos' ? lista.length : g.k === 'generales' ? lista.filter(i => i.oficina_general).length : lista.filter(i => grupoDe(i.tipo) === g.k).length
             const on = grupo === g.k
             return <button key={g.k} role="tab" aria-selected={on} onClick={() => setGrupo(g.k)} className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-left transition ${on ? 'border-marca bg-marca/15 text-tinta shadow-[0_0_0_1px_var(--color-marca)]' : 'border-stone-200 text-stone-500 hover:border-stone-300 hover:text-tinta'}`}>
               <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${on ? 'bg-marca text-[#120D04]' : 'bg-stone-100'}`}><g.icono size={18} /></span>
-              <span className="min-w-0"><span className={`block truncate text-sm ${on ? 'font-semibold' : 'font-medium'}`}>{g.k === 'otros' ? 'Otros' : g.t}</span><span className="cifra block text-xs text-stone-500">{n} {n === 1 ? 'registro' : 'registros'}</span></span>
+              <span className="min-w-0"><span className={`block truncate text-sm ${on ? 'font-semibold' : 'font-medium'}`}>{g.k === 'otros' ? 'Otros' : g.t}</span><span className="cifra block text-xs text-stone-500">{g.k === 'cronograma' ? 'Qué se paga y cuándo' : `${n} ${n === 1 ? 'registro' : 'registros'}`}</span></span>
             </button>
           })}
         </div>
       </div>
 
+      {grupo === 'cronograma' ? <CronogramaPagos lista={lista} empresas={empresas as { id: string; nombre: string; nombre_corto?: unknown }[]} /> : <>
       {grupo === 'generales' ? <OficinasGenerales lista={lista} puedeEditar={puedeEditar} onCambio={cargar} /> : grupo === 'campamentos' ? (() => {
         const cs = lista.filter(i => grupoDe(i.tipo) === 'campamentos' && i.estatus_operacion !== 'cerrado')
         const cap = cs.reduce((s, i) => s + (i.capacidad_personas ?? 0), 0), oc = cs.reduce((s, i) => s + (i.ocupacion ?? 0), 0)
@@ -200,6 +202,7 @@ export default function Inmuebles() {
           })}
         </div>
       )}
+      </>}
       {editarI && <InmuebleModal inmueble={editarI} onCerrar={() => setEditarI(null)} onListo={() => { setEditarI(null); cargar() }} />}
       {borrar && <Modal abierto titulo="Eliminar inmueble" onCerrar={() => setBorrar(null)} ancho="max-w-md">
         <p className="text-sm">¿Eliminar <b>{borrar.codigo} · {borrar.nombre}</b>?</p>
