@@ -9,11 +9,82 @@ import { FORMATOS, zplEtiqueta, enviarABrowserPrint, descargarTexto, type DatosE
 import { Cargando, Aviso, Regreso } from '../components/ui'
 import type { ActivoFila } from './Activos'
 import { MonogramaFirme } from '../components/Logo'
+import { urlLogo, type EmpresaLogo } from '../lib/logos'
 
 type Modo = 'hoja' | 'termica' | 'rfid'
-type Item = DatosEtiqueta & { id: string; empresa: string }
+type Item = DatosEtiqueta & { id: string; empresa: string; empresa_id?: string }
 const leer = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const guardar = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* sin almacenamiento */ } }
+
+/** Caja del logo en la etiqueta térmica (mm) y puntos por mm de la impresora (203 dpi). */
+const LOGO_MM = { ancho: 6, alto: 4.5 }
+const DPMM = 8
+/** Busca el símbolo del logo: lo que está antes del primer hueco (a la izquierda en logos horizontales, arriba en los verticales). */
+function recorteSimbolo(img: HTMLImageElement) {
+  const W = img.width, H = img.height
+  const c = document.createElement('canvas'); c.width = W; c.height = H
+  const x = c.getContext('2d')!; x.drawImage(img, 0, 0)
+  const d = x.getImageData(0, 0, W, H).data
+  const tinta = (i: number) => d[i * 4 + 3] > 90 && (0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]) < 245
+  const cols = Array.from({ length: W }, (_, cx) => { let n = 0; for (let y = 0; y < H; y++) if (tinta(y * W + cx)) n++; return n })
+  const filas = Array.from({ length: H }, (_, cy) => { let n = 0; for (let xx = 0; xx < W; xx++) if (tinta(cy * W + xx)) n++; return n })
+  const bordes = (v: number[]) => { const a = v.findIndex(n => n > 0); let b = v.length - 1; while (b > 0 && v[b] === 0) b--; return [Math.max(0, a), b] as const }
+  const [x0, x1] = bordes(cols), [y0, y1] = bordes(filas)
+  /** Primer hueco de al menos `min` pixeles vacíos después de empezar la tinta. */
+  const hueco = (v: number[], a: number, b: number, min: number) => { let run = 0; for (let i = a; i <= b; i++) { if (v[i] === 0) { if (++run >= min) return i - run + 1 } else run = 0 } return -1 }
+  const gx = hueco(cols, x0, x1, Math.max(3, Math.round(W * 0.012)))
+  if (gx > 0 && gx - x0 < (x1 - x0) * 0.7) { // logo horizontal: el símbolo es lo de la izquierda y ocupa casi todo el alto
+    let a = H, b = 0; for (let y = 0; y < H; y++) for (let xx = x0; xx < gx; xx++) if (tinta(y * W + xx)) { a = Math.min(a, y); b = Math.max(b, y) }
+    if (b - a + 1 >= (y1 - y0 + 1) * 0.6) return { x: x0, y: a, w: gx - x0, h: Math.max(1, b - a + 1) }
+  }
+  const gy = hueco(filas, y0, y1, Math.max(3, Math.round(H * 0.03)))
+  if (gy > 0 && gy - y0 < (y1 - y0) * 0.8) { // logo vertical: el símbolo es lo de arriba
+    let a = W, b = 0; for (let y = y0; y < gy; y++) for (let xx = 0; xx < W; xx++) if (tinta(y * W + xx)) { a = Math.min(a, xx); b = Math.max(b, xx) }
+    return { x: a, y: y0, w: Math.max(1, b - a + 1), h: gy - y0 }
+  }
+  return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }
+}
+
+/** Logo en blanco y negro puro para impresora térmica: silueta negra del tamaño exacto en puntos de impresora. */
+function logoBN(url: string): Promise<{ src: string; anchoMm: number; altoMm: number } | null> {
+  return new Promise(res => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      try {
+        // Solo el símbolo: el nombre ya va escrito junto al logo y las letras del logo no se leen a este tamaño
+        const r = recorteSimbolo(img)
+        const esc = Math.min((LOGO_MM.ancho * DPMM) / r.w, (LOGO_MM.alto * DPMM) / r.h)
+        const w = Math.max(1, Math.round(r.w * esc)), h = Math.max(1, Math.round(r.h * esc))
+        // Se dibuja a 4× y se reduce contando cuánto de cada punto tiene tinta, para no perder trazos finos
+        const big = document.createElement('canvas'); big.width = w * 4; big.height = h * 4
+        const bx = big.getContext('2d')!; bx.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, big.width, big.height)
+        const d = bx.getImageData(0, 0, big.width, big.height).data
+        const c = document.createElement('canvas'); c.width = w; c.height = h
+        const cx = c.getContext('2d')!, out = cx.createImageData(w, h)
+        // Tono de cada punto (transparente = blanco) y trama ordenada: los colores oscuros salen negros y los claros
+        // en puntitos, así se distinguen las partes del logo aunque la impresora solo tenga negro.
+        const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          let suma = 0
+          for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 4; xx++) {
+            const i = ((y * 4 + yy) * big.width + (x * 4 + xx)) * 4
+            const al = d[i + 3] / 255, lum = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]
+            suma += al * lum + (1 - al) * 255
+          }
+          const tono = Math.max(0, 255 - (255 - suma / 16) * 2.4) // más contraste: el blanco sigue blanco y los colores claros no se pierden
+          const umbral = ((BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16) * 255
+          const o = (y * w + x) * 4
+          out.data[o + 3] = tono < umbral && tono < 240 ? 255 : 0 // negro donde hay tinta, transparente donde no
+        }
+        cx.putImageData(out, 0, 0)
+        res({ src: c.toDataURL('image/png'), anchoMm: w / DPMM, altoMm: h / DPMM })
+      } catch { res(null) }
+    }
+    img.onerror = () => res(null)
+    img.src = url
+  })
+}
 
 /** Etiquetas de activos (o de posiciones de almacén): hoja carta, impresora de tickets térmica o impresora RFID (ZPL). */
 export default function Etiquetas() {
@@ -27,6 +98,21 @@ export default function Etiquetas() {
   const [dpi, setDpi] = useState<203 | 300>(() => (Number(leer('gfm.etq.dpi')) === 300 ? 300 : 203))
   const [rfid, setRfid] = useState(true)
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null)
+  const [logos, setLogos] = useState<Record<string, { src: string; anchoMm: number; altoMm: number } | 'firme'>>({})
+  // Logos de las empresas en blanco y negro (una vez por empresa)
+  useEffect(() => {
+    supabase.from('empresas').select('id,nombre,nombre_corto,logo_path,logo_oscuro').then(async ({ data }) => {
+      const r: Record<string, { src: string; anchoMm: number; altoMm: number } | 'firme'> = {}
+      for (const e of ((data ?? []) as (EmpresaLogo & { id: string })[])) {
+        const u = urlLogo(e, 'claro')
+        if (!u) continue
+        if (u === 'svg:grupo-firme') { r[e.id] = 'firme'; continue }
+        const bn = await logoBN(u)
+        if (bn) r[e.id] = bn
+      }
+      setLogos(r)
+    })
+  }, [])
   const [enviando, setEnviando] = useState(false)
   useEffect(() => { guardar('gfm.etq.modo', modo); guardar('gfm.etq.fmt', fmt); guardar('gfm.etq.dpi', String(dpi)) }, [modo, fmt, dpi])
 
@@ -58,7 +144,7 @@ export default function Etiquetas() {
       if (error) setError(mensajeError(error))
       setItems(((data as (ActivoFila & { rfid_epc?: string | null })[]) ?? []).map(a => ({
         id: a.id, url: urlQR(a.qr), codigo: a.codigo, linea1: [a.marca, a.modelo].filter(Boolean).join(' ') || a.descripcion,
-        linea2: a.numero_economico ? `No. ${a.numero_economico}` : a.serie ? `S/N ${a.serie}` : undefined, pie: a.empresa, empresa: a.empresa, epc: a.rfid_epc || epcDeCodigo(a.codigo),
+        linea2: a.numero_economico ? `No. ${a.numero_economico}` : a.serie ? `S/N ${a.serie}` : undefined, pie: a.empresa, empresa: a.empresa, empresa_id: a.empresa_id, epc: a.rfid_epc || epcDeCodigo(a.codigo),
       })))
     })
   }, [sp, esPos])
@@ -80,23 +166,33 @@ export default function Etiquetas() {
   const qrTermico = (texto: string) => {
     const bytes = new TextEncoder().encode(texto).length
     const version = [17, 32, 53, 78, 106, 134, 154, 192, 230, 271].findIndex(c => bytes <= c) + 1 || 10
-    const modulos = 17 + 4 * version + 2 * 2 // margen de 2 cuadritos por lado
+    const modulos = 17 + 4 * version + 2 * 4 // margen blanco de 4 cuadritos por lado (lo que pide la norma del QR)
     const maxMm = Math.min(formato.altoMm - 3, formato.anchoMm * 0.45)
     const puntos = Math.max(2, Math.floor((maxMm * 8) / modulos)) // puntos de impresora por cuadrito
     return (modulos * puntos) / 8
   }
 
-  const etiquetaTermica = (a: Item) => (
-            <div key={a.id} className="etq-term flex items-center overflow-hidden rounded border border-stone-300 bg-white text-black" style={{ width: `${formato.anchoMm}mm`, height: `${formato.altoMm}mm`, padding: '1mm 1.5mm 1mm 0.5mm', gap: '1.5mm' }}>
-              <QRCodeSVG value={a.url} level="L" marginSize={2} bgColor="#ffffff" fgColor="#000000" shapeRendering="crispEdges" style={{ width: `${qrTermico(a.url)}mm`, height: `${qrTermico(a.url)}mm`, flexShrink: 0 }} />
-              <div className="min-w-0 leading-tight" style={{ fontSize: `${Math.max(2.2, formato.altoMm * 0.1)}mm` }}>
-                <p className="font-mono font-bold" style={{ fontSize: '1.3em' }}>{a.codigo}</p>
-                <p className="line-clamp-2">{a.linea1}</p>
-                {a.linea2 && <p className="truncate">{a.linea2}</p>}
-                <p className="truncate" style={{ fontSize: '0.85em' }}>{a.empresa}</p>
-              </div>
-            </div>
-  )
+  const etiquetaTermica = (a: Item) => {
+    const lg = a.empresa_id ? logos[a.empresa_id] : undefined
+    const base = Math.max(1.9, formato.altoMm * 0.085) // tamaño de letra base en mm
+    return (
+      <div key={a.id} className="etq-term flex items-center overflow-hidden rounded border border-stone-300 bg-white text-black" style={{ width: `${formato.anchoMm}mm`, height: `${formato.altoMm}mm`, padding: '1mm 1.2mm 1mm 0', gap: '0.6mm', fontFamily: 'Arial, Helvetica, sans-serif' }}>
+        <QRCodeSVG value={a.url} level="L" marginSize={4} bgColor="#ffffff" fgColor="#000000" shapeRendering="crispEdges" style={{ width: `${qrTermico(a.url)}mm`, height: `${qrTermico(a.url)}mm`, flexShrink: 0 }} />
+        <div className="flex h-full min-w-0 flex-1 flex-col justify-between" style={{ fontSize: `${base}mm`, lineHeight: 1.12 }}>
+          <div className="min-w-0">
+            <p className="font-mono font-bold" style={{ fontSize: '1.45em', lineHeight: 1.05 }}>{a.codigo}</p>
+            <p className="line-clamp-2 font-semibold" style={{ wordBreak: 'break-word' }}>{a.linea1}</p>
+            {a.linea2 && <p className="truncate">{a.linea2}</p>}
+          </div>
+          <div className="flex min-w-0 items-center" style={{ gap: '0.8mm', borderTop: '0.25mm solid #000', paddingTop: '0.6mm' }}>
+            {lg === 'firme' ? <span className="inline-flex shrink-0" style={{ height: `${LOGO_MM.alto}mm` }}><MonogramaFirme className="h-full w-auto text-black [&_path]:!fill-black" /></span>
+              : lg ? <img src={lg.src} alt="" style={{ width: `${lg.anchoMm}mm`, height: `${lg.altoMm}mm`, imageRendering: 'pixelated', flexShrink: 0 }} /> : null}
+            <p className="min-w-0 font-semibold uppercase" style={{ fontSize: '0.78em', lineHeight: 1.1, letterSpacing: '0.01em', wordBreak: 'break-word' }}>{a.empresa}</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div>
