@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { Printer, Radio, Send, Download, FileText, Ticket, Info } from 'lucide-react'
@@ -82,9 +83,21 @@ export default function Etiquetas() {
     return (modulos * puntos) / 8
   }
 
+  const etiquetaTermica = (a: Item) => (
+            <div key={a.id} className="etq-term flex items-center overflow-hidden rounded border border-stone-300 bg-white text-black" style={{ width: `${formato.anchoMm}mm`, height: `${formato.altoMm}mm`, padding: '1mm 1.5mm 1mm 0.5mm', gap: '1.5mm' }}>
+              <QRCodeSVG value={a.url} level="L" marginSize={2} bgColor="#ffffff" fgColor="#000000" shapeRendering="crispEdges" style={{ width: `${qrTermico(a.url)}mm`, height: `${qrTermico(a.url)}mm`, flexShrink: 0 }} />
+              <div className="min-w-0 leading-tight" style={{ fontSize: `${Math.max(2.2, formato.altoMm * 0.1)}mm` }}>
+                <p className="font-mono font-bold" style={{ fontSize: '1.3em' }}>{a.codigo}</p>
+                <p className="line-clamp-2">{a.linea1}</p>
+                {a.linea2 && <p className="truncate">{a.linea2}</p>}
+                <p className="truncate" style={{ fontSize: '0.85em' }}>{a.empresa}</p>
+              </div>
+            </div>
+  )
+
   return (
     <div>
-      {modo === 'termica' && <style>{`@media print { @page { size: ${formato.anchoMm}mm ${formato.altoMm}mm; margin: 0 } body * { visibility: hidden } #etq-termicas, #etq-termicas * { visibility: visible } #etq-termicas { position: absolute; inset: 0 auto auto 0; gap: 0 !important; padding: 0 !important; background: #fff } .etq-term { border: 0 !important; border-radius: 0 !important; break-after: page; page-break-after: always } }`}</style>}
+      {modo === 'termica' && <style>{`#etq-impresion { display: none } @media print { @page { size: ${formato.anchoMm}mm ${formato.altoMm}mm; margin: 0 } html, body { margin: 0 !important; padding: 0 !important; background: #fff !important } body > *:not(#etq-impresion) { display: none !important } #etq-impresion { display: block !important } #etq-impresion .etq-term { border: 0 !important; border-radius: 0 !important; break-after: page; page-break-after: always; break-inside: avoid } #etq-impresion .etq-term:last-child { break-after: auto; page-break-after: auto } }`}</style>}
       <div className="no-print mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <Regreso to={esPos ? '/posiciones' : '/activos'} className="mb-2 inline-flex items-center gap-1 text-sm text-stone-500 hover:text-tinta">{esPos ? 'Posiciones' : 'Activos'}</Regreso>
@@ -137,20 +150,12 @@ export default function Etiquetas() {
       )}
 
       {modo === 'termica' && (
-        <div id="etq-termicas" className="papel flex flex-wrap gap-3 rounded-xl bg-white p-3">
-          {items.map(a => (
-            <div key={a.id} className="etq-term flex items-center overflow-hidden rounded border border-stone-300 bg-white text-black" style={{ width: `${formato.anchoMm}mm`, height: `${formato.altoMm}mm`, padding: '1mm 1.5mm 1mm 0.5mm', gap: '1.5mm' }}>
-              <QRCodeSVG value={a.url} level="L" marginSize={2} bgColor="#ffffff" fgColor="#000000" shapeRendering="crispEdges" style={{ width: `${qrTermico(a.url)}mm`, height: `${qrTermico(a.url)}mm`, flexShrink: 0 }} />
-              <div className="min-w-0 leading-tight" style={{ fontSize: `${Math.max(2.2, formato.altoMm * 0.1)}mm` }}>
-                <p className="font-mono font-bold" style={{ fontSize: '1.3em' }}>{a.codigo}</p>
-                <p className="line-clamp-2">{a.linea1}</p>
-                {a.linea2 && <p className="truncate">{a.linea2}</p>}
-                <p className="truncate" style={{ fontSize: '0.85em' }}>{a.empresa}</p>
-              </div>
-            </div>
-          ))}
+        <div className="papel flex flex-wrap gap-3 rounded-xl bg-white p-3">
+          {items.map(etiquetaTermica)}
         </div>
       )}
+
+      {modo === 'termica' && createPortal(<div id="etq-impresion">{items.map(etiquetaTermica)}</div>, document.body)}
 
       {modo === 'rfid' && (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
