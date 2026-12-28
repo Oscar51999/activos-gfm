@@ -71,7 +71,16 @@ export default function Etiquetas() {
   if (error) return <Aviso>{error}</Aviso>
   if (!items) return <Cargando />
   const g = tam === 'chica' ? { grid: 'grid-cols-3', qr: 72, caja: 'h-[1.25in] p-2', txt: 'text-[9px]' } : { grid: 'grid-cols-2', qr: 120, caja: 'h-[2in] p-3', txt: 'text-[11px]' }
-  const qrMm = Math.min(formato.altoMm - 3, formato.anchoMm * 0.45)
+  // QR para impresora térmica (203 dpi = 8 puntos por mm): cada cuadrito mide un número entero de puntos y lleva su margen blanco,
+  // así la impresora no lo deforma y los celulares lo leen. Nivel L = menos cuadritos (más grandes) con la misma liga.
+  const qrTermico = (texto: string) => {
+    const bytes = new TextEncoder().encode(texto).length
+    const version = [17, 32, 53, 78, 106, 134, 154, 192, 230, 271].findIndex(c => bytes <= c) + 1 || 10
+    const modulos = 17 + 4 * version + 2 * 2 // margen de 2 cuadritos por lado
+    const maxMm = Math.min(formato.altoMm - 3, formato.anchoMm * 0.45)
+    const puntos = Math.max(2, Math.floor((maxMm * 8) / modulos)) // puntos de impresora por cuadrito
+    return (modulos * puntos) / 8
+  }
 
   return (
     <div>
@@ -106,7 +115,7 @@ export default function Etiquetas() {
             <button className="btn-primario" disabled={enviando} onClick={enviar}><Send size={16} />{enviando ? 'Enviando…' : 'Enviar a la impresora'}</button>
           </>}
         </div>
-        {modo === 'termica' && <p className="flex w-full items-start gap-1.5 text-xs text-stone-500"><Info size={13} className="mt-0.5 shrink-0" />En la ventana de impresión elige tu impresora de tickets, tamaño de papel {formato.nombre}, márgenes “Ninguno” y escala 100%. Sale una etiqueta por cada activo.</p>}
+        {modo === 'termica' && <p className="flex w-full items-start gap-1.5 text-xs text-stone-500"><Info size={13} className="mt-0.5 shrink-0" />En la ventana de impresión elige tu impresora de tickets, tamaño de papel {formato.nombre}, márgenes “Ninguno” y escala 100% (nunca “Ajustar”). Sale una etiqueta por cada activo. Si el QR sale tenue, sube la oscuridad y baja la velocidad en las preferencias de la impresora.</p>}
         {modo === 'rfid' && <p className="flex w-full items-start gap-1.5 text-xs text-stone-500"><Info size={13} className="mt-0.5 shrink-0" />“Enviar a la impresora” usa Zebra Browser Print (gratis, se instala una vez en la PC de la impresora). Si tu impresora es de otra marca, descarga el .zpl y mándalo con su utilidad en modo de emulación ZPL. {rfid && !esPos && 'Cada etiqueta graba en el chip el EPC del activo; los lectores RFID lo reconocen en escaneo e inventario.'}</p>}
         {msg && <div className="w-full"><Aviso tipo={msg.ok ? 'ok' : 'error'}>{msg.t}</Aviso></div>}
       </div>
@@ -130,8 +139,8 @@ export default function Etiquetas() {
       {modo === 'termica' && (
         <div id="etq-termicas" className="papel flex flex-wrap gap-3 rounded-xl bg-white p-3">
           {items.map(a => (
-            <div key={a.id} className="etq-term flex items-center overflow-hidden rounded border border-stone-300 bg-white text-black" style={{ width: `${formato.anchoMm}mm`, height: `${formato.altoMm}mm`, padding: '1.5mm', gap: '2mm' }}>
-              <QRCodeSVG value={a.url} level="M" marginSize={0} style={{ width: `${qrMm}mm`, height: `${qrMm}mm`, flexShrink: 0 }} />
+            <div key={a.id} className="etq-term flex items-center overflow-hidden rounded border border-stone-300 bg-white text-black" style={{ width: `${formato.anchoMm}mm`, height: `${formato.altoMm}mm`, padding: '1mm 1.5mm 1mm 0.5mm', gap: '1.5mm' }}>
+              <QRCodeSVG value={a.url} level="L" marginSize={2} bgColor="#ffffff" fgColor="#000000" shapeRendering="crispEdges" style={{ width: `${qrTermico(a.url)}mm`, height: `${qrTermico(a.url)}mm`, flexShrink: 0 }} />
               <div className="min-w-0 leading-tight" style={{ fontSize: `${Math.max(2.2, formato.altoMm * 0.1)}mm` }}>
                 <p className="font-mono font-bold" style={{ fontSize: '1.3em' }}>{a.codigo}</p>
                 <p className="line-clamp-2">{a.linea1}</p>
