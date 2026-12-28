@@ -1,7 +1,7 @@
 import { IncidenciasEmpleado } from './Incidencias'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ClipboardSignature, Undo2, Printer, Pencil, Mail, Phone, Hash, ArrowLeftRight, History, PenLine, Package, ShieldCheck, UserMinus, FileCheck2 } from 'lucide-react'
+import { ClipboardSignature, Undo2, Printer, Pencil, Mail, Phone, Hash, ArrowLeftRight, History, PenLine, Package, ShieldCheck, UserMinus, FileCheck2, QrCode } from 'lucide-react'
 import { supabase, mensajeError, type Estatus, type TipoMov } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { nombreEmpleado } from '../lib/hooks'
@@ -98,6 +98,7 @@ export function EmpleadoDetalle() {
               {puedeResguardar && <Link to={`/resguardos/nuevo?tipo=asignacion&empresa=${e.empresa_id}&empleado=${e.id}`} className="btn-primario"><ClipboardSignature size={16} />Asignar activos</Link>}
               {puedeResguardar && acts.length > 0 && <button className="btn-sec" onClick={() => setQuitar(acts)}><Undo2 size={16} />Desasignar todo</button>}
               {acts.length > 0 && <Link to={`/empleados/${e.id}/resguardo`} className="btn-sec"><Printer size={16} />Resguardo general (PDF)</Link>}
+              {acts.length > 0 && <Link to={`/etiquetas?responsable=${e.id}`} className="btn-sec"><QrCode size={16} />Etiquetas QR ({acts.length})</Link>}
               {puedeResguardar && <Link to={`/kits?empleado=${e.id}`} className="btn-sec"><Package size={16} />Entregar kit</Link>}
               {puedeResguardar && acts.length > 0 && <button className="btn-sec" onClick={() => setConfirmar(true)}><ShieldCheck size={16} />Pedir confirmación</button>}
               {puedeResguardar && <Link to={`/empleados/${e.id}/salida`} className="btn-sec"><FileCheck2 size={16} />Salida / no adeudo</Link>}

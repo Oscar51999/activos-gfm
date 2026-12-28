@@ -50,6 +50,9 @@ export default function Etiquetas() {
       if (sp.get('categoria')) q = q.eq('categoria_id', sp.get('categoria')!)
       if (sp.get('ubicacion')) q = q.eq('ubicacion_id', sp.get('ubicacion')!)
       if (sp.get('estatus')) q = q.eq('estatus', sp.get('estatus')!)
+      if (sp.get('responsable')) q = q.eq('responsable_id', sp.get('responsable')!)
+      const t = (sp.get('q') ?? '').trim().replace(/[,()%]/g, ' ')
+      if (t) q = q.or(`codigo.ilike.%${t}%,descripcion.ilike.%${t}%,serie.ilike.%${t}%,numero_economico.ilike.%${t}%,placa.ilike.%${t}%,responsable.ilike.%${t}%`)
     }
     q.limit(500).then(({ data, error }) => {
       if (error) setError(mensajeError(error))
