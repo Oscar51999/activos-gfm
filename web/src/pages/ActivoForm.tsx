@@ -5,7 +5,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom'
 import { Camera, X, Plus, Images } from 'lucide-react'
 import { supabase, ESTATUS, mensajeError, TIPOS_UBICACION, type Estatus } from '../lib/supabase'
 import { useLista, nombreEmpleado } from '../lib/hooks'
-import { subirFoto } from '../lib/fotos'
+import { subirFoto, esImagen } from '../lib/fotos'
 import { Encabezado, Campo, Aviso, Cargando, Regreso } from '../components/ui'
 import { OpcionesCategoria, NuevoEnLinea, asegurarMarca } from '../components/CatalogoEnLinea'
 
@@ -33,6 +33,9 @@ export default function ActivoForm() {
   const [a, setA] = useState<Activo | null>(null)
   const [v, setV] = useState<Vehiculo>(VEH_VACIO)
   const [fotos, setFotos] = useState<File[]>([])
+  const [arrastrando, setArrastrando] = useState(false)
+  const [descartadas, setDescartadas] = useState(0)
+  const agregar = (lista: File[]) => { const ok = lista.filter(esImagen); setDescartadas(lista.length - ok.length); if (ok.length) setFotos(f => [...f, ...ok]) }
   const [todasEmp, setTodasEmp] = useState(false)
   const [nuevaUbi, setNuevaUbi] = useState<{ nombre: string; tipo: string } | null>(null)
   const [errUbi, setErrUbi] = useState('')
@@ -139,10 +142,11 @@ export default function ActivoForm() {
         }
       }
       let principal = a!.foto_principal ?? null
+      const fallidas: string[] = []
       for (const f of fotos) {
-        const path = await subirFoto(a!.empresa_id, activoId!, f)
-        if (!principal) principal = path
+        try { const path = await subirFoto(a!.empresa_id, activoId!, f); if (!principal) principal = path } catch { fallidas.push(f.name) }
       }
+      if (fallidas.length) alert(`Se guardó el activo, pero no se pudieron subir: ${fallidas.join(', ')}. Intenta de nuevo con esas fotos desde la ficha.`)
       if (principal && principal !== a!.foto_principal) await supabase.from('activos').update({ foto_principal: principal }).eq('id', activoId!)
       nav(`/activos/${activoId}`, { replace: true })
     } catch (err) {
@@ -313,18 +317,20 @@ export default function ActivoForm() {
 
           <section className="tarjeta p-5">
             <h2 className="mb-3 font-semibold">Fotos</h2>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={`grid grid-cols-2 gap-2 rounded-xl ${arrastrando ? 'ring-2 ring-marca' : ''}`} onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setArrastrando(true) } }} onDragLeave={() => setArrastrando(false)} onDrop={e => { e.preventDefault(); setArrastrando(false); agregar(Array.from(e.dataTransfer.files)) }}>
               <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-stone-300 p-4 text-center text-sm text-stone-500 hover:border-marca">
                 <Camera size={20} /><span>Tomar foto</span>
-                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={e => { setFotos(f => [...f, ...Array.from(e.target.files ?? [])]); e.target.value = '' }} />
+                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={e => { const nuevas = Array.from(e.target.files ?? []); e.target.value = ''; agregar(nuevas) }} />
               </label>
               <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-stone-300 p-4 text-center text-sm text-stone-500 hover:border-marca">
                 <Images size={20} /><span>Subir varias</span>
-                <input type="file" accept="image/*" multiple className="hidden" onChange={e => { setFotos(f => [...f, ...Array.from(e.target.files ?? [])]); e.target.value = '' }} />
+                <input type="file" accept="image/*,.heic,.heif" multiple className="hidden" onChange={e => { const nuevas = Array.from(e.target.files ?? []); e.target.value = ''; agregar(nuevas) }} />
               </label>
             </div>
             {fotos.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{fotos.map((f, i) => <span key={i} className="relative"><img src={URL.createObjectURL(f)} alt="" className="aspect-square w-full rounded-lg object-cover" /><button type="button" onClick={() => setFotos(x => x.filter((_, k) => k !== i))} className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/70 text-white" aria-label="Quitar"><X size={12} /></button></span>)}</div>}
             {fotos.length > 0 && <p className="mt-2 text-xs text-stone-600">{fotos.length} foto(s) se subirán al guardar.</p>}
+            {descartadas > 0 && <p className="mt-1 text-xs text-amber-700">{descartadas} archivo(s) no son imágenes y no se agregaron.</p>}
+            <p className="mt-2 text-[11px] text-stone-400">También puedes arrastrar varias fotos aquí desde tu carpeta.</p>
           </section>
         </div>
       </div>
