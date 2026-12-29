@@ -73,7 +73,7 @@ export function BuscarEmpleado({ valor, onElegir, empresaId, placeholder = 'Nomb
     const x = limpiar(q)
     t.current = window.setTimeout(async () => {
       let s = supabase.from('empleados').select('id,nombres,apellidos,puesto,empresa_id,empresas(nombre,nombre_corto)').eq('activo', true).order('nombres').limit(15)
-      if (x) s = s.or(`nombres.ilike.%${x}%,apellidos.ilike.%${x}%,puesto.ilike.%${x}%`)
+      for (const w of x.split(/\s+/).filter(Boolean).slice(0, 4)) s = s.or(`nombres.ilike.%${w}%,apellidos.ilike.%${w}%,puesto.ilike.%${w}%,codigo.ilike.%${w}%`)
       if (empresaId) s = s.eq('empresa_id', empresaId)
       const { data } = await s
       setRes((data as unknown as EmpleadoMini[]) ?? [])

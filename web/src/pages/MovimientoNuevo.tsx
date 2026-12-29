@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { OpcionesUbicacion } from '../components/OpcionesUbicacion'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { SelectorPrestamo } from '../components/Prestamo'
@@ -35,7 +35,7 @@ export default function MovimientoNuevo() {
   const { perfil, esAdmin } = useAuth()
   const empresas = useLista('empresas')
   const ubicaciones = useLista('ubicaciones', 'id,nombre,empresa_id,tipo,general')
-  const empleados = useLista('empleados', 'id,nombres,apellidos,empresa_id,puesto', 'nombres')
+  const empleados = useLista('empleados', 'id,nombres,apellidos,empresa_id,puesto,codigo', 'nombres')
 
   const [tipo, setTipo] = useState<TipoMov>((sp.get('tipo') as TipoMov) || 'asignacion')
   const [empresa, setEmpresa] = useState('')
@@ -47,7 +47,6 @@ export default function MovimientoNuevo() {
   const [busca, setBusca] = useState('')
   const [resultados, setResultados] = useState<Act[]>([])
   const [aEmpleado, setAEmpleado] = useState('')
-  const [todasEmp, setTodasEmp] = useState(false)
   const [aUbicacion, setAUbicacion] = useState('')
   const [entrega, setEntrega] = useState(perfil?.nombre ?? '')
   const [recibe, setRecibe] = useState('')
@@ -118,13 +117,13 @@ export default function MovimientoNuevo() {
   }, [tipo, aEmpleado, sel])
   const bloqueado = faltas.some(f => f.bloquea) && !autorizo
 
-  const empVis = useMemo(() => empleados.items.filter(u => todasEmp || u.empresa_id === empresa || u.id === aEmpleado), [empleados.items, empresa, todasEmp, aEmpleado])
   const yaSel = new Set(sel.map(a => a.id))
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault()
     setError('')
     if (!sel.length) { setError('Agrega al menos un activo.'); return }
+    if (tipo === 'asignacion' && !aEmpleado) { setError('Elige a quién se le entrega.'); return }
     const vehs = sel.filter(esVeh)
     const sinKm = vehs.filter(a => !entregas[a.id]?.km)
     if (sinKm.length) { setError(`Captura el kilometraje de ${sinKm.map(a => a.codigo).join(', ')} (${tipo === 'devolucion' ? 'recepción' : 'entrega'} del vehículo).`); return }
@@ -258,12 +257,10 @@ export default function MovimientoNuevo() {
             <div className="space-y-4">
               {tipo !== 'devolucion' && (<>
                 <Campo label={tipo === 'asignacion' ? 'Se entrega a *' : 'Nuevo responsable'}>
-                  <select className="campo" required={tipo === 'asignacion'} disabled={!empresa} value={aEmpleado} onChange={e => setAEmpleado(e.target.value)}>
-                    <option value="">{tipo === 'traspaso' ? '— Mismo responsable —' : '— Selecciona —'}</option>
-                    {empVis.map(o => <option key={o.id} value={o.id}>{nombreEmpleado(o as never)}{o.puesto ? ` · ${o.puesto}` : ''}{o.empresa_id !== empresa ? ` · ${empresas.items.find(x => x.id === o.empresa_id)?.nombre ?? ''}` : ''}</option>)}
-                  </select>
+                  <ElegirEmpleado lista={empleados.items as unknown as EmpMini[]} empresa={empresa} empresas={empresas.items as unknown as { id: string; nombre: string }[]} valor={aEmpleado} onElegir={setAEmpleado} deshabilitado={!empresa} vacio={tipo === 'traspaso' ? 'Mismo responsable' : undefined} />
                 </Campo>
-                  <label className="-mt-2 flex items-center gap-2 text-xs text-stone-500"><input type="checkbox" checked={todasEmp} onChange={e => setTodasEmp(e.target.checked)} />Ver empleados de todas las empresas</label>
+                {!empresa && <p className="-mt-2 text-xs text-amber-700">Primero elige la empresa del activo (arriba).</p>}
+                <p className="-mt-2 text-xs text-stone-500">Escribe nombre, apellido, puesto o No. de empleado. Busca en todas las empresas; si no aparece, <Link to="/empleados" className="underline">dalo de alta en Personal</Link>.</p>
               </>)}
               <Campo label={tipo === 'devolucion' ? 'Regresa a *' : tipo === 'asignacion' ? 'Ubicación de uso' : 'Nueva ubicación'}>
                 <select className="campo" required={tipo === 'devolucion'} disabled={!empresa} value={aUbicacion} onChange={e => setAUbicacion(e.target.value)}>
@@ -293,5 +290,44 @@ export default function MovimientoNuevo() {
         </div>
       </div>
     </form>
+  )
+}
+
+type EmpMini = { id: string; nombres: string; apellidos: string | null; puesto: string | null; empresa_id: string; codigo: string | null }
+const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+/** Buscador de empleado: por nombre completo (en cualquier orden), puesto o número; primero los de la empresa del activo. */
+function ElegirEmpleado({ lista, empresa, empresas, valor, onElegir, deshabilitado, vacio }: { lista: EmpMini[]; empresa: string; empresas: { id: string; nombre: string }[]; valor: string; onElegir: (id: string) => void; deshabilitado?: boolean; vacio?: string }) {
+  const [q, setQ] = useState('')
+  const [abierto, setAbierto] = useState(false)
+  const sel = lista.find(e => e.id === valor)
+  const palabras = norm(q.trim()).split(/\s+/).filter(Boolean)
+  const res = lista.filter(e => {
+    if (!palabras.length) return e.empresa_id === empresa
+    const t = norm([e.nombres, e.apellidos, e.puesto, e.codigo].filter(Boolean).join(' '))
+    return palabras.every(w => t.includes(w))
+  }).sort((a, b) => Number(b.empresa_id === empresa) - Number(a.empresa_id === empresa) || nombreEmpleado(a).localeCompare(nombreEmpleado(b))).slice(0, 60)
+  const emp = (id: string) => empresas.find(x => x.id === id)?.nombre ?? ''
+  if (sel) return (
+    <div className="flex items-center gap-3 rounded-xl border border-marca/40 bg-marca/5 px-3 py-2">
+      <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{nombreEmpleado(sel)}</p><p className="truncate text-xs text-stone-500">{[sel.puesto, sel.empresa_id !== empresa ? emp(sel.empresa_id) : null].filter(Boolean).join(' · ') || '—'}</p></div>
+      <button type="button" className="rounded p-1 text-stone-400 hover:text-tinta" onClick={() => onElegir('')} aria-label="Quitar"><X size={16} /></button>
+    </div>
+  )
+  return (
+    <div className="relative">
+      <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+      <input className="campo !pl-9" disabled={deshabilitado} value={q} placeholder={vacio ? `${vacio} (o busca a alguien)` : 'Busca al empleado…'} onFocus={() => setAbierto(true)} onBlur={() => window.setTimeout(() => setAbierto(false), 180)} onChange={e => { setQ(e.target.value); setAbierto(true) }} />
+      {abierto && !deshabilitado && (
+        <ul className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-stone-200 bg-panel p-1 shadow-xl">
+          {res.length === 0 && <li className="px-3 py-3 text-sm text-stone-500">No hay ningún empleado activo con “{q}”. Revisa en Personal si está dado de alta (o dado de baja).</li>}
+          {res.map(e => (
+            <li key={e.id}><button type="button" onMouseDown={ev => ev.preventDefault()} onClick={() => { onElegir(e.id); setQ(''); setAbierto(false) }} className="w-full rounded-lg px-3 py-2 text-left hover:bg-stone-100">
+              <span className="block truncate text-sm">{nombreEmpleado(e)}</span>
+              <span className="block truncate text-[11px] text-stone-500">{[e.puesto, e.codigo && `No. ${e.codigo}`].filter(Boolean).join(' · ') || '—'}{e.empresa_id !== empresa && <b className="ml-1 text-amber-700">· {emp(e.empresa_id)}</b>}</span>
+            </button></li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
