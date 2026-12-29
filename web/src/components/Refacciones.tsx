@@ -6,24 +6,31 @@ import { useAuth } from '../lib/auth'
 import { Aviso, Modal, Campo } from './ui'
 import { num, plural, type Consumible, type Existencia } from '../lib/almacen'
 
-type Mov = { id: string; cantidad: number; lote: string | null; created_at: string; consumibles: { nombre: string; unidad: string } | null; ubicaciones: { nombre: string } | null }
+const pesos = (x: number) => x.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 2 })
+
+type Mov = { id: string; cantidad: number; costo_unitario: number | null; lote: string | null; created_at: string; consumibles: { nombre: string; unidad: string } | null; ubicaciones: { nombre: string } | null }
 type Lote = { consumible_id: string; ubicacion_id: string | null; lote: string | null; caducidad: string | null; existencia: number }
 
 /** Refacciones que salen del almacén para una orden de trabajo (se descuentan de la existencia). */
-export function RefaccionesOT({ otId, folio, empresaId, abierta }: { otId: string; folio: string; empresaId: string; abierta: boolean }) {
+export function RefaccionesOT({ otId, folio, empresaId, abierta, onCambio }: { otId: string; folio: string; empresaId: string; abierta: boolean; onCambio?: () => void }) {
   const { puedeResguardar } = useAuth()
   const [movs, setMovs] = useState<Mov[]>([])
   const [agregar, setAgregar] = useState(false)
-  const cargar = () => { supabase.from('movimientos_consumible').select('id,cantidad,lote,created_at,consumibles(nombre,unidad),ubicaciones(nombre)').eq('ot_id', otId).eq('tipo', 'salida').order('created_at').then(({ data }) => setMovs((data as unknown as Mov[]) ?? [])) }
+  const cargar = () => { supabase.from('movimientos_consumible').select('id,cantidad,costo_unitario,lote,created_at,consumibles(nombre,unidad),ubicaciones(nombre)').eq('ot_id', otId).eq('tipo', 'salida').order('created_at').then(({ data }) => setMovs((data as unknown as Mov[]) ?? [])) }
   useEffect(cargar, [otId]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="tarjeta p-5">
       <div className="mb-3 flex items-center justify-between"><h2 className="flex items-center gap-2 font-semibold"><PackageMinus size={17} className="text-marca" />Refacciones del almacén</h2>
         {puedeResguardar && abierta && <button className="btn-sec !px-3 !py-1.5 text-xs" onClick={() => setAgregar(true)}><Plus size={14} />Sacar del almacén</button>}</div>
       {movs.length === 0 ? <p className="text-sm text-stone-500">Ninguna. Lo que saques aquí se descuenta del almacén y queda ligado a esta orden.</p> : (
-        <ul className="space-y-1.5 text-sm">{movs.map(m => <li key={m.id} className="flex items-center gap-2"><span className="cifra w-10 text-right font-semibold">{num(m.cantidad)}</span><span className="min-w-0 flex-1 truncate">{m.consumibles?.nombre} <span className="text-xs text-stone-500">{m.consumibles ? plural(m.consumibles.unidad, m.cantidad) : ''}{m.lote ? ` · lote ${m.lote}` : ''}</span></span><span className="text-[11px] text-stone-400">{m.ubicaciones?.nombre}</span></li>)}</ul>
+        <>
+          <ul className="space-y-1.5 text-sm">{movs.map(m => <li key={m.id} className="flex items-center gap-2"><span className="cifra w-10 text-right font-semibold">{num(m.cantidad)}</span><span className="min-w-0 flex-1 truncate">{m.consumibles?.nombre} <span className="text-xs text-stone-500">{m.consumibles ? plural(m.consumibles.unidad, m.cantidad) : ''}{m.lote ? ` · lote ${m.lote}` : ''}</span></span><span className="hidden text-[11px] text-stone-400 sm:inline">{m.ubicaciones?.nombre}</span>
+            <span className="cifra w-24 text-right text-xs">{m.costo_unitario != null ? pesos(m.cantidad * m.costo_unitario) : <span className="text-stone-400">sin costo</span>}</span></li>)}</ul>
+          <p className="mt-2 flex justify-between border-t border-stone-100 pt-2 text-sm"><span className="text-stone-500">Total refacciones</span><b className="cifra">{pesos(movs.reduce((s, m) => s + m.cantidad * (m.costo_unitario ?? 0), 0))}</b></p>
+          {movs.some(m => m.costo_unitario == null) && <p className="mt-1 text-[11px] text-amber-700">Hay refacciones sin costo: ponle costo unitario en Almacén para que la orden salga completa.</p>}
+        </>
       )}
-      {agregar && <SacarRefaccion otId={otId} folio={folio} empresaId={empresaId} onCerrar={() => setAgregar(false)} onListo={() => { setAgregar(false); cargar() }} />}
+      {agregar && <SacarRefaccion otId={otId} folio={folio} empresaId={empresaId} onCerrar={() => setAgregar(false)} onListo={() => { setAgregar(false); cargar(); onCambio?.() }} />}
     </section>
   )
 }
@@ -32,7 +39,7 @@ function SacarRefaccion({ otId, folio, empresaId, onCerrar, onListo }: { otId: s
   const [cons, setCons] = useState<Consumible[]>([])
   const [ex, setEx] = useState<Existencia[]>([])
   const [lotes, setLotes] = useState<Lote[]>([])
-  const [c, setC] = useState(''), [lugar, setLugar] = useState(''), [lote, setLote] = useState(''), [cant, setCant] = useState('1')
+  const [c, setC] = useState(''), [lugar, setLugar] = useState(''), [lote, setLote] = useState(''), [cant, setCant] = useState('1'), [costo, setCosto] = useState('')
   const [error, setError] = useState('')
   useEffect(() => {
     supabase.from('consumibles').select('*').eq('activo', true).order('nombre').then(({ data }) => setCons((data as Consumible[]) ?? []))
@@ -41,7 +48,7 @@ function SacarRefaccion({ otId, folio, empresaId, onCerrar, onListo }: { otId: s
   }, [empresaId])
   const lugares = ex.filter(e => e.consumible_id === c)
   const lotesAqui = lotes.filter(l => l.consumible_id === c && (l.ubicacion_id ?? '') === lugar && Number(l.existencia) > 0).sort((a, b) => (a.caducidad ?? '9999').localeCompare(b.caducidad ?? '9999'))
-  useEffect(() => { setLugar(lugares[0]?.ubicacion_id ?? '') }, [c]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setLugar(lugares[0]?.ubicacion_id ?? ''); const cu = cons.find(x => x.id === c)?.costo_unitario; setCosto(cu != null ? String(cu) : '') }, [c]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setLote(lotesAqui[0]?.lote ?? '') }, [c, lugar]) // eslint-disable-line react-hooks/exhaustive-deps
   const hay = Number(lugares.find(l => (l.ubicacion_id ?? '') === lugar)?.existencia ?? 0)
   async function guardar() {
@@ -49,7 +56,7 @@ function SacarRefaccion({ otId, folio, empresaId, onCerrar, onListo }: { otId: s
     if (!c) return setError('Elige la refacción.')
     if (!(n > 0)) return setError('Cantidad inválida.')
     if (n > hay) return setError(`Solo hay ${num(hay)} en ese lugar.`)
-    const { error } = await supabase.from('movimientos_consumible').insert({ consumible_id: c, empresa_id: empresaId, ubicacion_id: lugar || null, tipo: 'salida', cantidad: n, lote: lote || null, ot_id: otId, notas: `Orden de trabajo ${folio}` })
+    const { error } = await supabase.from('movimientos_consumible').insert({ consumible_id: c, empresa_id: empresaId, ubicacion_id: lugar || null, tipo: 'salida', cantidad: n, costo_unitario: costo === '' ? null : Number(costo), lote: lote || null, ot_id: otId, notas: `Orden de trabajo ${folio}` })
     if (error) return setError(mensajeError(error))
     onListo()
   }
@@ -59,7 +66,11 @@ function SacarRefaccion({ otId, folio, empresaId, onCerrar, onListo }: { otId: s
         <Campo label="Refacción"><select className="campo" value={c} onChange={e => setC(e.target.value)}><option value="">Elige…</option>{cons.filter(x => ex.some(e => e.consumible_id === x.id)).map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></Campo>
         {c && <Campo label="De dónde sale"><select className="campo" value={lugar} onChange={e => setLugar(e.target.value)}>{lugares.map(l => <option key={l.ubicacion_id ?? ''} value={l.ubicacion_id ?? ''}>{l.ubicacion ?? 'Sin lugar'} · hay {num(l.existencia)}</option>)}</select></Campo>}
         {lotesAqui.length > 0 && <Campo label="Lote (primero el que caduca antes)"><select className="campo" value={lote} onChange={e => setLote(e.target.value)}>{lotesAqui.map(l => <option key={l.lote ?? ''} value={l.lote ?? ''}>{l.lote ?? 'Sin lote'} · {num(l.existencia)}{l.caducidad ? ` · caduca ${l.caducidad}` : ''}</option>)}</select></Campo>}
-        <Campo label="Cantidad"><input className="campo cifra" type="number" min={0} step="any" value={cant} onChange={e => setCant(e.target.value)} /></Campo>
+        <div className="grid grid-cols-2 gap-3">
+          <Campo label="Cantidad"><input className="campo cifra" type="number" min={0} step="any" value={cant} onChange={e => setCant(e.target.value)} /></Campo>
+          <Campo label="Costo unitario"><input className="campo cifra" type="number" min={0} step="0.01" value={costo} onChange={e => setCosto(e.target.value)} placeholder="$" /></Campo>
+        </div>
+        {costo !== '' && Number(cant) > 0 && <p className="text-right text-xs text-stone-500">Importe: <b className="cifra text-tinta">{pesos(Number(cant) * Number(costo))}</b></p>}
         {cons.length > 0 && ex.length === 0 && <Aviso tipo="info">No hay existencias en el almacén de esta empresa.</Aviso>}
         {error && <Aviso>{error}</Aviso>}
         <div className="flex justify-end gap-2"><button className="btn-sec" onClick={onCerrar}>Cancelar</button><button className="btn-primario" onClick={guardar}><PackageMinus size={16} />Sacar</button></div>

@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 
-export type Consumible = { id: string; nombre: string; categoria: string | null; unidad: string; marca: string | null; foto: string | null; minimo: number; activo: boolean }
+export type Consumible = { id: string; nombre: string; categoria: string | null; unidad: string; marca: string | null; foto: string | null; minimo: number; activo: boolean; costo_unitario?: number | null }
 export type Existencia = { consumible_id: string; nombre: string; categoria: string | null; unidad: string; marca: string | null; foto: string | null; minimo: number
   empresa_id: string; empresa: string; ubicacion_id: string | null; ubicacion: string | null; existencia: number; ultimo_movimiento: string }
 export type ItemSolicitud =

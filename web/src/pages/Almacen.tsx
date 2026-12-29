@@ -39,6 +39,7 @@ export default function Almacen() {
   const [mov, setMov] = useState<{ accion: Accion; consumible?: string; ubicacion?: string | null; empresa?: string } | null>(null)
   const [editar, setEditar] = useState<Consumible | 'nuevo' | null>(null)
   const [importar, setImportar] = useState(false)
+  const [porComprar, setPorComprar] = useState(false)
   const [mermas, setMermas] = useState<Merma[]>([])
   const [lotes, setLotes] = useState<LoteFila[]>([])
   const [transito, setTransito] = useState<{ folio: string; consumible_id?: string; descripcion: string; cantidad: number; empresa_id: string }[]>([])
@@ -117,8 +118,10 @@ export default function Almacen() {
           <AlertTriangle size={16} />
           <span className="min-w-0 flex-1">{bajos.slice(0, 3).map(b => `${b.nombre} (${b.empresa}: ${num(b.total)} de ${num(b.minimo)})`).join(' · ')}{bajos.length > 3 ? ` y ${bajos.length - 3} más` : ''}</span>
           <button className="text-xs font-medium underline" onClick={() => setSoloBajo(true)}>Ver solo estos</button>
+          <button className="rounded-lg bg-red-700 px-2.5 py-1 text-xs font-medium text-white" onClick={() => setPorComprar(true)}>Lista por comprar ({bajos.length})</button>
         </div>
       )}
+      {porComprar && <PorComprar bajos={bajos} cons={cons} onCerrar={() => setPorComprar(false)} />}
 
       {tab === 'existencias' && transito.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-700">
@@ -386,13 +389,13 @@ export function MovimientoConsumible({ inicial, consumibles, existencias, onCerr
 }
 
 function ConsumibleModal({ consumible, onCerrar, onListo }: { consumible: Consumible | null; onCerrar: () => void; onListo: () => void }) {
-  const [f, setF] = useState({ nombre: consumible?.nombre ?? '', categoria: consumible?.categoria ?? 'EPP', unidad: consumible?.unidad ?? 'pieza', marca: consumible?.marca ?? '', minimo: String(consumible?.minimo ?? 0), foto: consumible?.foto ?? null as string | null })
+  const [f, setF] = useState({ nombre: consumible?.nombre ?? '', categoria: consumible?.categoria ?? 'EPP', unidad: consumible?.unidad ?? 'pieza', marca: consumible?.marca ?? '', minimo: String(consumible?.minimo ?? 0), costo_unitario: consumible?.costo_unitario != null ? String(consumible.costo_unitario) : '', foto: consumible?.foto ?? null as string | null })
   const [error, setError] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value })
   async function guardar() {
     if (!f.nombre.trim()) return setError('Escribe el nombre.')
-    const datos = { nombre: f.nombre.trim(), categoria: f.categoria || null, unidad: f.unidad, marca: f.marca || null, minimo: Number(f.minimo) || 0, foto: f.foto }
+    const datos = { nombre: f.nombre.trim(), categoria: f.categoria || null, unidad: f.unidad, marca: f.marca || null, minimo: Number(f.minimo) || 0, costo_unitario: f.costo_unitario === '' ? null : Number(f.costo_unitario), foto: f.foto }
     const { error } = consumible ? await supabase.from('consumibles').update(datos).eq('id', consumible.id) : await supabase.from('consumibles').insert(datos)
     if (error) return setError(mensajeError(error))
     onListo()
@@ -420,6 +423,7 @@ function ConsumibleModal({ consumible, onCerrar, onListo }: { consumible: Consum
           <Campo label="Unidad"><select className="campo" value={f.unidad} onChange={set('unidad')}>{UNIDADES.map(x => <option key={x}>{x}</option>)}</select></Campo>
           <Campo label="Mínimo"><input className="campo cifra" type="number" min={0} value={f.minimo} onChange={set('minimo')} /></Campo>
         </div>
+        <Campo label="Costo unitario (opcional)"><input className="campo cifra" type="number" min={0} step="0.01" value={f.costo_unitario} onChange={set('costo_unitario')} placeholder="$ por unidad · se usa para costear las órdenes de trabajo" /></Campo>
         <p className="text-xs text-stone-500"><HardHat size={12} className="mr-1 inline" />El mínimo se cuida por empresa: si una empresa baja de esa cantidad, sale el aviso en el tablero.</p>
         {error && <Aviso>{error}</Aviso>}
         <div className="flex justify-between gap-2">
@@ -520,6 +524,29 @@ function ResolverMerma({ m, aprobar, onCerrar, onListo }: { m: Merma; aprobar: b
         <Campo label="Comentario"><textarea className="campo" rows={2} value={nota} onChange={e => setNota(e.target.value)} /></Campo>
         {error && <Aviso>{error}</Aviso>}
         <div className="flex justify-end gap-2"><button className="btn-sec" onClick={onCerrar}>Cancelar</button><button className={aprobar ? 'btn-primario' : 'btn-peligro'} onClick={guardar}>{aprobar ? 'Aprobar' : 'Rechazar'}</button></div>
+      </div>
+    </Modal>
+  )
+}
+
+/** Lo que está debajo del mínimo: cuánto falta por empresa y cuánto costaría (si el consumible tiene costo). */
+function PorComprar({ bajos, cons, onCerrar }: { bajos: ReturnType<typeof totales>; cons: Consumible[]; onCerrar: () => void }) {
+  const [copiado, setCopiado] = useState(false)
+  const filas = bajos.map(b => { const cu = cons.find(c => c.id === b.consumible_id)?.costo_unitario ?? null; const falta = Math.max(0, b.minimo - b.total); return { ...b, falta, cu, importe: cu != null ? cu * falta : null } })
+    .sort((a, b) => a.empresa.localeCompare(b.empresa) || a.nombre.localeCompare(b.nombre))
+  const total = filas.reduce((s, f) => s + (f.importe ?? 0), 0)
+  const pesos = (x: number) => x.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
+  const texto = filas.map(f => `${f.empresa} · ${f.nombre}: comprar ${num(f.falta)} ${plural(f.unidad, f.falta)} (hay ${num(f.total)}, mínimo ${num(f.minimo)})`).join('\n')
+  return (
+    <Modal abierto titulo="Por comprar (debajo del mínimo)" onCerrar={onCerrar} ancho="max-w-3xl">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
+        <thead><tr className="text-left text-[11px] uppercase tracking-wider text-stone-500"><th className="p-2">Empresa</th><th className="p-2">Consumible</th><th className="p-2 text-right">Hay</th><th className="p-2 text-right">Mínimo</th><th className="p-2 text-right">Comprar</th><th className="p-2 text-right">Costo aprox.</th></tr></thead>
+        <tbody className="divide-y divide-stone-100">{filas.map(f => <tr key={f.consumible_id + f.empresa_id}><td className="p-2 text-xs">{f.empresa}</td><td className="p-2">{f.nombre}</td><td className="cifra p-2 text-right">{num(f.total)}</td><td className="cifra p-2 text-right">{num(f.minimo)}</td><td className="cifra p-2 text-right font-semibold text-red-700">{num(f.falta)} <span className="text-[11px] font-normal text-stone-500">{plural(f.unidad, f.falta)}</span></td><td className="cifra p-2 text-right">{f.importe != null ? pesos(f.importe) : <span className="text-xs text-stone-400">sin costo</span>}</td></tr>)}</tbody>
+        <tfoot><tr className="border-t border-stone-200"><td className="p-2 text-xs text-stone-500" colSpan={5}>Total aproximado (solo lo que tiene costo unitario)</td><td className="cifra p-2 text-right font-semibold">{pesos(total)}</td></tr></tfoot>
+      </table></div>
+      <div className="mt-4 flex justify-end gap-2">
+        <button className="btn-sec" onClick={() => { navigator.clipboard?.writeText(texto).then(() => setCopiado(true), () => setCopiado(false)) }}>{copiado ? <><Check size={16} />Copiado</> : 'Copiar lista'}</button>
+        <button className="btn-primario" onClick={onCerrar}>Listo</button>
       </div>
     </Modal>
   )

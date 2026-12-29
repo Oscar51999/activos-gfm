@@ -15,7 +15,7 @@ type OT = { id: string; folio: string; titulo: string; estatus: EstatusOT; creat
 const n = (x: number) => Math.round(x).toLocaleString('es-MX')
 
 /** Uso y mantenimiento de un vehículo o máquina: lectura actual, próximos servicios, checklists y órdenes. */
-export default function UsoPanel({ activoId, empresaId, qr, tipo, nombreUsuario }: { activoId: string; empresaId: string; qr: string; tipo: TipoEquipo; nombreUsuario?: string }) {
+export default function UsoPanel({ activoId, empresaId, qr, tipo, rubro, nombreUsuario }: { activoId: string; empresaId: string; qr: string; tipo: TipoEquipo; rubro?: string | null; nombreUsuario?: string }) {
   const { puedeResguardar } = useAuth()
   const u = unidadLectura(tipo)
   const [lects, setLects] = useState<Lect[]>([])
@@ -92,7 +92,7 @@ export default function UsoPanel({ activoId, empresaId, qr, tipo, nombreUsuario 
         </div>
       )}
       <Modal abierto={checklist} onCerrar={() => { setChecklist(false); cargar() }} titulo="Checklist diario">
-        <ChecklistDiario qr={qr} tipo={tipo} nombreInicial={nombreUsuario} onListo={cargar} />
+        <ChecklistDiario qr={qr} tipo={tipo} rubro={rubro} nombreInicial={nombreUsuario} onListo={cargar} />
       </Modal>
     </section>
   )

@@ -4,7 +4,7 @@ import { Car, Check, X, Camera, Loader2, Fuel, Gauge, ClipboardCheck, CircleAler
 import { supabase, mensajeError } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { fecha } from '../lib/hooks'
-import { PUNTOS, tipoEquipo, unidadLectura } from '../lib/mantenimiento'
+import { puntosDe, tipoEquipo, unidadLectura } from '../lib/mantenimiento'
 import { Encabezado, Campo, Modal, Aviso, Cargando, Vacio } from '../components/ui'
 import { BuscarActivo, fotoADataUrl, type ActivoMini } from '../components/Buscadores'
 
@@ -55,7 +55,7 @@ function NuevoChecklist({ activoInicial, onOtro }: { activoInicial: string | nul
 
   useEffect(() => { if (activoInicial) supabase.from('v_activos').select('*').eq('id', activoInicial).single().then(({ data }) => data && setVeh(data as unknown as ActivoMini)) }, [activoInicial])
   const tipo = veh ? (tipoEquipo(veh.categoria, veh.es_vehiculo) === 'maquinaria' ? 'maquinaria' : 'vehiculo') : 'vehiculo'
-  const puntos = PUNTOS[tipo]
+  const puntos = puntosDe(tipo, veh ? [veh.categoria, (veh as { descripcion?: string }).descripcion, (veh as { modelo?: string | null }).modelo].filter(Boolean).join(' ') : null)
   const unidad = unidadLectura(tipo)
   useEffect(() => {
     setRes(Object.fromEntries(puntos.map(p => [p, { ok: true, nota: '' }])))

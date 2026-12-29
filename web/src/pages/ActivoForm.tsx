@@ -13,7 +13,7 @@ type Activo = {
   id?: string; empresa_id: string; categoria_id: string; descripcion: string; marca_id: string | null; modelo_id: string | null
   serie: string | null; numero_economico: string | null; ubicacion_id: string | null; responsable_id: string | null
   estatus: Estatus; valor_referencia: number | string | null; moneda?: string; fecha_alta: string; notas: string | null; foto_principal?: string | null
-  garantia_hasta?: string | null; garantia_proveedor?: string | null; garantia_notas?: string | null; reservable?: boolean
+  garantia_hasta?: string | null; garantia_proveedor?: string | null; garantia_notas?: string | null; reservable?: boolean; criticidad?: string | null
 }
 type Vehiculo = { placa: string | null; anio: number | string | null; color: string | null; cilindros: number | string | null; combustible: string | null
   transmision: string | null; capacidad_tanque: number | string | null; pasajeros: number | string | null; kilometraje: number | string | null
@@ -110,7 +110,7 @@ export default function ActivoForm() {
       marca_id: a!.marca_id || null, modelo_id: a!.modelo_id || null, serie: limpio(a!.serie), numero_economico: limpio(a!.numero_economico),
       ubicacion_id: a!.ubicacion_id || null, responsable_id: a!.responsable_id || null, estatus: a!.estatus,
       valor_referencia: num(a!.valor_referencia), moneda: a!.moneda || 'MXN', fecha_alta: a!.fecha_alta, notas: limpio(a!.notas),
-      garantia_hasta: a!.garantia_hasta || null, garantia_proveedor: limpio(a!.garantia_proveedor ?? null), garantia_notas: limpio(a!.garantia_notas ?? null), reservable: !!a!.reservable,
+      garantia_hasta: a!.garantia_hasta || null, garantia_proveedor: limpio(a!.garantia_proveedor ?? null), garantia_notas: limpio(a!.garantia_notas ?? null), reservable: !!a!.reservable, criticidad: a!.criticidad || null,
     }
     try {
       let activoId = id
@@ -308,6 +308,7 @@ export default function ActivoForm() {
               <Campo label="Notas de garantía"><input className="campo" value={a.garantia_notas ?? ''} onChange={e => set('garantia_notas', e.target.value)} placeholder="Teléfono, no. de caso, qué cubre" /></Campo>
             </div>
             <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={!!a.reservable} onChange={e => set('reservable', e.target.checked)} />Se puede reservar (equipo compartido)</label>
+            <Campo label="Criticidad (qué tanto afecta si se para)" className="mt-4"><select className="campo" value={a.criticidad ?? ''} onChange={e => set('criticidad', e.target.value || null)}><option value="">— Sin definir —</option><option value="alta">Alta · detiene la obra o la operación</option><option value="media">Media · hay con qué suplirlo</option><option value="baja">Baja · no urge</option></select></Campo>
           </section>
 
           <section className="tarjeta p-5">

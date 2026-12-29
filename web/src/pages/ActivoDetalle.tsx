@@ -18,6 +18,7 @@ import Componentes from '../components/Componentes'
 import MantenimientoActivo from '../components/MantenimientoActivo'
 import { registrarReciente } from '../lib/recientes'
 import { PiezasCriticas } from '../components/Refacciones'
+import { LlantasActivo } from '../components/MantenimientoExtra'
 import { tipoEquipo } from '../lib/mantenimiento'
 import { supabase, mensajeError, ESTATUS, BUCKET } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -265,11 +266,12 @@ export default function ActivoDetalle() {
             </section>
           )}
 
-          {tipoEquipo(a.categoria, a.es_vehiculo) !== 'otro' && <UsoPanel activoId={a.id} empresaId={(a as unknown as { empresa_id: string }).empresa_id} qr={(a as unknown as { qr: string }).qr} tipo={tipoEquipo(a.categoria, a.es_vehiculo)} nombreUsuario={perfilRep?.nombre} />}
+          {tipoEquipo(a.categoria, a.es_vehiculo) !== 'otro' && <UsoPanel activoId={a.id} empresaId={(a as unknown as { empresa_id: string }).empresa_id} qr={(a as unknown as { qr: string }).qr} tipo={tipoEquipo(a.categoria, a.es_vehiculo)} rubro={[a.categoria, a.descripcion, a.modelo].filter(Boolean).join(' ')} nombreUsuario={perfilRep?.nombre} />}
 
           <MantenimientoActivo activoId={a.id} empresaId={(a as unknown as { empresa_id: string }).empresa_id} modeloId={(a as unknown as { modelo_id: string | null }).modelo_id} categoria={a.categoria} esVehiculo={!!a.es_vehiculo} />
 
           {a.es_vehiculo && <CombustibleActivo activoId={a.id} />}
+          {a.es_vehiculo && <LlantasActivo activoId={a.id} empresaId={(a as unknown as { empresa_id: string }).empresa_id} />}
 
           <TicketsActivo activoId={a.id} />
 

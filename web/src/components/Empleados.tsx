@@ -11,7 +11,7 @@ import { ImportarEmpleadosExcel } from './Importadores'
 import { Sugerencias } from './Catalogo'
 
 export type Empleado = { id: string; empresa_id: string; codigo: string | null; nombres: string; apellidos: string | null; puesto: string | null
-  departamento_id: string | null; email: string | null; telefono: string | null; oficina?: string | null; activo: boolean; departamentos?: { nombre: string } | null; empresas?: { nombre: string; nombre_corto?: string | null } | null }
+  departamento_id: string | null; email: string | null; telefono: string | null; oficina?: string | null; costo_hora?: number | null; activo: boolean; departamentos?: { nombre: string } | null; empresas?: { nombre: string; nombre_corto?: string | null } | null }
 type ActMini = ActAsignado & { responsable_id: string | null }
 
 const PALETA = ['#E2A64B', '#38BDF8', '#34D399', '#A78BFA', '#FB7185', '#F472B6', '#2DD4BF', '#FACC15']
@@ -166,7 +166,7 @@ export function EmpleadoModal({ abierto, onCerrar, onGuardado, empresaId, emplea
   abierto: boolean; onCerrar: () => void; onGuardado: () => void; empresaId?: string; empleado?: Empleado | null
 }) {
   const { empresas, deptos } = useOpciones(empresaId)
-  const vacio = { empresa_id: empresaId ?? '', nombres: '', apellidos: '', codigo: '', puesto: '', departamento_id: '', email: '', telefono: '', oficina: '' }
+  const vacio = { empresa_id: empresaId ?? '', nombres: '', apellidos: '', codigo: '', puesto: '', departamento_id: '', email: '', telefono: '', oficina: '', costo_hora: '' }
   const [f, setF] = useState(vacio)
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -174,13 +174,13 @@ export function EmpleadoModal({ abierto, onCerrar, onGuardado, empresaId, emplea
     if (!abierto) return
     setError('')
     setF(empleado ? { empresa_id: empleado.empresa_id, nombres: empleado.nombres, apellidos: empleado.apellidos ?? '', codigo: empleado.codigo ?? '', puesto: empleado.puesto ?? '',
-      departamento_id: empleado.departamento_id ?? '', email: empleado.email ?? '', telefono: empleado.telefono ?? '', oficina: empleado.oficina ?? '' } : { ...vacio, empresa_id: empresaId ?? (empresas.length === 1 ? empresas[0].id : '') })
+      departamento_id: empleado.departamento_id ?? '', email: empleado.email ?? '', telefono: empleado.telefono ?? '', oficina: empleado.oficina ?? '', costo_hora: empleado.costo_hora != null ? String(empleado.costo_hora) : '' } : { ...vacio, empresa_id: empresaId ?? (empresas.length === 1 ? empresas[0].id : '') })
   }, [abierto, empleado]) // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF(x => ({ ...x, [k]: e.target.value }))
 
   async function guardar(e: React.FormEvent) {
     e.preventDefault(); setError(''); setGuardando(true)
-    const datos = { ...f, apellidos: f.apellidos || null, codigo: f.codigo || null, puesto: f.puesto || null, departamento_id: f.departamento_id || null, email: f.email || null, telefono: f.telefono || null, oficina: f.oficina?.trim() || null }
+    const datos = { ...f, apellidos: f.apellidos || null, codigo: f.codigo || null, puesto: f.puesto || null, departamento_id: f.departamento_id || null, email: f.email || null, telefono: f.telefono || null, oficina: f.oficina?.trim() || null, costo_hora: f.costo_hora === '' ? null : Number(f.costo_hora) }
     const { error } = empleado ? await supabase.from('empleados').update(datos).eq('id', empleado.id) : await supabase.from('empleados').insert(datos)
     setGuardando(false)
     if (error) setError(mensajeError(error)); else onGuardado()
@@ -196,7 +196,8 @@ export function EmpleadoModal({ abierto, onCerrar, onGuardado, empresaId, emplea
         <Campo label="Oficina"><input className="campo" value={f.oficina} onChange={set('oficina')} placeholder="Oficina Durango, Oficina Los Cabos…" /></Campo>
         <Campo label="No. de empleado"><input className="campo" value={f.codigo} onChange={set('codigo')} /></Campo>
         <Campo label="Teléfono"><input className="campo" type="tel" value={f.telefono} onChange={set('telefono')} /></Campo>
-        <Campo label="Correo" className="sm:col-span-2"><input className="campo" type="email" value={f.email} onChange={set('email')} /></Campo>
+        <Campo label="Correo"><input className="campo" type="email" value={f.email} onChange={set('email')} /></Campo>
+        <Campo label="Costo por hora (mano de obra, opcional)"><input className="campo cifra" type="number" min="0" step="0.01" value={f.costo_hora} onChange={set('costo_hora')} placeholder="$ por hora · para el costo de las órdenes de trabajo" /></Campo>
         {error && <div className="sm:col-span-2"><Aviso>{error}</Aviso></div>}
         <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" className="btn-sec" onClick={onCerrar}>Cancelar</button><button className="btn-primario" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button></div>
       </form>

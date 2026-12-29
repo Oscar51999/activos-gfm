@@ -80,7 +80,7 @@ export default function QRPublico({ onEntrar }: { onEntrar: () => void }) {
                 {modo === 'checklist' ? <>
                   <h2 className="mb-1 text-xl font-semibold">Checklist antes de arrancar</h2>
                   <p className="mb-5 text-sm text-stone-500">Revisa cada punto. Si algo falla, se avisa a mantenimiento en automático.</p>
-                  <ChecklistDiario qr={qr!} tipo={tipo} />
+                  <ChecklistDiario qr={qr!} tipo={tipo} rubro={info ? [info.categoria, info.descripcion, info.modelo].filter(Boolean).join(' ') : null} />
                 </> : <>
                   <h2 className="mb-1 text-xl font-semibold">Reportar un problema</h2>
                   <p className="mb-5 text-sm text-stone-500">¿Este equipo falla, está dañado o no aparece? Avísale a almacén en un minuto.</p>

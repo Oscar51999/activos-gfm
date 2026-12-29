@@ -11,20 +11,25 @@ import { Cargando, Vacio, Modal, Campo, Aviso, EstatusBadge, Regreso } from '../
 import FotoActivo from '../components/FotoActivo'
 import { fechaCorta } from '../components/Prestamo'
 import ServicioVehiculos from '../components/ServicioVehiculos'
+import { PlanAnual, LlantasFlota, Indicadores, useRitmos, fechaEstimada, Criticidad, LECTURA_VIEJA } from '../components/MantenimientoExtra'
 
 type Prog = { plan_id: string; plan: string; disparo: Disparo; intervalo: number; avisar_antes: number; tareas: string[]; activo_id: string; codigo: string; descripcion: string; empresa_id: string; empresa: string
   estatus: Estatus; marca: string | null; modelo: string | null; modelo_foto: string | null; foto_principal: string | null; categoria: string; numero_economico: string | null
   fecha_ultimo: string | null; lectura_ultimo: number | null; lectura_actual: number | null; proxima_fecha: string | null; proxima_lectura: number | null; restante: number; estado: 'vencido' | 'proximo' | 'ok'; ot_abierta: string | null; ot_folio: string | null }
 type OT = { id: string; folio: string; activo_id: string; empresa_id: string; tipo: 'preventivo' | 'correctivo'; plan_id: string | null; reporte_id: string | null; titulo: string; descripcion: string | null
   prioridad: 'baja' | 'media' | 'alta'; estatus: EstatusOT; proveedor_id: string | null; responsable: string | null; fecha_programada: string | null; fecha_inicio: string | null; fecha_fin: string | null
-  lectura: number | null; costo?: number | null; checklist: { tarea: string; hecho: boolean }[]; fotos_antes: string[]; fotos_despues: string[]; refacciones: string | null; notas_cierre: string | null; created_at: string; dano_id?: string | null; causa_id?: string | null; accion_id?: string | null; paro?: boolean
+  lectura: number | null; costo?: number | null; tecnico_id?: string | null; hh_estimadas?: number | null; hh_reales?: number | null; costo_mano_obra?: number | null; costo_refacciones?: number | null; costo_externo?: number | null; fecha_compromiso?: string | null; calificacion?: number | null
+  tecnico?: { nombres: string; apellidos: string | null; costo_hora: number | null } | null; checklist: { tarea: string; hecho: boolean }[]; fotos_antes: string[]; fotos_despues: string[]; refacciones: string | null; notas_cierre: string | null; created_at: string; dano_id?: string | null; causa_id?: string | null; accion_id?: string | null; paro?: boolean
   activos?: { codigo: string; numero_economico?: string | null; descripcion: string; estatus: Estatus; responsable_id: string | null; foto_principal: string | null; modelos: { nombre: string; foto_path: string | null } | null; marcas: { nombre: string } | null; categorias: { nombre: string } | null } | null
   proveedores?: { nombre: string } | null }
 type Plan = { id: string; nombre: string; modelo_id: string | null; activo_id: string | null; disparo: Disparo; intervalo: number; avisar_antes: number; tareas: string[]; activo: boolean
   modelos?: { nombre: string; marcas: { nombre: string } | null } | null; activos?: { codigo: string; descripcion: string } | null }
 
-const SEL_OT = '*, activos(codigo,numero_economico,descripcion,estatus,responsable_id,foto_principal,modelos(nombre,foto_path),marcas(nombre),categorias(nombre)), proveedores(nombre)'
+const SEL_OT = '*, activos(codigo,numero_economico,descripcion,estatus,responsable_id,foto_principal,modelos(nombre,foto_path),marcas(nombre),categorias(nombre)), proveedores(nombre), tecnico:empleados!ordenes_trabajo_tecnico_id_fkey(nombres,apellidos,costo_hora)'
 const n = (x: number) => Math.round(x).toLocaleString('es-MX')
+const pesos = (x: number) => x.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 })
+const PRI = { alta: 0, media: 1, baja: 2 } as const
+const ORD_CRIT = (c?: string) => c === 'alta' ? 0 : c === 'media' ? 1 : c === 'baja' ? 3 : 2
 function textoRestante(p: Prog) {
   const u = p.disparo === 'dias' ? 'día' : p.disparo === 'km' ? 'km' : 'hora'
   const pl = (v: number) => p.disparo === 'km' ? 'km' : `${u}${Math.abs(v) === 1 ? '' : 's'}`
@@ -48,6 +53,9 @@ export default function Mantenimiento() {
   const [nueva, setNueva] = useState<Partial<OT> | null>(sp.get('nuevo') ? { activo_id: sp.get('activo') ?? undefined, reporte_id: sp.get('reporte') ?? null, tipo: 'correctivo', titulo: sp.get('titulo') ?? '' } : null)
   const [plan, setPlan] = useState<Plan | 'nuevo' | null>(null)
   const [q, setQ] = useState('')
+  const ritmos = useRitmos()
+  const [crit, setCrit] = useState<Map<string, string>>(new Map())
+  useEffect(() => { supabase.from('activos').select('id,criticidad').not('criticidad', 'is', null).limit(10000).then(({ data }) => setCrit(new Map(((data as { id: string; criticidad: string }[]) ?? []).map(x => [x.id, x.criticidad])))) }, [])
 
   const cargar = () => {
     supabase.from('v_mantenimiento').select('*').order('restante').limit(2000).then(({ data }) => setProg((data as Prog[]) ?? []))
@@ -60,7 +68,7 @@ export default function Mantenimiento() {
   const t = q.trim().toLowerCase()
   const venc = prog.filter(p => p.estado === 'vencido'), prox = prog.filter(p => p.estado === 'proximo')
   const abiertas = ots.filter(o => ['abierta', 'en_proceso', 'espera_refaccion'].includes(o.estatus))
-  const TABS = [['programa', `Programa · ${venc.length + prox.length}`], ['vehiculos', 'Servicio de vehículos'], ['ordenes', `Órdenes · ${abiertas.length}`], ['planes', `Planes · ${planes.length}`]] as const
+  const TABS = [['programa', `Programa · ${venc.length + prox.length}`], ['anual', 'Plan anual'], ['vehiculos', 'Servicio de vehículos'], ['ordenes', `Órdenes · ${abiertas.length}`], ['llantas', 'Llantas'], ['indicadores', 'Indicadores'], ['planes', `Planes · ${planes.length}`]] as const
 
   return (
     <div>
@@ -82,40 +90,44 @@ export default function Mantenimiento() {
         {TABS.map(([k, txt]) => <button key={k} onClick={() => { if (k !== tab) setSp(k === 'programa' ? {} : { tab: k }) }} className={`flex-1 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition ${tab === k ? 'bg-marca text-[#120D04]' : 'text-stone-500 hover:text-tinta'}`}>{txt}</button>)}
       </nav>
 
-      {tab !== 'planes' && <div className="relative mb-4"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input className="campo pl-10" placeholder="Buscar código, equipo, No. económico…" value={q} onChange={e => setQ(e.target.value)} /></div>}
+      {!['planes', 'indicadores'].includes(tab) && <div className="relative mb-4"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input className="campo pl-10" placeholder="Buscar código, equipo, No. económico…" value={q} onChange={e => setQ(e.target.value)} /></div>}
 
       <div key={tab} className="animate-entrar">
         {tab === 'programa' && (
           prog.length === 0 ? <div className="tarjeta"><Vacio titulo="Sin preventivos programados" texto="Crea un plan (por ejemplo, servicio cada 10,000 km para las Hilux) y el programa se arma solo." accion={puedeEditar && <button className="btn-primario" onClick={() => { setSp({ tab: 'planes' }); setPlan('nuevo') }}><Plus size={16} />Crear plan</button>} /></div> : (
             <div className="tarjeta divide-y divide-stone-100 overflow-hidden">
-              {prog.filter(p => !t || [p.codigo, p.descripcion, p.marca, p.modelo, p.numero_economico, p.plan].some(x => x?.toLowerCase().includes(t))).map(p => (
+              {prog.filter(p => !t || [p.codigo, p.descripcion, p.marca, p.modelo, p.numero_economico, p.plan].some(x => x?.toLowerCase().includes(t))).sort((a, b) => (a.estado === 'vencido' ? 0 : a.estado === 'proximo' ? 1 : 2) - (b.estado === 'vencido' ? 0 : b.estado === 'proximo' ? 1 : 2) || ORD_CRIT(crit.get(a.activo_id)) - ORD_CRIT(crit.get(b.activo_id)) || a.restante - b.restante).map(p => { const r = p.disparo !== 'dias' ? ritmos.get(p.activo_id + '|' + p.disparo) : undefined, est = p.disparo !== 'dias' && p.restante > 0 ? fechaEstimada(p.restante, r) : null, vieja = r && r.dias_sin_lectura > LECTURA_VIEJA ? r.dias_sin_lectura : 0; return (
                 <div key={p.plan_id + p.activo_id} className="flex flex-wrap items-center gap-4 px-4 py-3">
                   <FotoActivo foto={p.foto_principal} fotoModelo={p.modelo_foto} categoria={p.categoria} className="h-12 w-14 shrink-0 rounded-lg" icono={18} />
                   <Link to={`/activos/${p.activo_id}`} className="min-w-0 flex-1 basis-48">
-                    <p className="font-mono text-[11px] text-marca">{p.codigo}{p.numero_economico ? ` · ${p.numero_economico}` : ''}</p>
+                    <p className="flex items-center gap-1.5 font-mono text-[11px] text-marca">{p.codigo}{p.numero_economico ? ` · ${p.numero_economico}` : ''}<Criticidad c={crit.get(p.activo_id)} /></p>
                     <p className="truncate text-sm font-medium">{[p.marca, p.modelo].filter(Boolean).join(' ') || p.descripcion}</p>
                     <p className="truncate text-xs text-stone-500">{p.plan} · cada {n(p.intervalo)} {DISPARO[p.disparo]} · {p.empresa}</p>
                   </Link>
                   <div className="w-full sm:w-56">
                     <div className="mb-1 flex justify-between text-[11px]"><span style={{ color: COLOR_EST[p.estado] }} className="font-medium">{textoRestante(p)}</span>
                       <span className="text-stone-500">{p.disparo === 'dias' ? (p.proxima_fecha ? fechaCorta(p.proxima_fecha) : '') : `${n(p.lectura_actual ?? 0)} / ${n(p.proxima_lectura ?? 0)} ${DISPARO[p.disparo]}`}</span></div>
+                    {p.disparo !== 'dias' && (est || vieja > 0) && <p className="mb-1 flex flex-wrap justify-between gap-1 text-[10px]">{est ? <span className="text-stone-500" title="Según lo que ha avanzado en los últimos 90 días">≈ {fechaCorta(est)}</span> : <span />}{vieja > 0 && <span className="rounded bg-amber-50 px-1 font-medium text-amber-800" title="Actualiza el kilometraje u horómetro">Lectura de hace {vieja} días</span>}</p>}
                     <span className="block h-1.5 overflow-hidden rounded-full bg-stone-100"><span className="block h-full origin-left rounded-full" style={{ width: `${avance(p) * 100}%`, background: COLOR_EST[p.estado], boxShadow: `0 0 10px ${COLOR_EST[p.estado]}`, animation: 'crecer .8s cubic-bezier(.2,.8,.2,1) both' }} /></span>
                   </div>
                   {p.ot_abierta
                     ? <Link to={`/mantenimiento/ot/${p.ot_abierta}`} className="btn-sec !px-3 !py-1.5 text-xs"><Wrench size={14} />{p.ot_folio}</Link>
                     : puedeResguardar && <button className={`${p.estado === 'ok' ? 'btn-sec' : 'btn-primario'} !px-3 !py-1.5 text-xs`} onClick={() => setNueva({ activo_id: p.activo_id, plan_id: p.plan_id, tipo: 'preventivo', titulo: p.plan, checklist: p.tareas.map(x => ({ tarea: x, hecho: false })) })}><Plus size={14} />Programar</button>}
                 </div>
-              ))}
+              ) })}
             </div>
           )
         )}
 
         {tab === 'vehiculos' && <ServicioVehiculos q={q} />}
+        {tab === 'anual' && <PlanAnual prog={prog} ritmos={ritmos} q={q} />}
+        {tab === 'llantas' && <LlantasFlota q={q} ritmos={ritmos} />}
+        {tab === 'indicadores' && <Indicadores />}
 
         {tab === 'ordenes' && (
           <div className="grid gap-4 lg:grid-cols-4">
             {(['abierta', 'en_proceso', 'espera_refaccion', 'terminada'] as EstatusOT[]).map(est => {
-              const col = ots.filter(o => o.estatus === est && (!t || [o.folio, o.titulo, o.activos?.codigo, o.activos?.numero_economico, o.activos?.descripcion, o.activos?.modelos?.nombre].some(x => x?.toLowerCase().includes(t)))).slice(0, est === 'terminada' ? 12 : 100)
+              const col = ots.filter(o => o.estatus === est && (!t || [o.folio, o.titulo, o.activos?.codigo, o.activos?.numero_economico, o.activos?.descripcion, o.activos?.modelos?.nombre].some(x => x?.toLowerCase().includes(t)))).sort((x, y) => est === 'terminada' ? 0 : (PRI[x.prioridad] - PRI[y.prioridad]) || (ORD_CRIT(crit.get(x.activo_id)) - ORD_CRIT(crit.get(y.activo_id)))).slice(0, est === 'terminada' ? 12 : 100)
               return (
                 <section key={est} className="min-w-0">
                   <h2 className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.14em] text-stone-500"><span className="h-2 w-2 rounded-full" style={{ background: ESTATUS_OT[est].color, boxShadow: `0 0 8px ${ESTATUS_OT[est].color}` }} />{ESTATUS_OT[est].texto} · {col.length}</h2>
@@ -125,13 +137,13 @@ export default function Mantenimiento() {
                       <Link key={o.id} to={`/mantenimiento/ot/${o.id}`} className="tarjeta viva block p-3">
                         <div className="mb-2 flex items-center gap-2"><span className="font-mono text-[11px] text-stone-500">{o.folio}</span>
                           <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${o.tipo === 'preventivo' ? 'bg-sky-50 text-sky-700' : 'bg-amber-50 text-amber-800'}`}>{o.tipo}</span>
-                          {o.prioridad === 'alta' && <span className="ml-auto text-[10px] font-bold uppercase text-red-700">● alta</span>}</div>
+                          {o.prioridad === 'alta' && <span className="ml-auto text-[10px] font-bold uppercase text-red-700">● alta</span>}{o.prioridad !== 'alta' && crit.get(o.activo_id) === 'alta' && <span className="ml-auto"><Criticidad c="alta" /></span>}</div>
                         <div className="flex items-center gap-2.5">
                           <FotoActivo foto={o.activos?.foto_principal} fotoModelo={o.activos?.modelos?.foto_path} categoria={o.activos?.categorias?.nombre} className="h-10 w-11 shrink-0 rounded-lg" icono={15} />
                           <div className="min-w-0"><p className="truncate text-sm font-medium">{o.titulo}</p><p className="truncate text-[11px] text-stone-500">{o.activos?.codigo} · {[o.activos?.marcas?.nombre, o.activos?.modelos?.nombre].filter(Boolean).join(' ') || o.activos?.descripcion}</p></div>
                         </div>
                         {o.checklist.length > 0 && <div className="mt-2 flex items-center gap-2 text-[10px] text-stone-500"><span className="block h-1 flex-1 overflow-hidden rounded-full bg-stone-100"><span className="block h-full bg-marca" style={{ width: `${(o.checklist.filter(c => c.hecho).length / o.checklist.length) * 100}%` }} /></span>{o.checklist.filter(c => c.hecho).length}/{o.checklist.length}</div>}
-                        <p className="mt-1.5 text-[10px] text-stone-400">{o.proveedores?.nombre ?? o.responsable ?? 'Sin asignar'}{o.fecha_programada ? ` · ${fechaCorta(o.fecha_programada)}` : ''}</p>
+                        <p className="mt-1.5 text-[10px] text-stone-400">{o.proveedores?.nombre ?? (o.tecnico ? [o.tecnico.nombres, o.tecnico.apellidos].filter(Boolean).join(' ') : null) ?? o.responsable ?? 'Sin asignar'}{o.fecha_programada ? ` · ${fechaCorta(o.fecha_programada)}` : ''}{o.fecha_compromiso && est !== 'terminada' && o.fecha_compromiso < new Date().toISOString().slice(0, 10) ? <b className="text-red-700"> · compromiso vencido</b> : ''}{o.costo ? ` · ${pesos(o.costo)}` : ''}</p>
                       </Link>
                     ))}
                   </div>
@@ -173,13 +185,17 @@ function NuevaOT({ inicial, onCerrar }: { inicial: Partial<OT>; onCerrar: () => 
   const nav = useNavigate()
   const [acts, setActs] = useState<{ id: string; codigo: string; numero_economico?: string | null; descripcion: string; marca: string | null; modelo: string | null; empresa_id: string; estatus: Estatus }[]>([])
   const [talleres, setTalleres] = useState<{ id: string; nombre: string }[]>([])
-  const [f, setF] = useState({ activo_id: inicial.activo_id ?? '', tipo: inicial.tipo ?? 'correctivo', titulo: inicial.titulo ?? '', descripcion: '', prioridad: 'media', proveedor_id: '', responsable: '', fecha_programada: new Date().toISOString().slice(0, 10) })
+  const [f, setF] = useState({ activo_id: inicial.activo_id ?? '', tipo: inicial.tipo ?? 'correctivo', titulo: inicial.titulo ?? '', descripcion: '', prioridad: 'media', proveedor_id: '', responsable: '', fecha_programada: new Date().toISOString().slice(0, 10), tecnico_id: '', hh_estimadas: '', fecha_compromiso: '' })
+  const [tecs, setTecs] = useState<Tec[]>([])
+  const [crit, setCrit] = useState<string | null>(null)
+  const tocoPrioridad = useRef(false)
   const [tareas, setTareas] = useState((inicial.checklist ?? []).map(c => c.tarea).join('\n'))
   const [q, setQ] = useState('')
   const [error, setError] = useState('')
   useEffect(() => {
     supabase.from('v_activos').select('id,codigo,numero_economico,descripcion,marca,modelo,empresa_id,estatus').neq('estatus', 'baja').order('codigo').limit(5000).then(({ data }) => setActs((data as never) ?? []))
     supabase.from('proveedores').select('id,nombre').eq('activo', true).order('nombre').then(({ data }) => setTalleres((data as never) ?? []))
+    supabase.from('empleados').select('id,nombres,apellidos,costo_hora,puesto').eq('activo', true).order('nombres').limit(3000).then(({ data }) => setTecs((data as Tec[]) ?? []))
     if (inicial.reporte_id) supabase.from('reportes').select('descripcion,prioridad').eq('id', inicial.reporte_id).single().then(({ data }) => {
       const r = data as { descripcion: string; prioridad: string } | null
       if (r) setF(x => ({ ...x, titulo: x.titulo || r.descripcion.slice(0, 70), descripcion: r.descripcion, prioridad: r.prioridad }))
@@ -187,13 +203,23 @@ function NuevaOT({ inicial, onCerrar }: { inicial: Partial<OT>; onCerrar: () => 
   }, [inicial.reporte_id])
   const sel = acts.find(a => a.id === f.activo_id)
   const t = q.trim().toLowerCase()
+  useEffect(() => {
+    setCrit(null)
+    if (!f.activo_id) return
+    supabase.from('activos').select('criticidad').eq('id', f.activo_id).maybeSingle().then(({ data }) => {
+      const c = (data as { criticidad: string | null } | null)?.criticidad ?? null
+      setCrit(c)
+      if (c && !tocoPrioridad.current && !inicial.reporte_id) setF(x => ({ ...x, prioridad: c }))
+    })
+  }, [f.activo_id]) // eslint-disable-line react-hooks/exhaustive-deps
   async function crear() {
     setError('')
     if (!sel) { setError('Elige el equipo.'); return }
     const checklist = tareas.split('\n').map(x => x.trim()).filter(Boolean).map(tarea => ({ tarea, hecho: false }))
     const { data, error } = await supabase.from('ordenes_trabajo').insert({ activo_id: sel.id, empresa_id: sel.empresa_id, tipo: f.tipo, plan_id: inicial.plan_id ?? null, reporte_id: inicial.reporte_id ?? null,
       titulo: f.titulo.trim() || (f.tipo === 'preventivo' ? 'Servicio preventivo' : 'Reparación'), descripcion: f.descripcion.trim() || null, prioridad: f.prioridad,
-      proveedor_id: f.proveedor_id || null, responsable: f.responsable.trim() || null, fecha_programada: f.fecha_programada || null, checklist }).select('id').single()
+      proveedor_id: f.proveedor_id || null, responsable: f.responsable.trim() || (tecs.find(x => x.id === f.tecnico_id) ? [tecs.find(x => x.id === f.tecnico_id)!.nombres, tecs.find(x => x.id === f.tecnico_id)!.apellidos].filter(Boolean).join(' ') : null), fecha_programada: f.fecha_programada || null, checklist,
+      tecnico_id: f.tecnico_id || null, hh_estimadas: f.hh_estimadas ? Number(f.hh_estimadas) : null, fecha_compromiso: f.fecha_compromiso || null }).select('id').single()
     if (error) { setError(mensajeError(error)); return }
     if (inicial.reporte_id) await supabase.from('reportes').update({ estatus: 'en_proceso' }).eq('id', inicial.reporte_id)
     nav(`/mantenimiento/ot/${(data as { id: string }).id}`)
@@ -215,14 +241,19 @@ function NuevaOT({ inicial, onCerrar }: { inicial: Partial<OT>; onCerrar: () => 
         )}
         <div className="grid gap-4 sm:grid-cols-3">
           <Campo label="Tipo"><select className="campo" value={f.tipo} onChange={e => setF({ ...f, tipo: e.target.value as 'preventivo' | 'correctivo' })}><option value="correctivo">Correctivo (reparación)</option><option value="preventivo">Preventivo (servicio)</option></select></Campo>
-          <Campo label="Prioridad"><select className="campo" value={f.prioridad} onChange={e => setF({ ...f, prioridad: e.target.value })}><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></Campo>
+          <Campo label={crit ? `Prioridad · equipo de criticidad ${crit}` : 'Prioridad'}><select className="campo" value={f.prioridad} onChange={e => { tocoPrioridad.current = true; setF({ ...f, prioridad: e.target.value }) }}><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></Campo>
           <Campo label="Fecha programada"><input type="date" className="campo" value={f.fecha_programada} onChange={e => setF({ ...f, fecha_programada: e.target.value })} /></Campo>
         </div>
         <Campo label="¿Qué hay que hacer? *"><input className="campo" value={f.titulo} onChange={e => setF({ ...f, titulo: e.target.value })} placeholder="Ej. Servicio de 10,000 km / Revisar fuga hidráulica" /></Campo>
         <Campo label="Detalle"><textarea className="campo" rows={2} value={f.descripcion} onChange={e => setF({ ...f, descripcion: e.target.value })} /></Campo>
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo label="Taller externo"><select className="campo" value={f.proveedor_id} onChange={e => setF({ ...f, proveedor_id: e.target.value })}><option value="">— Interno —</option>{talleres.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></Campo>
-          <Campo label="Mecánico / responsable"><input className="campo" value={f.responsable} onChange={e => setF({ ...f, responsable: e.target.value })} /></Campo>
+          <Campo label="Técnico (empleado)"><select className="campo" value={f.tecnico_id} onChange={e => setF({ ...f, tecnico_id: e.target.value })}><option value="">— Sin asignar —</option>{tecs.map(x => <option key={x.id} value={x.id}>{[x.nombres, x.apellidos].filter(Boolean).join(' ')}{x.costo_hora != null ? ` · $${x.costo_hora}/h` : ''}</option>)}</select></Campo>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Campo label="Responsable (si no es empleado)"><input className="campo" value={f.responsable} onChange={e => setF({ ...f, responsable: e.target.value })} placeholder="Mecánico del taller, etc." /></Campo>
+          <Campo label="Horas-hombre estimadas"><input type="number" min="0" step="0.25" className="campo cifra" value={f.hh_estimadas} onChange={e => setF({ ...f, hh_estimadas: e.target.value })} /></Campo>
+          <Campo label="Fecha compromiso"><input type="date" className="campo" value={f.fecha_compromiso} onChange={e => setF({ ...f, fecha_compromiso: e.target.value })} /></Campo>
         </div>
         <Campo label="Tareas (una por renglón)"><textarea className="campo font-mono text-xs" rows={4} value={tareas} onChange={e => setTareas(e.target.value)} placeholder={'Cambio de aceite\nFiltro de aire\nRevisar frenos'} /></Campo>
         {error && <Aviso>{error}</Aviso>}
@@ -295,7 +326,7 @@ export function OrdenTrabajo() {
   const { puedeResguardar, puedeEditar } = useAuth()
   const [o, setO] = useState<OT | null>(null)
   const [cerrar, setCerrar] = useState(false)
-  const [fc, setFc] = useState({ lectura: '', costo: '', refacciones: '', notas: '', dano_id: '', causa_id: '', accion_id: '', paro: true })
+  const [fc, setFc] = useState({ lectura: '', hh: '', externo: '', calificacion: 0, refacciones: '', notas: '', dano_id: '', causa_id: '', accion_id: '', paro: true })
   const { items: codigos } = useLista('codigos_falla', 'id,nombre,grupo,codigo', 'codigo')
   const [error, setError] = useState('')
   const inAntes = useRef<HTMLInputElement>(null), inDesp = useRef<HTMLInputElement>(null)
@@ -314,7 +345,10 @@ export function OrdenTrabajo() {
     if (puedeEditar && o!.activos && ['disponible', 'asignado'].includes(o!.activos.estatus)) { await supabase.from('activos').update({ estatus: 'mantenimiento' }).eq('id', o!.activo_id); cargar() }
   }
   async function terminar() {
-    const ok = await guardar({ estatus: 'terminada', fecha_fin: new Date().toISOString(), lectura: fc.lectura ? Number(fc.lectura) : null, costo: fc.costo ? Number(fc.costo.replace(/[$,\s]/g, '')) || null : null, refacciones: fc.refacciones.trim() || null, notas_cierre: fc.notas.trim() || null, dano_id: fc.dano_id || null, causa_id: fc.causa_id || null, accion_id: fc.accion_id || null, paro: fc.paro })
+    const hh = fc.hh ? Number(fc.hh) : (o!.hh_reales ?? null), ch = o!.tecnico?.costo_hora ?? null
+    const mo = o!.costo_mano_obra ?? (hh != null && ch != null ? Math.round(hh * ch * 100) / 100 : null)
+    const ext = fc.externo ? Number(fc.externo.replace(/[$,\s]/g, '')) || null : (o!.costo_externo ?? null)
+    const ok = await guardar({ estatus: 'terminada', fecha_fin: new Date().toISOString(), lectura: fc.lectura ? Number(fc.lectura) : null, hh_reales: hh, costo_mano_obra: mo, costo_externo: ext, calificacion: fc.calificacion || null, refacciones: fc.refacciones.trim() || null, notas_cierre: fc.notas.trim() || null, dano_id: fc.dano_id || null, causa_id: fc.causa_id || null, accion_id: fc.accion_id || null, paro: fc.paro })
     if (!ok) return
     if (fc.lectura) await supabase.from('lecturas').insert({ activo_id: o!.activo_id, empresa_id: o!.empresa_id, tipo: tipoLect, valor: Number(fc.lectura), origen: 'orden', nota: o!.folio })
     if (puedeEditar && o!.activos?.estatus === 'mantenimiento') {
@@ -389,7 +423,7 @@ export function OrdenTrabajo() {
               <input ref={campo === 'fotos_antes' ? inAntes : inDesp} type="file" accept="image/*" hidden onChange={e => agregarFoto(campo, e.target.files?.[0])} />
             </section>
           ))}
-          <RefaccionesOT otId={o.id} folio={o.folio} empresaId={o.empresa_id} abierta={o.estatus !== 'terminada' && o.estatus !== 'cancelada'} />
+          <RefaccionesOT otId={o.id} folio={o.folio} empresaId={o.empresa_id} abierta={o.estatus !== 'terminada' && o.estatus !== 'cancelada'} onCambio={cargar} />
           {o.estatus === 'terminada' && (o.refacciones || o.notas_cierre || o.dano_id) && (
             <section className="tarjeta p-5"><h2 className="mb-2 font-semibold">Cierre</h2>
               {(o.dano_id || o.causa_id || o.accion_id) && <p className="mb-2 flex flex-wrap gap-1.5">{[o.dano_id, o.causa_id, o.accion_id].map((c, i) => { const x = codigos.find(k => k.id === c); return x ? <span key={i} className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs text-stone-600"><span className="font-mono text-marca">{x.codigo as string}</span> {x.nombre}</span> : null })}</p>}
@@ -406,8 +440,11 @@ export function OrdenTrabajo() {
             <p><span className="text-stone-500">Taller:</span> {o.proveedores?.nombre ?? 'Interno'}</p>
             <p><span className="text-stone-500">Responsable:</span> {o.responsable ?? '—'}</p>
             <p><span className="text-stone-500">Programada:</span> {o.fecha_programada ? fechaCorta(o.fecha_programada) : '—'}</p>
+            {o.fecha_compromiso && <p><span className="text-stone-500">Compromiso:</span> <span className={abierta && o.fecha_compromiso < new Date().toISOString().slice(0, 10) ? 'font-medium text-red-700' : ''}>{fechaCorta(o.fecha_compromiso)}</span></p>}
+            {o.calificacion != null && <p><span className="text-stone-500">Calificación:</span> <span className="text-amber-500">{'★'.repeat(o.calificacion)}</span><span className="text-stone-300">{'★'.repeat(5 - o.calificacion)}</span></p>}
             {o.reporte_id && <p><Link to="/reportes" className="text-marca hover:underline">Viene de un reporte de falla</Link></p>}
           </div>
+          <CostosOT o={o} editable={puedeResguardar} onGuardar={async c => { const ok = await guardar(c); if (ok) cargar(); return ok }} />
         </aside>
       </div>
 
@@ -415,7 +452,13 @@ export function OrdenTrabajo() {
         <div className="space-y-4">
           {hechos < o.checklist.length && <Aviso tipo="info">Faltan {o.checklist.length - hechos} tarea(s) del checklist por marcar.</Aviso>}
           <Campo label={tipoLect === 'km' ? 'Kilometraje al terminar' : 'Horómetro al terminar'}><input type="number" min="0" step="0.1" className="campo" value={fc.lectura} onChange={e => setFc({ ...fc, lectura: e.target.value })} /></Campo>
-          <Campo label="Costo total del servicio ($)"><input className="campo" inputMode="decimal" placeholder="Opcional · mano de obra y refacciones" value={fc.costo} onChange={e => setFc({ ...fc, costo: e.target.value })} /></Campo>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Campo label="Horas-hombre reales"><input type="number" min="0" step="0.25" className="campo cifra" placeholder={o.hh_reales != null ? String(o.hh_reales) : 'Ej. 3.5'} value={fc.hh} onChange={e => setFc({ ...fc, hh: e.target.value })} /></Campo>
+            <Campo label="Servicio externo / otros ($)"><input className="campo cifra" inputMode="decimal" placeholder={o.costo_externo != null ? String(o.costo_externo) : 'Taller, grúa, viáticos…'} value={fc.externo} onChange={e => setFc({ ...fc, externo: e.target.value })} /></Campo>
+          </div>
+          {(() => { const hh = fc.hh ? Number(fc.hh) : o.hh_reales ?? 0, ch = o.tecnico?.costo_hora ?? 0, mo = o.costo_mano_obra ?? hh * ch, ext = fc.externo ? Number(fc.externo.replace(/[$,\s]/g, '')) || 0 : o.costo_externo ?? 0, ref = o.costo_refacciones ?? 0
+            return <p className="rounded-xl bg-stone-50 px-3 py-2 text-xs text-stone-600">Mano de obra <b className="cifra">{pesos(mo)}</b>{!o.tecnico && ' (elige técnico con costo por hora en “Costos”)'} · refacciones <b className="cifra">{pesos(ref)}</b> · externo <b className="cifra">{pesos(ext)}</b> → total <b className="cifra text-tinta">{pesos(mo + ref + ext)}</b></p> })()}
+          <div><span className="etiqueta">¿Cómo quedó el trabajo?</span><div className="flex gap-1">{[1, 2, 3, 4, 5].map(k => <button key={k} type="button" onClick={() => setFc({ ...fc, calificacion: fc.calificacion === k ? 0 : k })} className={`text-2xl leading-none ${k <= fc.calificacion ? 'text-amber-500' : 'text-stone-300'}`} aria-label={`${k} de 5`}>★</button>)}</div></div>
           <div className="grid gap-3 sm:grid-cols-3">
             {([['dano_id', 'dano', '¿Qué falló?'], ['causa_id', 'causa', '¿Por qué?'], ['accion_id', 'accion', '¿Qué se hizo?']] as const).map(([k, g, t]) => (
               <Campo key={k} label={t}><select className="campo" value={fc[k]} onChange={e => setFc({ ...fc, [k]: e.target.value })}><option value="">—</option>{codigos.filter(c => c.grupo === g).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></Campo>
@@ -429,5 +472,59 @@ export function OrdenTrabajo() {
         </div>
       </Modal>
     </div>
+  )
+}
+
+type Tec = { id: string; nombres: string; apellidos: string | null; costo_hora: number | null; puesto: string | null }
+/** Costo real de la orden: técnico, horas-hombre, mano de obra, refacciones del almacén y servicio externo. */
+function CostosOT({ o, editable, onGuardar }: { o: OT; editable: boolean; onGuardar: (c: Partial<OT>) => Promise<boolean> }) {
+  const [tecs, setTecs] = useState<Tec[]>([])
+  const [ed, setEd] = useState(false)
+  const ini = () => ({ tecnico_id: o.tecnico_id ?? '', hh_estimadas: o.hh_estimadas?.toString() ?? '', hh_reales: o.hh_reales?.toString() ?? '', mo: o.costo_mano_obra?.toString() ?? '', externo: o.costo_externo?.toString() ?? '', fecha_compromiso: o.fecha_compromiso ?? '' })
+  const [f, setF] = useState(ini)
+  useEffect(() => { if (ed && !tecs.length) supabase.from('empleados').select('id,nombres,apellidos,costo_hora,puesto').eq('activo', true).order('nombres').limit(3000).then(({ data }) => setTecs((data as Tec[]) ?? [])) }, [ed, tecs.length])
+  const tec = tecs.find(t => t.id === f.tecnico_id)
+  const ch = ed ? tec?.costo_hora ?? null : o.tecnico?.costo_hora ?? null
+  const moAuto = f.hh_reales && ch != null ? Number(f.hh_reales) * ch : null
+  const mo = ed ? (f.mo !== '' ? Number(f.mo) : moAuto) : o.costo_mano_obra ?? null
+  const ref = o.costo_refacciones ?? null, ext = ed ? (f.externo !== '' ? Number(f.externo) : null) : o.costo_externo ?? null
+  const partes = mo != null || ref != null || ext != null
+  const total = partes ? (mo ?? 0) + (ref ?? 0) + (ext ?? 0) : o.costo ?? null
+  async function guardarCostos() {
+    const ok = await onGuardar({ tecnico_id: f.tecnico_id || null, hh_estimadas: f.hh_estimadas ? Number(f.hh_estimadas) : null, hh_reales: f.hh_reales ? Number(f.hh_reales) : null,
+      costo_mano_obra: f.mo !== '' ? Number(f.mo) : moAuto != null ? Math.round(moAuto * 100) / 100 : null, costo_externo: f.externo !== '' ? Number(f.externo) : null, fecha_compromiso: f.fecha_compromiso || null })
+    if (ok) setEd(false)
+  }
+  const fila = (k: string, v: number | null, nota?: string) => <p className="flex items-baseline justify-between gap-2"><span className="text-stone-500">{k}{nota && <span className="block text-[10px] text-stone-400">{nota}</span>}</span><span className="cifra">{v != null ? pesos(v) : '—'}</span></p>
+  return (
+    <section className="tarjeta space-y-2 p-4 text-sm">
+      <div className="flex items-center justify-between"><h2 className="font-semibold">Costos y mano de obra</h2>
+        {editable && !ed && <button className="text-xs text-marca hover:underline" onClick={() => { setF(ini()); setEd(true) }}>Editar</button>}</div>
+      {ed ? (
+        <div className="space-y-3">
+          <Campo label="Técnico / mecánico"><select className="campo" value={f.tecnico_id} onChange={e => setF({ ...f, tecnico_id: e.target.value })}><option value="">— Sin asignar —</option>{tecs.map(t => <option key={t.id} value={t.id}>{[t.nombres, t.apellidos].filter(Boolean).join(' ')}{t.costo_hora != null ? ` · $${t.costo_hora}/h` : ''}</option>)}</select></Campo>
+          {tec && tec.costo_hora == null && <p className="text-[11px] text-amber-700">Este empleado no tiene costo por hora: ponlo en Personal → Editar para que la mano de obra se calcule sola.</p>}
+          <div className="grid grid-cols-2 gap-2">
+            <Campo label="HH estimadas"><input type="number" min="0" step="0.25" className="campo cifra" value={f.hh_estimadas} onChange={e => setF({ ...f, hh_estimadas: e.target.value })} /></Campo>
+            <Campo label="HH reales"><input type="number" min="0" step="0.25" className="campo cifra" value={f.hh_reales} onChange={e => setF({ ...f, hh_reales: e.target.value })} /></Campo>
+          </div>
+          <Campo label={`Mano de obra ($)${moAuto != null ? ` · calculada ${pesos(moAuto)}` : ''}`}><input type="number" min="0" step="0.01" className="campo cifra" placeholder={moAuto != null ? 'Vacío = horas × costo por hora' : ''} value={f.mo} onChange={e => setF({ ...f, mo: e.target.value })} /></Campo>
+          <Campo label="Servicio externo / otros ($)"><input type="number" min="0" step="0.01" className="campo cifra" value={f.externo} onChange={e => setF({ ...f, externo: e.target.value })} /></Campo>
+          <Campo label="Fecha compromiso"><input type="date" className="campo" value={f.fecha_compromiso} onChange={e => setF({ ...f, fecha_compromiso: e.target.value })} /></Campo>
+          <div className="flex justify-end gap-2"><button className="btn-sec !px-3 !py-1.5 text-xs" onClick={() => setEd(false)}>Cancelar</button><button className="btn-primario !px-3 !py-1.5 text-xs" onClick={guardarCostos}>Guardar</button></div>
+        </div>
+      ) : (
+        <>
+          <p><span className="text-stone-500">Técnico:</span> {o.tecnico ? [o.tecnico.nombres, o.tecnico.apellidos].filter(Boolean).join(' ') : '—'}{ch != null && <span className="text-xs text-stone-400"> · ${ch}/h</span>}</p>
+          <p><span className="text-stone-500">Horas-hombre:</span> <span className="cifra">{o.hh_reales ?? '—'}</span>{o.hh_estimadas != null && <span className="text-xs text-stone-400"> de {o.hh_estimadas} estimadas{o.hh_reales != null && o.hh_reales > o.hh_estimadas ? ' ⚠' : ''}</span>}</p>
+        </>
+      )}
+      <div className="space-y-1 border-t border-stone-100 pt-2">
+        {fila('Mano de obra', mo)}
+        {fila('Refacciones', ref, 'Sale sola del almacén')}
+        {fila('Servicio externo', ext)}
+        <p className="flex justify-between border-t border-stone-100 pt-1.5 font-semibold"><span>Total</span><span className="cifra text-marca">{total != null ? pesos(total) : '—'}</span></p>
+      </div>
+    </section>
   )
 }

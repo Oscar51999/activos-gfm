@@ -2,12 +2,12 @@ import { useRef, useState } from 'react'
 import { Check, X, Camera, Loader2, ClipboardCheck } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
 import { fotoProducto } from '../lib/logos'
-import { PUNTOS, unidadLectura, type TipoEquipo } from '../lib/mantenimiento'
+import { puntosDe, unidadLectura, type TipoEquipo } from '../lib/mantenimiento'
 import { Aviso } from './ui'
 
 /** Checklist diario del operador antes de arrancar. Funciona con o sin cuenta (por el QR). */
-export default function ChecklistDiario({ qr, tipo, nombreInicial = '', onListo }: { qr: string; tipo: TipoEquipo; nombreInicial?: string; onListo?: (folio: string) => void }) {
-  const puntos = PUNTOS[tipo]
+export default function ChecklistDiario({ qr, tipo, rubro, nombreInicial = '', onListo }: { qr: string; tipo: TipoEquipo; rubro?: string | null; nombreInicial?: string; onListo?: (folio: string) => void }) {
+  const puntos = puntosDe(tipo, rubro)
   const [res, setRes] = useState<Record<string, { ok: boolean; nota: string }>>(() => Object.fromEntries(puntos.map(p => [p, { ok: true, nota: '' }])))
   const [operador, setOperador] = useState(nombreInicial)
   const [lectura, setLectura] = useState('')
