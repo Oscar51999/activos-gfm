@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, Check, X, AlertTriangle, FileSignature, UploadCloud, FileSpreadsheet, Car, Paperclip, Upload, ClipboardList, BarChart3 } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -29,8 +29,17 @@ async function porLotes<T>(ids: string[], f: (lote: string[]) => PromiseLike<{ d
 export default function DocumentosVehiculos() {
   const [l, setL] = useState<V[] | null>(null)
   const [error, setError] = useState('')
-  const [tab, setTab] = useState<'expediente' | 'costos'>(() => location.hash.includes('costos') ? 'costos' : 'expediente')
-  const [abierto, setAbierto] = useState<string | null>(null)
+  // Pestaña y vehículo abierto van en la dirección, así "Regresar" va paso a paso (cierra el vehículo, luego cambia de pestaña…)
+  const [sp, setSp] = useSearchParams()
+  const tab = sp.get('tab') === 'costos' ? 'costos' : 'expediente'
+  const abierto = sp.get('v')
+  const setTab = (t: 'expediente' | 'costos') => { if (t !== tab) setSp(t === 'costos' ? { tab: t } : {}) }
+  const abriAqui = useRef(false)
+  const setAbierto = (id: string | null) => {
+    if (id) { abriAqui.current = true; const n = new URLSearchParams(sp); n.set('v', id); setSp(n) }
+    else if (abriAqui.current) { abriAqui.current = false; history.back() }
+    else { const n = new URLSearchParams(sp); n.delete('v'); setSp(n, { replace: true }) }
+  }
   const [n, setN] = useState(0)
 
   useEffect(() => {

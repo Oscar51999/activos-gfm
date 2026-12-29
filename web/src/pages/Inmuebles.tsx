@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Landmark, Plus, Search, MapPin, Ruler, Pencil, Camera, ExternalLink, AlertTriangle, CheckCircle2, Droplets, Zap, Waves, Wifi, Flame, Route, FileText, Building2, Upload, Tent, Users, BedDouble, HardHat, Trash2, Check, X, CalendarClock } from 'lucide-react'
 import { ImportarInmuebles } from '../components/Importadores'
 import { supabase, mensajeError } from '../lib/supabase'
@@ -82,8 +82,10 @@ export default function Inmuebles() {
   const [q, setQ] = useRecordado('inmuebles-q', '')
   const [empresa, setEmpresa] = useRecordado('inmuebles-empresa', '')
   const [tipo, setTipo] = useRecordado('inmuebles-tipo', '')
-  const [grupo, setGrupoS] = useState<string>(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('grupo') ?? 'oficinas')
-  const setGrupo = (g: string) => { setGrupoS(g); setTipo(''); history.replaceState(null, '', `#/inmuebles?grupo=${g}`) }
+  // El separador va en la dirección: cada cambio es un paso que "Regresar" deshace
+  const [spG, setSpG] = useSearchParams()
+  const grupo = spG.get('grupo') ?? 'oficinas'
+  const setGrupo = (g: string) => { if (g === grupo) return; setTipo(''); setSpG({ grupo: g }) }
   const [nuevo, setNuevo] = useState(false)
   const [importar, setImportar] = useState(false)
   const [editando, setEditando] = useState(false)

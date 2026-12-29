@@ -79,7 +79,7 @@ export default function Mantenimiento() {
       </div>
 
       <nav className="mb-5 flex gap-1 overflow-x-auto rounded-2xl border border-stone-200 bg-stone-50 p-1">
-        {TABS.map(([k, txt]) => <button key={k} onClick={() => setSp(k === 'programa' ? {} : { tab: k }, { replace: true })} className={`flex-1 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition ${tab === k ? 'bg-marca text-[#120D04]' : 'text-stone-500 hover:text-tinta'}`}>{txt}</button>)}
+        {TABS.map(([k, txt]) => <button key={k} onClick={() => { if (k !== tab) setSp(k === 'programa' ? {} : { tab: k }) }} className={`flex-1 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition ${tab === k ? 'bg-marca text-[#120D04]' : 'text-stone-500 hover:text-tinta'}`}>{txt}</button>)}
       </nav>
 
       {tab !== 'planes' && <div className="relative mb-4"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input className="campo pl-10" placeholder="Buscar código, equipo, No. económico…" value={q} onChange={e => setQ(e.target.value)} /></div>}
