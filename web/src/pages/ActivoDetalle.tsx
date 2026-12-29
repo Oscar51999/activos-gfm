@@ -90,6 +90,7 @@ export default function ActivoDetalle() {
   }
   useEffect(cargarExtras, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [subiendo, setSubiendo] = useState(false)
+  const [arrastrando, setArrastrando] = useState(false)
 
   async function cargar() {
     supabase.from('movimiento_activos').select('movimiento_id,estado_fisico,fotos, movimientos(folio,tipo,fecha,recibe_nombre,entrega_nombre,cancelado, ubicacion:a_ubicacion_id(nombre))')
@@ -114,13 +115,16 @@ export default function ActivoDetalle() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { cargar() }, [id, esAdmin])
 
-  async function agregarFotos(files: FileList | null) {
-    if (!files?.length || !a) return
+  async function agregarFotos(files: FileList | File[] | null) {
+    const lista = Array.from(files ?? []).filter(f => f.type.startsWith('image/'))
+    if (!lista.length || !a) return
     setSubiendo(true)
     try {
-      for (const f of Array.from(files)) {
+      let principal = a.foto_principal
+      for (const f of lista) {
         const p = await subirFoto(a.empresa_id, a.id, f)
-        if (!a.foto_principal && puedeEditar) await supabase.from('activos').update({ foto_principal: p }).eq('id', a.id)
+        // La primera foto que se sube queda como principal si el activo no tenía
+        if (!principal && puedeEditar) { await supabase.from('activos').update({ foto_principal: p }).eq('id', a.id); principal = p }
       }
       await cargar()
     } catch (e) { setError(mensajeError(e)) } finally { setSubiendo(false) }
@@ -273,9 +277,13 @@ export default function ActivoDetalle() {
           <div id="documentos-activo" className="scroll-mt-24"><DocumentosPanel empresaId={(a as unknown as { empresa_id: string }).empresa_id} activoId={a.id} esVehiculo={a.es_vehiculo} onCambio={setDocsAct} /></div>
           {tipoEquipo(a.categoria, a.es_vehiculo) === 'vehiculo' && <MultasActivo activo={{ ...(a as unknown as ActivoMini), empresa_id: (a as unknown as { empresa_id: string }).empresa_id }} />}
 
-          <section className="tarjeta p-5">
+          <section className={`tarjeta relative p-5 ${arrastrando ? 'ring-2 ring-marca' : ''}`}
+            onDragOver={e => { if (!subiendo && (puedeEditar || (a.es_vehiculo && a.estatus !== 'baja')) && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setArrastrando(true) } }}
+            onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setArrastrando(false) }}
+            onDrop={e => { e.preventDefault(); setArrastrando(false); agregarFotos(e.dataTransfer.files) }}>
+            {arrastrando && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-[inherit] bg-marca/15 text-sm font-semibold text-marca backdrop-blur-[1px]"><span className="flex items-center gap-2 rounded-xl bg-panel px-4 py-2 shadow"><Images size={18} />Suelta las fotos aquí</span></div>}
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-semibold">Fotos{fotos.length > 0 && <span className="ml-1.5 text-sm font-normal text-stone-500">({fotos.length})</span>}</h2>
+              <h2 className="font-semibold">Fotos{fotos.length > 0 && <span className="ml-1.5 text-sm font-normal text-stone-500">({fotos.length})</span>}<span className="ml-2 hidden text-xs font-normal text-stone-400 sm:inline">· también puedes arrastrarlas aquí</span></h2>
               {(puedeEditar || (a.es_vehiculo && a.estatus !== 'baja')) && (
                 <span className="flex gap-2">
                   <label className="btn-sec cursor-pointer py-1.5 text-xs">
@@ -289,7 +297,7 @@ export default function ActivoDetalle() {
                 </span>
               )}
             </div>
-            {fotos.length === 0 ? <p className="text-sm text-stone-500">Sin fotos todavía.</p> : (
+            {fotos.length === 0 ? <p className="rounded-xl border border-dashed border-stone-300 p-6 text-center text-sm text-stone-500">Sin fotos todavía. {(puedeEditar || (a.es_vehiculo && a.estatus !== 'baja')) && 'Arrastra aquí varias fotos desde tu carpeta o usa "Subir varias".'}</p> : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {fotos.map(f => (
                   <div key={f.id} className="group relative aspect-square overflow-hidden rounded-lg bg-stone-100">
