@@ -11,6 +11,7 @@ import { Cargando, Vacio, Modal, Campo, Aviso, EstatusBadge, Regreso } from '../
 import FotoActivo from '../components/FotoActivo'
 import { fechaCorta } from '../components/Prestamo'
 import ServicioVehiculos from '../components/ServicioVehiculos'
+import { CalendarioServicios } from '../components/CalendarioServicios'
 import { PlanAnual, LlantasFlota, Indicadores, useRitmos, fechaEstimada, Criticidad, LECTURA_VIEJA } from '../components/MantenimientoExtra'
 
 type Prog = { plan_id: string; plan: string; disparo: Disparo; intervalo: number; avisar_antes: number; tareas: string[]; activo_id: string; codigo: string; descripcion: string; empresa_id: string; empresa: string
@@ -54,6 +55,7 @@ export default function Mantenimiento() {
   const [plan, setPlan] = useState<Plan | 'nuevo' | null>(null)
   const [q, setQ] = useState('')
   const ritmos = useRitmos()
+  const listoNueva = useRef<(() => void) | null>(null)
   const [crit, setCrit] = useState<Map<string, string>>(new Map())
   useEffect(() => { supabase.from('activos').select('id,criticidad').not('criticidad', 'is', null).limit(10000).then(({ data }) => setCrit(new Map(((data as { id: string; criticidad: string }[]) ?? []).map(x => [x.id, x.criticidad])))) }, [])
 
@@ -68,7 +70,7 @@ export default function Mantenimiento() {
   const t = q.trim().toLowerCase()
   const venc = prog.filter(p => p.estado === 'vencido'), prox = prog.filter(p => p.estado === 'proximo')
   const abiertas = ots.filter(o => ['abierta', 'en_proceso', 'espera_refaccion'].includes(o.estatus))
-  const TABS = [['programa', `Programa · ${venc.length + prox.length}`], ['anual', 'Plan anual'], ['vehiculos', 'Servicio de vehículos'], ['ordenes', `Órdenes · ${abiertas.length}`], ['llantas', 'Llantas'], ['indicadores', 'Indicadores'], ['planes', `Planes · ${planes.length}`]] as const
+  const TABS = [['programa', `Programa · ${venc.length + prox.length}`], ['calendario', 'Calendario'], ['anual', 'Plan anual'], ['vehiculos', 'Servicio de vehículos'], ['ordenes', `Órdenes · ${abiertas.length}`], ['llantas', 'Llantas'], ['indicadores', 'Indicadores'], ['planes', `Planes · ${planes.length}`]] as const
 
   return (
     <div>
@@ -120,6 +122,7 @@ export default function Mantenimiento() {
         )}
 
         {tab === 'vehiculos' && <ServicioVehiculos q={q} />}
+        {tab === 'calendario' && <CalendarioServicios prog={prog} ritmos={ritmos} abrirNueva={(ini, listo) => { listoNueva.current = listo; setNueva(ini as Partial<OT>) }} />}
         {tab === 'anual' && <PlanAnual prog={prog} ritmos={ritmos} q={q} />}
         {tab === 'llantas' && <LlantasFlota q={q} ritmos={ritmos} />}
         {tab === 'indicadores' && <Indicadores />}
@@ -175,17 +178,17 @@ export default function Mantenimiento() {
         )}
       </div>
 
-      {nueva && <NuevaOT inicial={nueva} onCerrar={() => { setNueva(null); if (sp.get('nuevo')) setSp({}, { replace: true }) }} />}
+      {nueva && <NuevaOT inicial={nueva} onCerrar={() => { setNueva(null); listoNueva.current = null; if (sp.get('nuevo')) setSp({}, { replace: true }) }} onCreada={listoNueva.current ? () => { const l = listoNueva.current; listoNueva.current = null; setNueva(null); cargar(); l?.() } : undefined} />}
       {plan && <PlanModal plan={plan === 'nuevo' ? null : plan} onCerrar={() => setPlan(null)} onGuardado={() => { setPlan(null); cargar() }} />}
     </div>
   )
 }
 
-function NuevaOT({ inicial, onCerrar }: { inicial: Partial<OT>; onCerrar: () => void }) {
+export function NuevaOT({ inicial, onCerrar, onCreada }: { inicial: Partial<OT>; onCerrar: () => void; onCreada?: (id: string) => void }) {
   const nav = useNavigate()
   const [acts, setActs] = useState<{ id: string; codigo: string; numero_economico?: string | null; descripcion: string; marca: string | null; modelo: string | null; empresa_id: string; estatus: Estatus }[]>([])
   const [talleres, setTalleres] = useState<{ id: string; nombre: string }[]>([])
-  const [f, setF] = useState({ activo_id: inicial.activo_id ?? '', tipo: inicial.tipo ?? 'correctivo', titulo: inicial.titulo ?? '', descripcion: '', prioridad: 'media', proveedor_id: '', responsable: '', fecha_programada: new Date().toISOString().slice(0, 10), tecnico_id: '', hh_estimadas: '', fecha_compromiso: '' })
+  const [f, setF] = useState({ activo_id: inicial.activo_id ?? '', tipo: inicial.tipo ?? 'correctivo', titulo: inicial.titulo ?? '', descripcion: '', prioridad: 'media', proveedor_id: '', responsable: '', fecha_programada: inicial.fecha_programada ?? new Date().toISOString().slice(0, 10), tecnico_id: '', hh_estimadas: '', fecha_compromiso: '' })
   const [tecs, setTecs] = useState<Tec[]>([])
   const [crit, setCrit] = useState<string | null>(null)
   const tocoPrioridad = useRef(false)
@@ -222,7 +225,7 @@ function NuevaOT({ inicial, onCerrar }: { inicial: Partial<OT>; onCerrar: () => 
       tecnico_id: f.tecnico_id || null, hh_estimadas: f.hh_estimadas ? Number(f.hh_estimadas) : null, fecha_compromiso: f.fecha_compromiso || null }).select('id').single()
     if (error) { setError(mensajeError(error)); return }
     if (inicial.reporte_id) await supabase.from('reportes').update({ estatus: 'en_proceso' }).eq('id', inicial.reporte_id)
-    nav(`/mantenimiento/ot/${(data as { id: string }).id}`)
+    if (onCreada) onCreada((data as { id: string }).id); else nav(`/mantenimiento/ot/${(data as { id: string }).id}`)
   }
   return (
     <Modal abierto onCerrar={onCerrar} titulo={inicial.tipo === 'preventivo' ? 'Programar servicio preventivo' : 'Nueva orden de trabajo'} ancho="max-w-3xl">

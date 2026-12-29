@@ -35,7 +35,7 @@ export function Criticidad({ c }: { c?: string | null }) {
 
 /* ---------------------------------------------------------------- Plan anual */
 
-type ProgMin = { plan_id: string; plan: string; disparo: 'dias' | 'km' | 'horas'; intervalo: number; activo_id: string; codigo: string; descripcion: string; marca: string | null; modelo: string | null; numero_economico: string | null; empresa_id: string; empresa: string; fecha_ultimo: string | null; proxima_fecha: string | null; restante: number }
+export type ProgMin = { plan_id: string; plan: string; disparo: 'dias' | 'km' | 'horas'; intervalo: number; activo_id: string; codigo: string; descripcion: string; marca: string | null; modelo: string | null; numero_economico: string | null; empresa_id: string; empresa: string; fecha_ultimo: string | null; proxima_fecha: string | null; restante: number }
 type OTMin = { id: string; folio: string; activo_id: string; plan_id: string | null; tipo: 'preventivo' | 'correctivo'; estatus: string; fecha_fin: string | null; fecha_programada: string | null; created_at: string; empresa_id: string; costo: number | null; hh_reales: number | null; hh_estimadas: number | null; tecnico_id: string | null; calificacion: number | null; fecha_compromiso: string | null; responsable: string | null }
 const SEL_OTMIN = 'id,folio,activo_id,plan_id,tipo,estatus,fecha_fin,fecha_programada,created_at,empresa_id,costo,hh_reales,hh_estimadas,tecnico_id,calificacion,fecha_compromiso,responsable'
 
@@ -51,7 +51,7 @@ function useOTsAnio(anio: number) {
 const mesDe = (f: string | null | undefined, anio: number) => f && f.slice(0, 4) === String(anio) ? Number(f.slice(5, 7)) - 1 : -1
 
 /** Meses del año en que toca cada plan: por fecha se proyecta con el intervalo; por km/horas con el ritmo de uso. */
-function proyectar(p: ProgMin, r: Ritmo | undefined, anio: number): number[] {
+export function proyectar(p: ProgMin, r: Ritmo | undefined, anio: number): number[] {
   let ancla: string | null = null, paso = 0
   if (p.disparo === 'dias') { ancla = p.proxima_fecha; paso = p.intervalo }
   else if (r?.ritmo_dia) { ancla = fechaEstimada(p.restante, r); paso = p.intervalo / r.ritmo_dia }

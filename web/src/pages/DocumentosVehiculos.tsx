@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Search, Check, X, AlertTriangle, FileSignature, UploadCloud, FileSpreadsheet, Car, Paperclip, Upload, ClipboardList, BarChart3 } from 'lucide-react'
+import { Search, Check, X, AlertTriangle, FileSignature, UploadCloud, FileSpreadsheet, Car, Paperclip, Upload, ClipboardList, BarChart3, CalendarDays } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Encabezado, Cargando, Vacio, Aviso, Modal } from '../components/ui'
@@ -69,6 +69,7 @@ export default function DocumentosVehiculos() {
         {([['expediente', 'Expediente', ClipboardList], ['costos', 'Costos y reportes', BarChart3]] as const).map(([k, t, I]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium ${tab === k ? 'bg-marca text-[#120D04]' : 'text-stone-500 hover:text-tinta'}`}><I size={15} />{t}</button>
         ))}
+        <Link to="/mantenimiento?tab=calendario" className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-stone-500 hover:text-tinta"><CalendarDays size={15} />Calendario</Link>
       </div>
       {!l ? <Cargando /> : l.length === 0 ? <div className="tarjeta"><Vacio titulo="Sin vehículos" texto="No hay vehículos activos en tus empresas." /></div>
         : tab === 'expediente' ? <Expediente l={l} onAbrir={setAbierto} /> : <Costos l={l} onAbrir={setAbierto} />}
