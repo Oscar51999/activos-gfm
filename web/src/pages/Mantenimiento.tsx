@@ -234,13 +234,15 @@ function NuevaOT({ inicial, onCerrar }: { inicial: Partial<OT>; onCerrar: () => 
 
 function PlanModal({ plan, onCerrar, onGuardado }: { plan: Plan | null; onCerrar: () => void; onGuardado: () => void }) {
   const [modelos, setModelos] = useState<{ id: string; nombre: string; marcas: { nombre: string } | null }[]>([])
-  const [acts, setActs] = useState<{ id: string; codigo: string; descripcion: string }[]>([])
-  const [f, setF] = useState({ nombre: plan?.nombre ?? '', aplica: plan?.activo_id ? 'activo' : 'modelo', modelo_id: plan?.modelo_id ?? '', activo_id: plan?.activo_id ?? '', disparo: plan?.disparo ?? 'km' as Disparo, intervalo: String(plan?.intervalo ?? 10000), avisar_antes: String(plan?.avisar_antes ?? 1000) })
+  const [acts, setActs] = useState<{ id: string; codigo: string; descripcion: string; numero_economico: string | null; placa: string | null; modelo_id: string | null; categoria_id: string }[]>([])
+  const [cats, setCats] = useState<{ id: string; nombre: string; padre_id: string | null; es_vehiculo: boolean | null }[]>([])
+  const [f, setF] = useState({ nombre: plan?.nombre ?? '', aplica: plan ? (plan.activo_id ? 'activo' : 'modelo') : 'activo', modelo_id: plan?.modelo_id ?? '', activo_id: plan?.activo_id ?? '', disparo: plan?.disparo ?? 'km' as Disparo, intervalo: String(plan?.intervalo ?? 10000), avisar_antes: String(plan?.avisar_antes ?? 1000) })
   const [tareas, setTareas] = useState((plan?.tareas ?? []).join('\n'))
   const [error, setError] = useState('')
   useEffect(() => {
     supabase.from('modelos').select('id,nombre,marcas(nombre)').eq('activo', true).order('nombre').then(({ data }) => setModelos((data as never) ?? []))
-    supabase.from('activos').select('id,codigo,descripcion').neq('estatus', 'baja').order('codigo').then(({ data }) => setActs((data as never) ?? []))
+    supabase.from('v_activos').select('id,codigo,descripcion,numero_economico,placa,modelo_id,categoria_id').neq('estatus', 'baja').order('codigo').limit(5000).then(({ data }) => setActs((data as never) ?? []))
+    supabase.from('categorias').select('id,nombre,padre_id,es_vehiculo').then(({ data }) => setCats((data as never) ?? []))
   }, [])
   async function guardar() {
     setError('')
@@ -252,14 +254,27 @@ function PlanModal({ plan, onCerrar, onGuardado }: { plan: Plan | null; onCerrar
   }
   async function quitar() { if (plan && confirm('¿Quitar este plan?')) { await supabase.from('planes_mantenimiento').update({ activo: false }).eq('id', plan.id); onGuardado() } }
   const u = DISPARO[f.disparo]
+  // Por kilómetros solo se ofrecen vehículos; por horas, maquinaria; por días, todo.
+  const esDe = (id: string, prueba: (c: { nombre: string; es_vehiculo: boolean | null }) => boolean) => {
+    let c = cats.find(x => x.id === id)
+    for (let i = 0; c && i < 5; i++) { if (prueba(c)) return true; c = cats.find(x => x.id === c!.padre_id) }
+    return false
+  }
+  const filtro = f.disparo === 'km' ? (id: string) => esDe(id, c => /veh[ií]culo/i.test(c.nombre))
+    : f.disparo === 'horas' ? (id: string) => esDe(id, c => /maquinaria/i.test(c.nombre)) : null
+  const actsVis = filtro && cats.length ? acts.filter(a => filtro(a.categoria_id) || a.id === f.activo_id) : acts
+  const modelosConUnidad = new Set(actsVis.map(a => a.modelo_id).filter(Boolean))
+  const modelosVis = filtro && cats.length ? modelos.filter(m => modelosConUnidad.has(m.id) || m.id === f.modelo_id) : modelos
+  const queSon = f.disparo === 'km' ? 'vehículos' : f.disparo === 'horas' ? 'maquinaria' : ''
   return (
     <Modal abierto onCerrar={onCerrar} titulo={plan ? 'Editar plan' : 'Nuevo plan de mantenimiento'}>
       <div className="space-y-4">
         <Campo label="Nombre *"><input className="campo" value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} placeholder="Ej. Servicio de 10,000 km" /></Campo>
-        <div className="flex gap-2">{(['modelo', 'activo'] as const).map(k => <button key={k} onClick={() => setF({ ...f, aplica: k })} className={`flex-1 rounded-xl border px-3 py-2 text-sm ${f.aplica === k ? 'border-marca bg-marca/10 text-marca' : 'border-stone-300 text-stone-600'}`}>{k === 'modelo' ? 'Todas las unidades de un producto' : 'Una unidad en específico'}</button>)}</div>
+        {/* Por kilómetros el plan es de un carro en específico; "todas las unidades" solo queda para planes viejos o por días/horas */}
+        {(f.disparo !== 'km' || f.aplica === 'modelo') && <div className="flex gap-2">{(['activo', 'modelo'] as const).map(k => <button key={k} onClick={() => setF({ ...f, aplica: k })} className={`flex-1 rounded-xl border px-3 py-2 text-sm ${f.aplica === k ? 'border-marca bg-marca/10 text-marca' : 'border-stone-300 text-stone-600'}`}>{k === 'modelo' ? 'Todas las unidades de un producto' : 'Una unidad en específico'}</button>)}</div>}
         {f.aplica === 'modelo'
-          ? <Campo label="Producto"><select className="campo" value={f.modelo_id} onChange={e => setF({ ...f, modelo_id: e.target.value })}><option value="">— Elige —</option>{modelos.map(m => <option key={m.id} value={m.id}>{m.marcas?.nombre} {m.nombre}</option>)}</select></Campo>
-          : <Campo label="Unidad"><select className="campo" value={f.activo_id} onChange={e => setF({ ...f, activo_id: e.target.value })}><option value="">— Elige —</option>{acts.map(a => <option key={a.id} value={a.id}>{a.codigo} · {a.descripcion}</option>)}</select></Campo>}
+          ? <Campo label={queSon ? `Producto (solo ${queSon})` : 'Producto'}><select className="campo" value={f.modelo_id} onChange={e => setF({ ...f, modelo_id: e.target.value })}><option value="">— Elige —</option>{modelosVis.map(m => <option key={m.id} value={m.id}>{m.marcas?.nombre} {m.nombre}</option>)}</select></Campo>
+          : <Campo label={f.disparo === 'km' ? 'Carro (el plan es solo para este carro)' : queSon ? `Unidad (solo ${queSon})` : 'Unidad'}><select className="campo" value={f.activo_id} onChange={e => setF({ ...f, activo_id: e.target.value })}><option value="">— Elige —</option>{actsVis.map(a => <option key={a.id} value={a.id}>{[a.codigo, a.numero_economico && `No. ${a.numero_economico}`, a.placa, a.descripcion].filter(Boolean).join(' · ')}</option>)}</select></Campo>}
         <div className="grid gap-4 sm:grid-cols-3">
           <Campo label="Cada"><select className="campo" value={f.disparo} onChange={e => setF({ ...f, disparo: e.target.value as Disparo })}><option value="km">Kilómetros</option><option value="horas">Horas de motor</option><option value="dias">Días</option></select></Campo>
           <Campo label={`Intervalo (${u})`}><input type="number" min="1" className="campo" value={f.intervalo} onChange={e => setF({ ...f, intervalo: e.target.value })} /></Campo>
