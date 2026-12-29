@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ReactivarActivo } from './Bajas'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
-import { Pencil, Printer, Trash2, Camera, MapPin, User, Building2, UserPlus, Undo2, ArrowLeftRight, Siren, Archive, Car, CalendarClock, ShieldCheck, Nfc, Route, Images, Star, PenLine, FileText, RotateCcw } from 'lucide-react'
+import { Radar, Pencil, Printer, Trash2, Camera, MapPin, User, Building2, UserPlus, Undo2, ArrowLeftRight, Siren, Archive, Car, CalendarClock, ShieldCheck, Nfc, Route, Images, Star, PenLine, FileText, RotateCcw } from 'lucide-react'
 import { LigarNfc, prepararEstacion, soltarEstacion } from '../components/Nfc'
 import ReportarFalla, { TIPOS_REPORTE, type TipoReporte } from '../components/ReportarFalla'
 import { PrestamoBadge } from '../components/Prestamo'
@@ -182,6 +182,7 @@ export default function ActivoDetalle() {
           {puedeEditar && <button className="btn-sec" onClick={() => { const q = (a as unknown as { qr?: string | null }).qr; setEstacion(q && prepararEstacion(urlQR(q)) ? 'lista' : null); setNfc(true) }}><Nfc size={16} />{a.nfc_uid ? 'Sticker NFC' : 'Ligar NFC'}</button>}
           {puedeEditar && a.estatus !== 'asignado' && a.estatus !== 'baja' && <Link className="btn-sec" to={`/traspasos?activo=${a.id}`}><Building2 size={16} />Otra empresa</Link>}
           {a.reservable && a.estatus !== 'baja' && <Link className="btn-sec" to={`/reservas?activo=${a.id}`}><CalendarClock size={16} />Reservar</Link>}
+          {a.es_vehiculo && <Link className="btn-sec" to={`/activos/${a.id}/reporte`}><Radar size={16} />Reporte visual</Link>}
           {a.es_vehiculo && a.estatus !== 'baja' && <Link className="btn-sec" to={`/checklist-vehicular?activo=${a.id}`}><Car size={16} />Checklist</Link>}
           {a.es_vehiculo && a.estatus !== 'baja' && <Link className="btn-sec" to={`/viajes?activo=${a.id}`}><Route size={16} />Viaje</Link>}
           {puedeResguardar && a.estatus !== 'baja' && <Link className="btn-sec hover:!text-red-700" to={`/bajas?activo=${a.id}`}><Archive size={16} />Dar de baja</Link>}

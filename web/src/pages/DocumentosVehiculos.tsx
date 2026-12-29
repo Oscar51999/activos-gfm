@@ -189,6 +189,7 @@ function FichaExpediente({ v, onCerrar, onCambio }: { v: V; onCerrar: () => void
         <dl className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-xl border border-stone-200 p-4 text-sm sm:grid-cols-4">
           {datos.map(([k, val]) => <div key={k} className="min-w-0"><dt className="text-[11px] uppercase tracking-wider text-stone-500">{k}</dt><dd className="truncate">{val || '—'}</dd></div>)}
         </dl>
+        <Link to={`/activos/${v.activo_id}/reporte`} className="btn-sec w-full justify-center sm:w-auto"><BarChart3 size={16} />Ver reporte visual del vehículo</Link>
         {faltan.length > 0 && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">Le falta: {faltan.map(nombreDoc).join(', ')}.</p>}
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

@@ -11,6 +11,7 @@ import ActivoForm from './pages/ActivoForm'
 import ActivoDetalle from './pages/ActivoDetalle'
 import { AbrirQR } from './pages/AbrirQR'
 const Etiquetas = lazy(() => import('./pages/Etiquetas'))
+const ReporteVehiculo = lazy(() => import('./pages/ReporteVehiculo'))
 const Escanear = lazy(() => import('./pages/Escanear'))
 const EtiquetasNfc = lazy(() => import('./pages/EtiquetasNfc'))
 const Avisos = lazy(() => import('./pages/Avisos'))
@@ -159,6 +160,7 @@ function Rutas() {
         <Route path="activos/nuevo" element={<ActivoForm />} />
         <Route path="activos/:id" element={<ActivoDetalle />} />
         <Route path="activos/:id/editar" element={<ActivoForm />} />
+        <Route path="activos/:id/reporte" element={<Suspense fallback={<Cargando />}><ReporteVehiculo /></Suspense>} />
         <Route path="etiquetas" element={<Suspense fallback={<Cargando />}><Etiquetas /></Suspense>} />
         <Route path="escanear" element={<Suspense fallback={<Cargando />}><Escanear /></Suspense>} />
         <Route path="etiquetas-nfc" element={<Suspense fallback={<Cargando />}><EtiquetasNfc /></Suspense>} />
