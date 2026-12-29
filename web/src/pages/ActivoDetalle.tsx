@@ -22,7 +22,7 @@ import { tipoEquipo } from '../lib/mantenimiento'
 import { supabase, mensajeError, ESTATUS, BUCKET } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { fecha, moneda } from '../lib/hooks'
-import { subirFoto, urlFirmada } from '../lib/fotos'
+import { subirFoto, urlFirmada, esImagen } from '../lib/fotos'
 import { urlQR } from '../lib/qr'
 import { EstatusBadge, Cargando, Aviso, Modal, Regreso } from '../components/ui'
 import type { ActivoFila } from './Activos'
@@ -91,6 +91,8 @@ export default function ActivoDetalle() {
   useEffect(cargarExtras, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [subiendo, setSubiendo] = useState(false)
   const [arrastrando, setArrastrando] = useState(false)
+  const [avance, setAvance] = useState('')
+  const [errorFotos, setErrorFotos] = useState('')
 
   async function cargar() {
     supabase.from('movimiento_activos').select('movimiento_id,estado_fisico,fotos, movimientos(folio,tipo,fecha,recibe_nombre,entrega_nombre,cancelado, ubicacion:a_ubicacion_id(nombre))')
@@ -116,18 +118,23 @@ export default function ActivoDetalle() {
   useEffect(() => { cargar() }, [id, esAdmin])
 
   async function agregarFotos(files: FileList | File[] | null) {
-    const lista = Array.from(files ?? []).filter(f => f.type.startsWith('image/'))
-    if (!lista.length || !a) return
-    setSubiendo(true)
+    const lista = Array.from(files ?? []).filter(esImagen)
+    if (!lista.length || !a) { if (files?.length) setErrorFotos('Lo que elegiste no son fotos (JPG, PNG o HEIC).'); return }
+    setSubiendo(true); setErrorFotos('')
+    const fallas: string[] = []
     try {
       let principal = a.foto_principal
-      for (const f of lista) {
-        const p = await subirFoto(a.empresa_id, a.id, f)
-        // La primera foto que se sube queda como principal si el activo no tenía
-        if (!principal && puedeEditar) { await supabase.from('activos').update({ foto_principal: p }).eq('id', a.id); principal = p }
+      for (const [i, f] of lista.entries()) {
+        setAvance(`${i + 1} de ${lista.length}`)
+        try {
+          const p = await subirFoto(a.empresa_id, a.id, f)
+          // La primera foto que se sube queda como principal si el activo no tenía
+          if (!principal && puedeEditar) { await supabase.from('activos').update({ foto_principal: p }).eq('id', a.id); principal = p }
+        } catch (e) { fallas.push(`${f.name}: ${mensajeError(e)}`) } // una foto con problema no detiene las demás
       }
       await cargar()
-    } catch (e) { setError(mensajeError(e)) } finally { setSubiendo(false) }
+      if (fallas.length) setErrorFotos(`${lista.length - fallas.length} de ${lista.length} fotos se subieron. No se pudieron subir: ${fallas.join(' · ')}`)
+    } finally { setSubiendo(false); setAvance('') }
   }
 
   async function borrarFoto(f: Foto) {
@@ -287,16 +294,18 @@ export default function ActivoDetalle() {
               {(puedeEditar || (a.es_vehiculo && a.estatus !== 'baja')) && (
                 <span className="flex gap-2">
                   <label className="btn-sec cursor-pointer py-1.5 text-xs">
-                    <Camera size={14} />{subiendo ? 'Subiendo…' : 'Tomar foto'}
-                    <input type="file" accept="image/*" capture="environment" className="hidden" disabled={subiendo} onChange={e => { agregarFotos(e.target.files); e.target.value = '' }} />
+                    <Camera size={14} />{subiendo ? `Subiendo${avance ? ' ' + avance : '…'}` : 'Tomar foto'}
+                    <input type="file" accept="image/*,.heic,.heif" capture="environment" className="hidden" disabled={subiendo} onChange={e => { agregarFotos(e.target.files); e.target.value = '' }} />
                   </label>
                   <label className="btn-sec cursor-pointer py-1.5 text-xs">
                     <Images size={14} />Subir varias
-                    <input type="file" accept="image/*" multiple className="hidden" disabled={subiendo} onChange={e => { agregarFotos(e.target.files); e.target.value = '' }} />
+                    <input type="file" accept="image/*,.heic,.heif" multiple className="hidden" disabled={subiendo} onChange={e => { agregarFotos(e.target.files); e.target.value = '' }} />
                   </label>
                 </span>
               )}
             </div>
+            {errorFotos && <div className="mb-3"><Aviso>{errorFotos}</Aviso></div>}
+            {subiendo && avance && <p className="mb-3 text-xs text-stone-500">Subiendo foto {avance}…</p>}
             {fotos.length === 0 ? <p className="rounded-xl border border-dashed border-stone-300 p-6 text-center text-sm text-stone-500">Sin fotos todavía. {(puedeEditar || (a.es_vehiculo && a.estatus !== 'baja')) && 'Arrastra aquí varias fotos desde tu carpeta o usa "Subir varias".'}</p> : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {fotos.map(f => (
