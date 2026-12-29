@@ -55,12 +55,14 @@ export const SUBTIPOS: Record<string, string[]> = {
 }
 /** Expediente básico de un inmueble: lo mínimo que debe tener. */
 /** Expediente mínimo de un vehículo (mismo orden que privado.ajustes 'docs_vehiculo'). */
-export const BASICOS_VEHICULO = ['factura', 'poliza_seguro', 'tarjeta_circulacion', 'revista_vehicular', 'tenencia']
+export const BASICOS_VEHICULO = ['factura', 'poliza_seguro', 'tarjeta_circulacion', 'revista_vehicular']
+/** Documentos de vehículo que se pueden registrar pero no son obligatorios. */
+export const OPCIONALES_VEHICULO = ['tenencia', 'alta_placas', 'verificacion']
 export const BASICOS_INMUEBLE = ['escritura', 'registro_publico', 'predial', 'uso_suelo', 'pc_dictamen', 'poliza_seguro']
 
 export type Documento = { id: string; empresa_id: string; activo_id: string | null; empleado_id: string | null; inmueble_id?: string | null; subtipo?: string | null; tipo: TipoDoc; numero: string | null; emisor: string | null
   fecha_emision: string | null; fecha_vencimiento: string | null; avisar_dias: number; archivo_path: string | null; archivo_nombre: string | null; notas: string | null
-  vigente: boolean; renovado_de: string | null; created_at: string }
+  vigente: boolean; renovado_de: string | null; created_at: string; costo?: number | null }
 
 /** Estado de vigencia con color. */
 export function estadoDoc(fecha: string | null, avisar = 30) {
@@ -143,7 +145,7 @@ function FilaDoc({ d, puedeEditar, onRenovar, onEditar }: { d: Documento; puedeE
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-stone-100 text-marca"><T.icono size={17} /></span>
       <button type="button" className="min-w-0 flex-1 text-left" onClick={onEditar} disabled={!onEditar}>
         <p className="truncate text-sm font-medium">{T.texto}{d.subtipo ? <span className="text-stone-500"> · {d.subtipo}</span> : null}{d.numero ? <span className="font-mono text-xs text-stone-500"> · {d.numero}</span> : null}</p>
-        <p className="truncate text-xs text-stone-500">{[d.emisor, d.fecha_emision && `desde ${fechaCorta(d.fecha_emision)}`].filter(Boolean).join(' · ') || 'Sin datos de emisión'}</p>
+        <p className="truncate text-xs text-stone-500">{[d.emisor, d.fecha_emision && `desde ${fechaCorta(d.fecha_emision)}`, d.costo != null && Number(d.costo).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })].filter(Boolean).join(' · ') || 'Sin datos de emisión'}</p>
       </button>
       {d.vigente ? <VigenciaBadge fecha={d.fecha_vencimiento} avisar={d.avisar_dias} /> : <span className="text-[11px] text-stone-500">{d.fecha_vencimiento ? `venció ${fechaCorta(d.fecha_vencimiento)}` : 'reemplazado'}</span>}
       <div className="flex gap-1">
@@ -166,7 +168,7 @@ export function DocumentoModal({ abierto, onCerrar, onGuardado, empresaId, activ
     if (empleadoId) return p === 'empleado'
     return p.startsWith('activo') || (p === 'vehiculo' && !!esVehiculo)
   })
-  const vacio = { tipo: (tipoInicial ?? tipos[0]) as TipoDoc, numero: '', emisor: '', fecha_emision: '', fecha_vencimiento: '', avisar_dias: 30, notas: '', subtipo: '' }
+  const vacio = { tipo: (tipoInicial ?? tipos[0]) as TipoDoc, numero: '', emisor: '', fecha_emision: '', fecha_vencimiento: '', avisar_dias: 30, notas: '', subtipo: '', costo: '' }
   const [f, setF] = useState(vacio)
   const [archivo, setArchivo] = useState<File | null>(null)
   const [error, setError] = useState('')
@@ -183,9 +185,9 @@ export function DocumentoModal({ abierto, onCerrar, onGuardado, empresaId, activ
         const dur = new Date(doc.fecha_vencimiento).getTime() - new Date(doc.fecha_emision).getTime()
         nueva = new Date(new Date(doc.fecha_vencimiento).getTime() + dur).toISOString().slice(0, 10)
       }
-      setF({ tipo: doc.tipo, numero: '', emisor: doc.emisor ?? '', fecha_emision: doc.fecha_vencimiento ?? '', fecha_vencimiento: nueva, avisar_dias: doc.avisar_dias, notas: '', subtipo: doc.subtipo ?? '' })
+      setF({ tipo: doc.tipo, numero: '', emisor: doc.emisor ?? '', fecha_emision: doc.fecha_vencimiento ?? '', fecha_vencimiento: nueva, avisar_dias: doc.avisar_dias, notas: '', subtipo: doc.subtipo ?? '', costo: '' })
     } else if (doc) {
-      setF({ tipo: doc.tipo, numero: doc.numero ?? '', emisor: doc.emisor ?? '', fecha_emision: doc.fecha_emision ?? '', fecha_vencimiento: doc.fecha_vencimiento ?? '', avisar_dias: doc.avisar_dias, notas: doc.notas ?? '', subtipo: doc.subtipo ?? '' })
+      setF({ tipo: doc.tipo, numero: doc.numero ?? '', emisor: doc.emisor ?? '', fecha_emision: doc.fecha_emision ?? '', fecha_vencimiento: doc.fecha_vencimiento ?? '', avisar_dias: doc.avisar_dias, notas: doc.notas ?? '', subtipo: doc.subtipo ?? '', costo: doc.costo != null ? String(doc.costo) : '' })
     } else setF(vacio)
   }, [abierto, doc, renovar, tipoInicial]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -206,7 +208,7 @@ export function DocumentoModal({ abierto, onCerrar, onGuardado, empresaId, activ
         archivo_path = path; archivo_nombre = archivo.name
       }
       const datos = { tipo: f.tipo, numero: f.numero.trim() || null, emisor: f.emisor.trim() || null, fecha_emision: f.fecha_emision || null,
-        fecha_vencimiento: T.vence ? f.fecha_vencimiento || null : null, avisar_dias: f.avisar_dias, notas: f.notas.trim() || null, archivo_path, archivo_nombre, subtipo: SUBTIPOS[f.tipo] && f.subtipo ? f.subtipo : null }
+        fecha_vencimiento: T.vence ? f.fecha_vencimiento || null : null, avisar_dias: f.avisar_dias, notas: f.notas.trim() || null, archivo_path, archivo_nombre, subtipo: SUBTIPOS[f.tipo] && f.subtipo ? f.subtipo : null, costo: f.costo === '' ? null : Number(f.costo) }
       if (doc && !renovar) {
         const { error } = await supabase.from('documentos').update(datos).eq('id', doc.id); if (error) throw error
       } else {
@@ -240,7 +242,8 @@ export function DocumentoModal({ abierto, onCerrar, onGuardado, empresaId, activ
         {SUBTIPOS[f.tipo] && (inmuebleId || f.tipo !== 'poliza_seguro') && <Campo label={f.tipo === 'plano' ? 'Tipo de plano' : f.tipo === 'constancias' ? '¿Qué constancia?' : 'Cobertura'} className="sm:col-span-2"><select className="campo" value={f.subtipo} onChange={set('subtipo')}><option value="">—</option>{SUBTIPOS[f.tipo].map(x => <option key={x}>{x}</option>)}</select></Campo>}
         <Campo label={f.tipo === 'poliza_seguro' ? 'No. de póliza' : f.tipo === 'licencia_manejo' ? 'No. de licencia' : f.tipo === 'escritura' ? 'No. de escritura' : f.tipo === 'predial' ? 'Clave catastral / recibo' : 'Número / folio'}><input className="campo" value={f.numero} onChange={set('numero')} /></Campo>
         <Campo label={f.tipo === 'poliza_seguro' ? 'Aseguradora' : f.tipo === 'calibracion' ? 'Laboratorio' : f.tipo === 'licencia_manejo' ? 'Tipo / estado que la expide' : ['escritura', 'contrato_compraventa', 'hipoteca'].includes(f.tipo) ? 'Notaría' : ['predial', 'uso_suelo', 'licencia_construccion', 'licencia_funcionamiento', 'avisos_ayuntamiento', 'terminacion_obra'].includes(f.tipo) ? 'Ayuntamiento / dependencia' : 'Emisor'}><input className="campo" value={f.emisor} onChange={set('emisor')} /></Campo>
-        <Campo label="Fecha de emisión / inicio"><input className="campo" type="date" value={f.fecha_emision} onChange={set('fecha_emision')} /></Campo>
+        <Campo label="Fecha de emisión / pago"><input className="campo" type="date" value={f.fecha_emision} onChange={set('fecha_emision')} /></Campo>
+        <Campo label="Costo pagado (opcional)"><input className="campo cifra" type="number" min="0" step="0.01" value={f.costo} onChange={set('costo')} placeholder="$0.00" /></Campo>
         {T.vence ? <Campo label="Vence el *"><input className="campo" type="date" value={f.fecha_vencimiento} onChange={set('fecha_vencimiento')} /></Campo> : <div className="flex items-end pb-2 text-xs text-stone-500">Este documento no vence.</div>}
         {T.vence && (
           <Campo label="Avisar con anticipación" className="sm:col-span-2">

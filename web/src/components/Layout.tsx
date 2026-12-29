@@ -55,7 +55,7 @@ const grupos: { titulo: string; items: Entrada[] }[] = [
     { to: '/tickets', icono: Headset, texto: 'Mesa de ayuda' },
     { to: '/combustible', icono: Fuel, texto: 'Combustible' },
     { to: '/costo-vehiculos', icono: Receipt, texto: 'Costo por vehículo' },
-    { to: '/documentos-vehiculos', icono: FileSignature, texto: 'Documentos de vehículos' },
+    { to: '/documentos-vehiculos', icono: FileSignature, texto: 'Expediente de vehículos' },
     { to: '/multas', icono: Gavel, texto: 'Multas y siniestros' },
     { to: '/reporte-mensual', icono: BarChart3, texto: 'Reporte mensual' },
     { to: '/viajes', icono: Route, texto: 'Bitácora de viajes' },
