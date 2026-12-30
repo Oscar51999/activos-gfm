@@ -403,13 +403,13 @@ export default function Layout() {
 
   const nav = (mini: boolean) => (
     <nav className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-3 py-2">
-      {todos.map(g => { const abierto = mini || g.fijo || abiertos.has(g.titulo) || enGrupo(g, loc.pathname); const avisos = g.items.reduce((t, i) => t + (i.alerta ? alertas[i.alerta] : 0), 0); return (
+      {todos.map(g => { const abierto = mini || g.fijo || abiertos.has(g.titulo); const avisos = g.items.reduce((t, i) => t + (i.alerta ? alertas[i.alerta] : 0), 0); return (
         <div key={g.titulo}>
-          {mini ? <div className="mx-auto mb-2 h-px w-6 bg-stone-300" /> : g.fijo ? <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-stone-400">{g.titulo}</p>
-            : <button type="button" onClick={() => plegar(g.titulo)} aria-expanded={abierto} className="group/mod mb-1 flex w-full items-center gap-2 rounded-lg px-3 py-1 text-left text-[10px] font-semibold uppercase tracking-[.08em] text-stone-400 hover:bg-stone-100 hover:text-tinta">
+          {mini ? <div className="mx-auto mb-2 h-px w-6 bg-stone-300" /> : g.fijo ? <p className="mb-1.5 px-3 text-[13px] font-bold text-stone-600">{g.titulo}</p>
+            : <button type="button" onClick={() => plegar(g.titulo)} aria-expanded={abierto} className="group/mod mb-1 flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[13px] font-bold text-stone-600 hover:bg-stone-100 hover:text-tinta">
                 <span className="min-w-0 flex-1 truncate">{g.titulo}</span>
                 {!abierto && avisos > 0 && <span className="rounded-full bg-red-500/90 px-1.5 text-[10px] font-bold leading-4 tracking-normal text-[#fff]">{avisos}</span>}
-                <ChevronDown size={13} className={`shrink-0 transition ${abierto ? '' : '-rotate-90'}`} />
+                <ChevronDown size={15} className={`shrink-0 transition ${abierto ? '' : '-rotate-90'}`} />
               </button>}
           {abierto && <div className="space-y-0.5">
             {g.items.map(i => (
