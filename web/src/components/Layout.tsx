@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType, Link } from 'react-router-dom'
 import {
   LayoutDashboard, Boxes, ClipboardSignature, MapPin, Users, Tags, Building2, Truck, UserCog, ScanLine, LogOut,
-  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, FileSignature, Hourglass, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff, ScanFace, ClipboardList, PackageOpen, ArrowLeft, History,
+  X, ChevronDown, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, FileSignature, Hourglass, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff, ScanFace, ClipboardList, PackageOpen, ArrowLeft, History,
   Lock,
 } from 'lucide-react'
 import { hayBiometria, esMovil, ofrecerCara, noOfrecerCara, activarCara } from '../lib/biometria'
@@ -23,69 +23,82 @@ import ErrorBoundary from './ErrorBoundary'
 import { escuchar, pendientes, sincronizar, estaMandando } from '../lib/sinSenal'
 
 type Entrada = { to: string; icono: typeof Boxes; texto: string; fin?: boolean; alerta?: 'prestamos' | 'reportes' | 'vigencias' | 'mantenimiento' | 'solicitudes' | 'almacen' | 'servicios' }
-const grupos: { titulo: string; items: Entrada[] }[] = [
-  { titulo: 'Operación', items: [
+/** Menú por módulos (cada módulo se pliega); Inicio y Administración siempre abiertos. */
+const grupos: { titulo: string; items: Entrada[]; fijo?: boolean }[] = [
+  { titulo: 'Inicio', fijo: true, items: [
     { to: '/', icono: LayoutDashboard, texto: 'Tablero', fin: true },
-    { to: '/equipos', icono: UsersRound, texto: 'Equipos de trabajo' },
     { to: '/mis-equipos', icono: UserRound, texto: 'Mis activos' },
-    { to: '/reservas', icono: CalendarClock, texto: 'Reservas de equipo' },
+    { to: '/solicitudes', icono: Inbox, texto: 'Solicitudes', alerta: 'solicitudes' },
     { to: '/preguntar', icono: Sparkles, texto: 'Pregúntale' },
-    { to: '/empresas', icono: Building2, texto: 'Empresas' },
-    { to: '/bienes', icono: Landmark, texto: 'Bienes Patrimoniales' },
+    { to: '/escanear', icono: ScanLine, texto: 'Escanear QR' },
+  ] },
+  { titulo: 'Activos y resguardos', items: [
     { to: '/activos', icono: Boxes, texto: 'Activos' },
-    { to: '/almacen-activos', icono: PackageOpen, texto: 'Almacén de activos' },
+    { to: '/bienes', icono: Landmark, texto: 'Bienes Patrimoniales' },
     { to: '/catalogo', icono: PackageSearch, texto: 'Catálogo' },
+    { to: '/almacen-activos', icono: PackageOpen, texto: 'Almacén de activos' },
     { to: '/resguardos', icono: ClipboardSignature, texto: 'Resguardos' },
     { to: '/movimientos', icono: History, texto: 'Últimos movimientos' },
-    { to: '/solicitudes', icono: Inbox, texto: 'Solicitudes', alerta: 'solicitudes' },
-    { to: '/almacen', icono: Warehouse, texto: 'Almacén', alerta: 'almacen' },
-    { to: '/mapa', icono: MapaIcono, texto: 'Mapa de obras' },
-    { to: '/bitacoras', icono: BookOpenText, texto: 'Bitácoras' },
-    { to: '/escanear', icono: ScanLine, texto: 'Escanear QR' },
-    { to: '/etiquetas-nfc', icono: Nfc, texto: 'Etiquetas NFC' },
-  ] },
-  { titulo: 'Control', items: [
-    { to: '/vehiculos', icono: Car, texto: 'Vehículos y maquinaria' },
-    { to: '/mantenimiento', icono: Wrench, texto: 'Mantenimiento', alerta: 'mantenimiento' },
-    { to: '/confiabilidad', icono: Activity, texto: 'Confiabilidad' },
-    { to: '/vales', icono: Camion, texto: 'Vales de salida' },
-    { to: '/vigencias', icono: FileClock, texto: 'Vigencias', alerta: 'vigencias' },
     { to: '/prestamos', icono: CalendarClock, texto: 'Préstamos', alerta: 'prestamos' },
-    { to: '/reportes', icono: Siren, texto: 'Reportes de falla', alerta: 'reportes' },
-    { to: '/tickets', icono: Headset, texto: 'Mesa de ayuda' },
-    { to: '/reporte-mensual', icono: BarChart3, texto: 'Reporte mensual' },
-    { to: '/licencias', icono: KeyRound, texto: 'Licencias y cuentas' },
-    { to: '/contratos', icono: FileSignature, texto: 'Contratos y pólizas' },
+    { to: '/reservas', icono: CalendarClock, texto: 'Reservas de equipo' },
+    { to: '/confirmaciones', icono: ShieldCheck, texto: 'Confirmaciones' },
+    { to: '/traspasos', icono: Repeat, texto: 'Traspasos entre empresas' },
+    { to: '/vales', icono: Camion, texto: 'Vales de salida' },
     { to: '/renovacion', icono: Hourglass, texto: 'Renovación de equipo' },
     { to: '/bajas', icono: Archive, texto: 'Bajas de activos' },
+    { to: '/etiquetas-nfc', icono: Nfc, texto: 'Etiquetas NFC' },
+    { to: '/empresas', icono: Building2, texto: 'Empresas' },
+    { to: '/mapa', icono: MapaIcono, texto: 'Mapa de obras' },
+    { to: '/bitacoras', icono: BookOpenText, texto: 'Bitácoras' },
+  ] },
+  { titulo: 'Vehículos y maquinaria', items: [
+    { to: '/vehiculos', icono: Car, texto: 'Vehículos y maquinaria' },
+    { to: '/mantenimiento', icono: Wrench, texto: 'Mantenimiento', alerta: 'mantenimiento' },
+    { to: '/reportes', icono: Siren, texto: 'Reportes de falla', alerta: 'reportes' },
+    { to: '/confiabilidad', icono: Activity, texto: 'Confiabilidad' },
+  ] },
+  { titulo: 'Almacén e inventario', items: [
+    { to: '/almacen', icono: Warehouse, texto: 'Almacén', alerta: 'almacen' },
     { to: '/inventarios', icono: ClipboardCheck, texto: 'Inventario físico' },
     { to: '/conteo-ciclico', icono: RefreshCcw, texto: 'Conteo cíclico' },
     { to: '/posiciones', icono: Grid3x3, texto: 'Posiciones de almacén' },
-    { to: '/confirmaciones', icono: ShieldCheck, texto: 'Confirmaciones' },
-    { to: '/traspasos', icono: Repeat, texto: 'Traspasos entre empresas' },
   ] },
-  { titulo: 'Organización', items: [
-    { to: '/empleados', icono: Users, texto: 'Empleados' },
+  { titulo: 'Vigencias y contratos', items: [
+    { to: '/vigencias', icono: FileClock, texto: 'Vigencias', alerta: 'vigencias' },
+    { to: '/contratos', icono: FileSignature, texto: 'Contratos y pólizas' },
+    { to: '/licencias', icono: KeyRound, texto: 'Licencias y cuentas' },
+    { to: '/reporte-mensual', icono: BarChart3, texto: 'Reporte mensual' },
+  ] },
+  { titulo: 'Inmuebles', items: [
     { to: '/inmuebles', icono: Landmark, texto: 'Inmuebles' },
-    { to: '/boveda', icono: Lock, texto: 'Bóveda' },
     { to: '/fallas-inmuebles', icono: Wrench, texto: 'Fallas en inmuebles' },
     { to: '/servicios', icono: Receipt, texto: 'Servicios por pagar', alerta: 'servicios' },
-    { to: '/ubicaciones', icono: MapPin, texto: 'Ubicaciones' },
+    { to: '/boveda', icono: Lock, texto: 'Bóveda' },
+  ] },
+  { titulo: 'Personal', items: [
+    { to: '/empleados', icono: Users, texto: 'Empleados' },
     { to: '/departamentos', icono: Briefcase, texto: 'Departamentos / Áreas' },
     { to: '/puestos', icono: IdCard, texto: 'Puestos' },
     { to: '/sucursales', icono: Factory, texto: 'Sucursales' },
-  ] },
-  { titulo: 'Catálogos', items: [
+    { to: '/ubicaciones', icono: MapPin, texto: 'Ubicaciones' },
     { to: '/kits', icono: Package, texto: 'Kits por puesto' },
     { to: '/requisitos', icono: IdCard, texto: 'Requisitos para operar' },
-    { to: '/codigos-falla', icono: ListTree, texto: 'Códigos de falla' },
+  ] },
+  { titulo: 'TI y mesa de ayuda', items: [
+    { to: '/tickets', icono: Headset, texto: 'Mesa de ayuda' },
+    { to: '/equipos', icono: UsersRound, texto: 'Equipos de trabajo' },
+  ] },
+  { titulo: 'Catálogos', items: [
     { to: '/categorias', icono: Tags, texto: 'Categorías' },
     { to: '/marcas', icono: Tags, texto: 'Marcas y modelos' },
     { to: '/proveedores', icono: Truck, texto: 'Proveedores' },
+    { to: '/codigos-falla', icono: ListTree, texto: 'Códigos de falla' },
     { to: '/centros-costo', icono: Hash, texto: 'Centros de costo' },
   ] },
 ]
 
+const VEH_EXTRA = ['/checklist-vehicular', '/combustible', '/costo-vehiculos', '/documentos-vehiculos', '/carga-documentos', '/multas', '/viajes', '/huella-carbono']
+const enGrupo = (g: { titulo: string; items: Entrada[] }, path: string) => g.items.some(i => i.to !== '/' && path.startsWith(i.to)) || (g.titulo === 'Vehículos y maquinaria' && VEH_EXTRA.some(r => path.startsWith(r)))
 const leer = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const guardar = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* sin almacenamiento */ } }
 
@@ -319,7 +332,7 @@ export default function Layout() {
     { to: '/indicadores', icono: BarChart3, texto: 'Indicadores' },
     ...(esAdmin ? [{ to: '/usuarios', icono: UserCog, texto: 'Usuarios' }, { to: '/avisos', icono: MailCheck, texto: 'Avisos por correo' }] : []),
     ...(esSuper ? [{ to: '/admin', icono: ShieldAlert, texto: 'Panel de administrador' }] : []),
-  ] }] : [])] as { titulo: string; items: Entrada[] }[]).map(g => ({ ...g, items: g.items.filter(i => puedeVer(i.to) && (i.to !== '/boveda' || puedeBoveda)) })).filter(g => g.items.length),
+  ], fijo: true }] : [])] as { titulo: string; items: Entrada[]; fijo?: boolean }[]).map(g => ({ ...g, items: g.items.filter(i => puedeVer(i.to) && (i.to !== '/boveda' || puedeBoveda)) })).filter(g => g.items.length),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [puedeEditar, esAdmin, esSuper, verCompras, verRH, verReq, modulos, puedeBoveda])
   const destinos = useMemo<Destino[]>(() => [
@@ -379,14 +392,24 @@ export default function Layout() {
   useEffect(() => { setAbierto(false) }, [loc.pathname])
   useEffect(() => { if (actual && actual.to !== '/' && loc.pathname === actual.to) registrarReciente(actual.to, actual.texto, actual.grupo ?? '') }, [loc.pathname, actual])
 
+  const [abiertos, setAbiertos] = useState<Set<string>>(() => new Set((leer('gfm.menu.abiertos') ?? '').split('|').filter(Boolean)))
+  const plegar = (t: string) => setAbiertos(a => { const n = new Set(a); if (n.has(t)) n.delete(t); else n.add(t); guardar('gfm.menu.abiertos', [...n].join('|')); return n })
+  // el módulo de la pantalla actual queda abierto
+  useEffect(() => { const g = todos.find(x => !x.fijo && enGrupo(x, loc.pathname)); if (g && !abiertos.has(g.titulo)) setAbiertos(a => { const n = new Set(a); n.add(g.titulo); guardar('gfm.menu.abiertos', [...n].join('|')); return n }) }, [loc.pathname]) // eslint-disable-line react-hooks/exhaustive-deps
   const alternar = () => setCompacto(c => { guardar('gfm.menu', c ? 'amplio' : 'compacto'); return !c })
 
   const nav = (mini: boolean) => (
-    <nav className="flex-1 space-y-6 overflow-y-auto overflow-x-hidden px-3 py-2">
-      {todos.map(g => (
+    <nav className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-3 py-2">
+      {todos.map(g => { const abierto = mini || g.fijo || abiertos.has(g.titulo) || enGrupo(g, loc.pathname); const avisos = g.items.reduce((t, i) => t + (i.alerta ? alertas[i.alerta] : 0), 0); return (
         <div key={g.titulo}>
-          {mini ? <div className="mx-auto mb-2 h-px w-6 bg-stone-300" /> : <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-stone-400">{g.titulo}</p>}
-          <div className="space-y-0.5">
+          {mini ? <div className="mx-auto mb-2 h-px w-6 bg-stone-300" /> : g.fijo ? <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-stone-400">{g.titulo}</p>
+            : <button type="button" onClick={() => plegar(g.titulo)} aria-expanded={abierto} className="group/mod mb-1 flex w-full items-center gap-2 rounded-lg px-3 py-1 text-left text-[10px] font-semibold uppercase tracking-[.08em] text-stone-400 hover:bg-stone-100 hover:text-tinta">
+                <span className="min-w-0 flex-1 truncate">{g.titulo}</span>
+                {!abierto && avisos > 0 && <span className="rounded-full bg-red-500/90 px-1.5 text-[10px] font-bold leading-4 tracking-normal text-[#fff]">{avisos}</span>}
+                {!abierto && <span className="text-[10px] font-normal tracking-normal text-stone-400">{g.items.length}</span>}
+                <ChevronDown size={13} className={`shrink-0 transition ${abierto ? '' : '-rotate-90'}`} />
+              </button>}
+          {abierto && <div className="space-y-0.5">
             {g.items.map(i => (
               <NavLink key={i.to} to={i.to} end={i.fin} title={mini ? i.texto : undefined}
                 className={({ isActive }) => `group relative flex items-center gap-3 rounded-xl py-2 text-sm transition ${mini ? 'justify-center px-0' : 'px-3'} ${isActive ? 'bg-gradient-to-r from-marca/20 to-marca/0 text-tinta' : 'text-stone-500 hover:bg-stone-100 hover:text-tinta'}`}>
@@ -400,9 +423,8 @@ export default function Layout() {
                 </>}
               </NavLink>
             ))}
-          </div>
-        </div>
-      ))}
+          </div>}
+        </div>) })}
     </nav>
   )
 
