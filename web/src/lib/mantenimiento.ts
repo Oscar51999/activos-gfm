@@ -49,3 +49,17 @@ export function puntosDe(tipo: TipoEquipo, texto?: string | null): string[] {
   if (r && tipo !== 'otro') return r.puntos
   return PUNTOS[tipo]
 }
+
+/* ── Origen, qué se atiende y revisiones de cada orden ── */
+export const ORIGENES: Record<string, string> = { calendario: 'Calendario', kilometraje: 'Kilometraje', horometro: 'Horómetro', garantia: 'Garantía de fábrica', averia: 'Avería', cambio_partes: 'Cambio de partes' }
+export const ORIGEN_POR_TIPO: Record<'preventivo' | 'correctivo', string[]> = { preventivo: ['calendario', 'kilometraje', 'horometro', 'garantia'], correctivo: ['averia', 'cambio_partes', 'garantia'] }
+export const origenDePlan = (disparo?: string | null) => disparo === 'dias' ? 'calendario' : disparo === 'km' ? 'kilometraje' : disparo === 'horas' ? 'horometro' : ''
+export const SISTEMAS = ['Cambio de aceite y filtros', 'Llantas', 'Suspensión', 'Frenos', 'Afinación', 'Transmisión / embrague', 'Batería y sistema eléctrico', 'Enfriamiento / radiador', 'Aire acondicionado', 'Dirección', 'Sistema hidráulico', 'Motor', 'Carrocería', 'Otro']
+export const REVISABLES = ['Llantas', 'Frenos', 'Suspensión', 'Batería', 'Luces', 'Niveles de fluidos', 'Bandas y mangueras', 'Dirección', 'Sistema hidráulico', 'Rotación de llantas']
+export type Revision = { sistema: string; resultado?: 'bien' | 'atencion' | 'cambiar' | null; nota?: string; proxima_fecha?: string | null; proxima_km?: number | null }
+export const RESULTADOS: Record<'bien' | 'atencion' | 'cambiar', { t: string; c: string }> = {
+  bien: { t: 'Bien', c: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+  atencion: { t: 'Requiere atención', c: 'bg-amber-50 text-amber-800 ring-amber-200' },
+  cambiar: { t: 'Cambiar / reparar', c: 'bg-red-50 text-red-700 ring-red-200' },
+}
+export type PiezaComprada = { descripcion: string; cantidad: number; costo_unitario: number | null; proveedor?: string }

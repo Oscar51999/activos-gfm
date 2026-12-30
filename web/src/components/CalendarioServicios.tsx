@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Search, FileSpreadsheet, CalendarDays, CalendarRange, GripVertical, X, Plus, Wrench, CalendarClock, FileWarning, CircleDot, AlertTriangle, Check, ExternalLink } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search, FileSpreadsheet, CalendarDays, CalendarRange, GripVertical, X, Plus, Wrench, CalendarClock, FileWarning, CircleDot, AlertTriangle, Check, ExternalLink, ClipboardCheck } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { libroExcel, descargar } from '../lib/excel'
@@ -28,15 +28,16 @@ const fechaLarga = (f: string) => deIso(f).toLocaleDateString('es-MX', { weekday
 const pesos = (x: number | null | undefined) => x ? x.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }) : ''
 
 type Veh = { id: string; codigo: string; numero_economico: string | null; descripcion: string; marca: string | null; modelo: string | null; empresa_id: string; empresa: string; categoria: string; es_vehiculo: boolean; placa: string | null }
-type OT = { id: string; folio: string; activo_id: string; titulo: string; tipo: 'preventivo' | 'correctivo'; estatus: string; fecha_programada: string | null; fecha_fin: string | null; created_at: string; plan_id: string | null; costo: number | null; prioridad: string }
+type OT = { id: string; folio: string; activo_id: string; titulo: string; tipo: 'preventivo' | 'correctivo'; estatus: string; fecha_programada: string | null; fecha_fin: string | null; fecha_realizado: string | null; created_at: string; plan_id: string | null; costo: number | null; prioridad: string; revisiones: { sistema: string; resultado?: string | null; nota?: string; proxima_fecha?: string | null }[] | null }
 type Doc = { id: string; activo_id: string; tipo: string; numero: string | null; fecha_vencimiento: string; costo: number | null }
-type Clase = 'orden' | 'servicio' | 'documento' | 'llantas'
+type Clase = 'orden' | 'servicio' | 'revision' | 'documento' | 'llantas'
 type Estado = 'hecho' | 'vencido' | 'pronto' | 'pendiente' | 'proyectado'
 type Evento = { k: string; clase: Clase; fecha: string; v: Veh; titulo: string; estado: Estado; monto?: number | null; ot?: OT; prog?: ProgMin & { tareas?: string[] }; doc?: Doc; nota?: string; movible: boolean }
 
 const CLASE: Record<Clase, { t: string; i: typeof Wrench }> = {
   orden: { t: 'Orden de trabajo', i: Wrench },
   servicio: { t: 'Servicio del plan', i: CalendarClock },
+  revision: { t: 'Revisión / rotación', i: ClipboardCheck },
   documento: { t: 'Vence documento', i: FileWarning },
   llantas: { t: 'Revisar llantas', i: CircleDot },
 }
@@ -78,7 +79,7 @@ export function CalendarioServicios({ prog, ritmos, abrirNueva }: { prog: (ProgM
   }, [])
   useEffect(() => {
     Promise.all([
-      supabase.from('ordenes_trabajo').select('id,folio,activo_id,titulo,tipo,estatus,fecha_programada,fecha_fin,created_at,plan_id,costo,prioridad').neq('estatus', 'cancelada').gte('created_at', `${anio - 1}-01-01`).limit(10000),
+      supabase.from('ordenes_trabajo').select('id,folio,activo_id,titulo,tipo,estatus,fecha_programada,fecha_fin,fecha_realizado,created_at,plan_id,costo,prioridad,revisiones').neq('estatus', 'cancelada').gte('created_at', `${anio - 1}-01-01`).limit(10000),
       supabase.from('documentos').select('id,activo_id,tipo,numero,fecha_vencimiento,costo').eq('vigente', true).not('fecha_vencimiento', 'is', null).gte('fecha_vencimiento', `${anio}-01-01`).lte('fecha_vencimiento', `${anio}-12-31`).limit(10000),
       supabase.from('llantas_cambios').select('activo_id,fecha').order('fecha', { ascending: false }).limit(10000),
     ]).then(([o, d, l]) => { setOts((o.data as OT[]) ?? []); setDocs((d.data as Doc[]) ?? []); setLlantas((l.data as { activo_id: string; fecha: string }[]) ?? []) })
@@ -92,7 +93,9 @@ export function CalendarioServicios({ prog, ritmos, abrirNueva }: { prog: (ProgM
     // Órdenes de trabajo: abiertas en su fecha programada, terminadas en su fecha de cierre
     for (const o of ots) {
       const v = porId.get(o.activo_id); if (!v) continue
-      const hecha = o.estatus === 'terminada', f = hecha ? (o.fecha_fin ?? o.fecha_programada) : (o.fecha_programada ?? o.created_at)
+      for (const [i, r] of (o.revisiones ?? []).entries()) if (r.proxima_fecha && enAnio(r.proxima_fecha) && o.estatus === 'terminada')
+        ev.push({ k: `r${o.id}|${i}`, clase: 'revision', fecha: r.proxima_fecha, v, titulo: `${r.sistema}${r.resultado === 'cambiar' ? ' · cambiar' : r.resultado === 'atencion' ? ' · atención' : ''}`, estado: dias(r.proxima_fecha) < 0 ? 'vencido' : dias(r.proxima_fecha) <= 7 ? 'pronto' : 'proyectado', ot: o, movible: false, nota: `de ${o.folio}${r.nota ? ` · ${r.nota}` : ''}` })
+      const hecha = o.estatus === 'terminada', f = hecha ? (o.fecha_realizado ?? o.fecha_fin ?? o.fecha_programada) : (o.fecha_programada ?? o.created_at)
       if (!f || !enAnio(f)) continue
       ev.push({ k: 'o' + o.id, clase: 'orden', fecha: f.slice(0, 10), v, titulo: `${o.folio} · ${o.titulo}`, estado: estadoFecha(f, hecha), monto: o.costo, ot: o, movible: !hecha, nota: o.tipo })
     }
@@ -109,7 +112,7 @@ export function CalendarioServicios({ prog, ritmos, abrirNueva }: { prog: (ProgM
         let f = iso(anio, m, Math.min(dia, finDeMes(anio, m)))
         if (base && base.slice(0, 7) === f.slice(0, 7)) f = base
         if (abierta && base && f === base) continue
-        const hecho = ots.some(o => o.plan_id === p.plan_id && o.activo_id === p.activo_id && o.estatus === 'terminada' && (o.fecha_fin ?? '').slice(0, 7) === f.slice(0, 7))
+        const hecho = ots.some(o => o.plan_id === p.plan_id && o.activo_id === p.activo_id && o.estatus === 'terminada' && (o.fecha_realizado ?? o.fecha_fin ?? '').slice(0, 7) === f.slice(0, 7))
         if (hecho) continue
         ev.push({ k: `p${p.plan_id}|${p.activo_id}|${f}`, clase: 'servicio', fecha: f, v, titulo: p.plan, estado: dias(f) < 0 ? 'vencido' : dias(f) <= 7 ? 'pronto' : 'proyectado', prog: p, movible: true,
           nota: p.disparo === 'dias' ? `cada ${p.intervalo} días` : `cada ${p.intervalo.toLocaleString('es-MX')} ${p.disparo}${r?.ritmo_dia ? '' : ' (sin ritmo, fecha aproximada)'}` })
@@ -330,6 +333,7 @@ function Opciones({ e, puede, onCerrar, onMover }: { e: Evento; puede: boolean; 
           </div>
         )}
         {e.clase === 'documento' && <Aviso tipo="info">Para renovarlo, sube el documento nuevo en el expediente del vehículo; el calendario toma la nueva fecha de vencimiento.</Aviso>}
+        {e.clase === 'revision' && puede && <Aviso tipo="info">Se pidió en la orden {e.ot?.folio}. Programa la orden de trabajo con el botón “Nueva orden” o desde el + del día.</Aviso>}
         {e.clase === 'llantas' && <Aviso tipo="info">Cuando se cambien, regístralo en la ficha del vehículo (sección Llantas) o en Mantenimiento → Llantas.</Aviso>}
         <div className="flex flex-wrap justify-end gap-2">
           {e.ot && <Link className="btn-sec" to={`/mantenimiento/ot/${e.ot.id}`}><ExternalLink size={15} />Abrir orden</Link>}

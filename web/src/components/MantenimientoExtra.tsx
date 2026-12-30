@@ -36,8 +36,8 @@ export function Criticidad({ c }: { c?: string | null }) {
 /* ---------------------------------------------------------------- Plan anual */
 
 export type ProgMin = { plan_id: string; plan: string; disparo: 'dias' | 'km' | 'horas'; intervalo: number; activo_id: string; codigo: string; descripcion: string; marca: string | null; modelo: string | null; numero_economico: string | null; empresa_id: string; empresa: string; fecha_ultimo: string | null; proxima_fecha: string | null; restante: number }
-type OTMin = { id: string; folio: string; activo_id: string; plan_id: string | null; tipo: 'preventivo' | 'correctivo'; estatus: string; fecha_fin: string | null; fecha_programada: string | null; created_at: string; empresa_id: string; costo: number | null; hh_reales: number | null; hh_estimadas: number | null; tecnico_id: string | null; calificacion: number | null; fecha_compromiso: string | null; responsable: string | null }
-const SEL_OTMIN = 'id,folio,activo_id,plan_id,tipo,estatus,fecha_fin,fecha_programada,created_at,empresa_id,costo,hh_reales,hh_estimadas,tecnico_id,calificacion,fecha_compromiso,responsable'
+type OTMin = { id: string; folio: string; activo_id: string; plan_id: string | null; tipo: 'preventivo' | 'correctivo'; estatus: string; fecha_fin: string | null; fecha_realizado?: string | null; fecha_programada: string | null; created_at: string; empresa_id: string; costo: number | null; hh_reales: number | null; hh_estimadas: number | null; tecnico_id: string | null; calificacion: number | null; fecha_compromiso: string | null; responsable: string | null }
+const SEL_OTMIN = 'id,folio,activo_id,plan_id,tipo,estatus,fecha_fin,fecha_realizado,fecha_programada,created_at,empresa_id,costo,hh_reales,hh_estimadas,tecnico_id,calificacion,fecha_compromiso,responsable'
 
 function useOTsAnio(anio: number) {
   const [ots, setOts] = useState<OTMin[] | null>(null)
@@ -71,7 +71,7 @@ export function PlanAnual({ prog, ritmos, q }: { prog: ProgMin[]; ritmos: Map<st
   const filas = useMemo(() => prog.map(p => {
     const r = ritmos.get(p.activo_id + '|' + p.disparo)
     const prog12 = new Set(proyectar(p, r, anio))
-    const hechos = new Set((ots ?? []).filter(o => o.estatus === 'terminada' && o.activo_id === p.activo_id && o.plan_id === p.plan_id).map(o => mesDe(o.fecha_fin, anio)).filter(m => m >= 0))
+    const hechos = new Set((ots ?? []).filter(o => o.estatus === 'terminada' && o.activo_id === p.activo_id && o.plan_id === p.plan_id).map(o => mesDe(o.fecha_realizado ?? o.fecha_fin, anio)).filter(m => m >= 0))
     return { p, prog12, hechos, sinRitmo: p.disparo !== 'dias' && !r?.ritmo_dia }
   }), [prog, ritmos, ots, anio])
   if (!ots) return <Cargando />
@@ -80,8 +80,8 @@ export function PlanAnual({ prog, ritmos, q }: { prog: ProgMin[]; ritmos: Map<st
   const porMes = MESES.map((_, m) => {
     const programados = filas.filter(f => f.prog12.has(m)).length
     const cumplidos = filas.filter(f => f.prog12.has(m) && (f.hechos.has(m) || f.hechos.has(m - 1) || f.hechos.has(m + 1))).length
-    const prev = ots.filter(o => o.tipo === 'preventivo' && o.estatus === 'terminada' && mesDe(o.fecha_fin, anio) === m).length
-    const corr = ots.filter(o => o.tipo === 'correctivo' && o.estatus === 'terminada' && mesDe(o.fecha_fin, anio) === m).length
+    const prev = ots.filter(o => o.tipo === 'preventivo' && o.estatus === 'terminada' && mesDe(o.fecha_realizado ?? o.fecha_fin, anio) === m).length
+    const corr = ots.filter(o => o.tipo === 'correctivo' && o.estatus === 'terminada' && mesDe(o.fecha_realizado ?? o.fecha_fin, anio) === m).length
     return { programados, cumplidos, prev, corr }
   })
   const hastaHoy = porMes.filter((_, m) => m < mesHoy)
@@ -290,8 +290,8 @@ export function Indicadores() {
   }, [ots])
   if (!ots) return <Cargando />
   const deEmp = <T extends { empresa_id: string }>(x: T) => !empresa || x.empresa_id === empresa
-  const term = ots.filter(o => o.estatus === 'terminada' && mesDe(o.fecha_fin, anio) >= 0 && deEmp(o))
-  const real = MESES.map((_, m) => term.filter(o => mesDe(o.fecha_fin, anio) === m).reduce((s, o) => s + (o.costo ?? 0), 0) + llantas.filter(l => deEmp(l) && mesDe(l.fecha, anio) === m).reduce((s, l) => s + (l.costo ?? 0), 0))
+  const term = ots.filter(o => o.estatus === 'terminada' && mesDe(o.fecha_realizado ?? o.fecha_fin, anio) >= 0 && deEmp(o))
+  const real = MESES.map((_, m) => term.filter(o => mesDe(o.fecha_realizado ?? o.fecha_fin, anio) === m).reduce((s, o) => s + (o.costo ?? 0), 0) + llantas.filter(l => deEmp(l) && mesDe(l.fecha, anio) === m).reduce((s, l) => s + (l.costo ?? 0), 0))
   const presM = MESES.map((_, m) => pres.filter(p => deEmp(p) && p.mes === m + 1).reduce((s, p) => s + Number(p.monto), 0))
   const totReal = real.reduce((a, b) => a + b, 0), totPres = presM.reduce((a, b) => a + b, 0)
   const prev = term.filter(o => o.tipo === 'preventivo').length, corr = term.filter(o => o.tipo === 'correctivo').length
@@ -301,12 +301,12 @@ export function Indicadores() {
   for (const o of term) {
     const k = nombreTec(o.tecnico_id, o.responsable), x = porTec.get(k) ?? { n: 0, hh: 0, hhEst: 0, enTiempo: 0, conCompromiso: 0, cal: [], costo: 0 }
     x.n++; x.hh += o.hh_reales ?? 0; x.hhEst += o.hh_estimadas ?? 0; x.costo += o.costo ?? 0
-    if (o.fecha_compromiso) { x.conCompromiso++; if (o.fecha_fin && o.fecha_fin.slice(0, 10) <= o.fecha_compromiso) x.enTiempo++ }
+    if (o.fecha_compromiso) { x.conCompromiso++; const fr = o.fecha_realizado ?? o.fecha_fin?.slice(0, 10); if (fr && fr <= o.fecha_compromiso) x.enTiempo++ }
     if (o.calificacion) x.cal.push(o.calificacion)
     porTec.set(k, x)
   }
   const datosMes: Dato[] = MESES.map((m, i) => ({ etiqueta: m, valor: real[i], nota: presM[i] ? `Presupuesto ${fmtPesos(presM[i])}` : undefined }))
-  const datosEmp: Dato[] = emps.map(e => ({ etiqueta: e.nombre_corto || e.nombre, valor: ots.filter(o => o.estatus === 'terminada' && o.empresa_id === e.id && mesDe(o.fecha_fin, anio) >= 0).reduce((s, o) => s + (o.costo ?? 0), 0) }))
+  const datosEmp: Dato[] = emps.map(e => ({ etiqueta: e.nombre_corto || e.nombre, valor: ots.filter(o => o.estatus === 'terminada' && o.empresa_id === e.id && mesDe(o.fecha_realizado ?? o.fecha_fin, anio) >= 0).reduce((s, o) => s + (o.costo ?? 0), 0) }))
   const mesHoy = new Date().getFullYear() === anio ? new Date().getMonth() : 11
   return (
     <div className="space-y-4">
