@@ -28,33 +28,39 @@ const grupos: { titulo: string; items: Entrada[]; fijo?: boolean }[] = [
   { titulo: 'Inicio', fijo: true, items: [
     { to: '/', icono: LayoutDashboard, texto: 'Tablero', fin: true },
     { to: '/mis-equipos', icono: UserRound, texto: 'Mis activos' },
-    { to: '/solicitudes', icono: Inbox, texto: 'Solicitudes', alerta: 'solicitudes' },
     { to: '/preguntar', icono: Sparkles, texto: 'Pregúntale' },
     { to: '/escanear', icono: ScanLine, texto: 'Escanear QR' },
   ] },
-  { titulo: 'Activos y resguardos', items: [
+  // las de compras, RH y requisiciones se agregan aquí según los permisos de cada quien
+  { titulo: 'Formularios y procesos', items: [
+    { to: '/solicitudes', icono: Inbox, texto: 'Solicitudes de equipo', alerta: 'solicitudes' },
+    { to: '/reportes', icono: Siren, texto: 'Reportes de falla', alerta: 'reportes' },
+    { to: '/vales', icono: Camion, texto: 'Vales de salida' },
+    { to: '/tickets', icono: Headset, texto: 'Mesa de ayuda' },
+  ] },
+  { titulo: 'Activos', items: [
     { to: '/activos', icono: Boxes, texto: 'Activos' },
     { to: '/bienes', icono: Landmark, texto: 'Bienes Patrimoniales' },
     { to: '/catalogo', icono: PackageSearch, texto: 'Catálogo' },
     { to: '/almacen-activos', icono: PackageOpen, texto: 'Almacén de activos' },
+    { to: '/etiquetas-nfc', icono: Nfc, texto: 'Etiquetas NFC' },
+    { to: '/empresas', icono: Building2, texto: 'Empresas' },
+    { to: '/mapa', icono: MapaIcono, texto: 'Mapa de obras' },
+    { to: '/bitacoras', icono: BookOpenText, texto: 'Bitácoras' },
+  ] },
+  { titulo: 'Resguardos', items: [
     { to: '/resguardos', icono: ClipboardSignature, texto: 'Resguardos' },
     { to: '/movimientos', icono: History, texto: 'Últimos movimientos' },
     { to: '/prestamos', icono: CalendarClock, texto: 'Préstamos', alerta: 'prestamos' },
     { to: '/reservas', icono: CalendarClock, texto: 'Reservas de equipo' },
     { to: '/confirmaciones', icono: ShieldCheck, texto: 'Confirmaciones' },
     { to: '/traspasos', icono: Repeat, texto: 'Traspasos entre empresas' },
-    { to: '/vales', icono: Camion, texto: 'Vales de salida' },
     { to: '/renovacion', icono: Hourglass, texto: 'Renovación de equipo' },
     { to: '/bajas', icono: Archive, texto: 'Bajas de activos' },
-    { to: '/etiquetas-nfc', icono: Nfc, texto: 'Etiquetas NFC' },
-    { to: '/empresas', icono: Building2, texto: 'Empresas' },
-    { to: '/mapa', icono: MapaIcono, texto: 'Mapa de obras' },
-    { to: '/bitacoras', icono: BookOpenText, texto: 'Bitácoras' },
   ] },
   { titulo: 'Vehículos y maquinaria', items: [
-    { to: '/vehiculos', icono: Car, texto: 'Vehículos y maquinaria' },
+    { to: '/vehiculos', icono: Car, texto: 'Panel de unidades' },
     { to: '/mantenimiento', icono: Wrench, texto: 'Mantenimiento', alerta: 'mantenimiento' },
-    { to: '/reportes', icono: Siren, texto: 'Reportes de falla', alerta: 'reportes' },
     { to: '/confiabilidad', icono: Activity, texto: 'Confiabilidad' },
   ] },
   { titulo: 'Almacén e inventario', items: [
@@ -77,16 +83,13 @@ const grupos: { titulo: string; items: Entrada[]; fijo?: boolean }[] = [
   ] },
   { titulo: 'Personal', items: [
     { to: '/empleados', icono: Users, texto: 'Empleados' },
+    { to: '/equipos', icono: UsersRound, texto: 'Equipos de trabajo' },
     { to: '/departamentos', icono: Briefcase, texto: 'Departamentos / Áreas' },
     { to: '/puestos', icono: IdCard, texto: 'Puestos' },
     { to: '/sucursales', icono: Factory, texto: 'Sucursales' },
     { to: '/ubicaciones', icono: MapPin, texto: 'Ubicaciones' },
     { to: '/kits', icono: Package, texto: 'Kits por puesto' },
     { to: '/requisitos', icono: IdCard, texto: 'Requisitos para operar' },
-  ] },
-  { titulo: 'TI y mesa de ayuda', items: [
-    { to: '/tickets', icono: Headset, texto: 'Mesa de ayuda' },
-    { to: '/equipos', icono: UsersRound, texto: 'Equipos de trabajo' },
   ] },
   { titulo: 'Catálogos', items: [
     { to: '/categorias', icono: Tags, texto: 'Categorías' },
@@ -327,7 +330,7 @@ export default function Layout() {
     ]).then(([p, r, v, m, sv, a]) => setAlertas({ prestamos: p.data?.length ?? 0, reportes: r.data?.length ?? 0, vigencias: v.data?.length ?? 0, mantenimiento: m.data?.length ?? 0, solicitudes: a.pendientes, almacen: a.bajo, servicios: sv.data?.length ?? 0 }))
   }, [loc.pathname])
 
-  const todos = useMemo(() => ([...grupos, ...(verCompras || verRH || verReq ? [{ titulo: 'Administrativo', items: [...(verCompras ? [{ to: '/compras', icono: ShoppingCart, texto: 'Compras y gastos' }] : []), ...(verRH ? [{ to: '/incidencias', icono: CalendarOff, texto: 'Incidencias de RH' }] : []), ...(verReq ? [{ to: '/requisiciones', icono: ClipboardList, texto: 'Requisiciones' }] : [])] as Entrada[] }] : []), ...(puedeEditar ? [{ titulo: 'Administración', items: [
+  const todos = useMemo(() => ([...grupos.map(g => g.titulo !== 'Formularios y procesos' ? g : { ...g, items: [...g.items, ...(verReq ? [{ to: '/requisiciones', icono: ClipboardList, texto: 'Requisiciones' }] : []), ...(verCompras ? [{ to: '/compras', icono: ShoppingCart, texto: 'Órdenes de compra' }] : []), ...(verRH ? [{ to: '/incidencias', icono: CalendarOff, texto: 'Incidencias de RH' }] : [])] as Entrada[] }), ...(puedeEditar ? [{ titulo: 'Administración', items: [
     { to: '/actividades', icono: CalendarCheck, texto: 'Actividades' },
     { to: '/indicadores', icono: BarChart3, texto: 'Indicadores' },
     ...(esAdmin ? [{ to: '/usuarios', icono: UserCog, texto: 'Usuarios' }, { to: '/avisos', icono: MailCheck, texto: 'Avisos por correo' }] : []),
@@ -406,7 +409,6 @@ export default function Layout() {
             : <button type="button" onClick={() => plegar(g.titulo)} aria-expanded={abierto} className="group/mod mb-1 flex w-full items-center gap-2 rounded-lg px-3 py-1 text-left text-[10px] font-semibold uppercase tracking-[.08em] text-stone-400 hover:bg-stone-100 hover:text-tinta">
                 <span className="min-w-0 flex-1 truncate">{g.titulo}</span>
                 {!abierto && avisos > 0 && <span className="rounded-full bg-red-500/90 px-1.5 text-[10px] font-bold leading-4 tracking-normal text-[#fff]">{avisos}</span>}
-                {!abierto && <span className="text-[10px] font-normal tracking-normal text-stone-400">{g.items.length}</span>}
                 <ChevronDown size={13} className={`shrink-0 transition ${abierto ? '' : '-rotate-90'}`} />
               </button>}
           {abierto && <div className="space-y-0.5">
