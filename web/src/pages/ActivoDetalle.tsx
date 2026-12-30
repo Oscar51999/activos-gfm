@@ -19,6 +19,7 @@ import MantenimientoActivo from '../components/MantenimientoActivo'
 import { registrarReciente } from '../lib/recientes'
 import { PiezasCriticas } from '../components/Refacciones'
 import { LlantasActivo } from '../components/MantenimientoExtra'
+import { BateriasActivo } from '../components/Baterias'
 import { tipoEquipo } from '../lib/mantenimiento'
 import { supabase, mensajeError, ESTATUS, BUCKET } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -272,6 +273,7 @@ export default function ActivoDetalle() {
           <MantenimientoActivo activoId={a.id} empresaId={(a as unknown as { empresa_id: string }).empresa_id} modeloId={(a as unknown as { modelo_id: string | null }).modelo_id} categoria={a.categoria} esVehiculo={!!a.es_vehiculo} />
 
           {a.es_vehiculo && <CombustibleActivo activoId={a.id} />}
+          {a.es_vehiculo && <BateriasActivo activoId={a.id} empresaId={(a as unknown as { empresa_id: string }).empresa_id} unidad={tipoEquipo(a.categoria, a.es_vehiculo) === 'maquinaria' ? 'horas' : 'km'} />}
           {a.es_vehiculo && <LlantasActivo activoId={a.id} empresaId={(a as unknown as { empresa_id: string }).empresa_id} />}
 
           <TicketsActivo activoId={a.id} />

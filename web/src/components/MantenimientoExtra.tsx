@@ -14,6 +14,22 @@ const iso = (d: Date) => d.toISOString().slice(0, 10)
 const sumarDias = (f: string | Date, n: number) => iso(new Date(new Date(f).getTime() + n * DIA))
 export const LECTURA_VIEJA = 14
 
+/* ── Importes: lo que se captura es subtotal (sin IVA); IVA y total se calculan con la tasa ── */
+export const TASAS_IVA = [16, 8, 0] as const
+export const conIva = (sub: number | null | undefined, tasa = 16) => { const s = Number(sub ?? 0); const iva = Math.round(s * tasa) / 100; return { sub: s, iva, total: s + iva } }
+const mx = (x: number) => x.toLocaleString('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 2 })
+/** Bloque Subtotal · IVA · Total. */
+export function Desglose({ sub, tasa = 16, onTasa, className = '' }: { sub: number | null | undefined; tasa?: number; onTasa?: (t: number) => void; className?: string }) {
+  const d = conIva(sub, tasa)
+  return (
+    <div className={`space-y-0.5 rounded-xl bg-stone-50 px-3 py-2 text-sm ${className}`}>
+      <p className="flex justify-between"><span className="text-stone-500">Subtotal</span><span className="cifra">{mx(d.sub)}</span></p>
+      <p className="flex items-center justify-between gap-2"><span className="text-stone-500">IVA {onTasa ? <select className="ml-1 rounded border border-stone-200 bg-transparent px-1 text-xs" value={tasa} onChange={e => onTasa(Number(e.target.value))}>{TASAS_IVA.map(t => <option key={t} value={t}>{t}%</option>)}</select> : `${tasa}%`}</span><span className="cifra">{mx(d.iva)}</span></p>
+      <p className="flex justify-between border-t border-stone-200 pt-1 font-semibold"><span>Total</span><span className="cifra">{mx(d.total)}</span></p>
+    </div>
+  )
+}
+
 /** Fecha estimada en que se llega al siguiente servicio por km u horas, según el ritmo de uso de los últimos 90 días. */
 export function fechaEstimada(restante: number, r?: Ritmo | null): string | null {
   if (!r?.ritmo_dia || r.ritmo_dia <= 0) return null
@@ -129,7 +145,7 @@ export function PlanAnual({ prog, ritmos, q }: { prog: ProgMin[]; ritmos: Map<st
 
 /* ---------------------------------------------------------------- Llantas */
 
-export type CambioLlanta = { id: string; activo_id: string; empresa_id: string; fecha: string; km: number | null; posicion: string | null; cantidad: number; marca: string | null; medida: string | null; costo: number | null; proveedor: string | null; motivo: string | null; notas: string | null }
+export type CambioLlanta = { id: string; activo_id: string; empresa_id: string; fecha: string; km: number | null; posicion: string | null; cantidad: number; marca: string | null; medida: string | null; costo: number | null; proveedor: string | null; motivo: string | null; notas: string | null; modelo?: string | null; costo_unitario?: number | null; costo_servicio?: number | null; iva_tasa?: number; iva?: number | null; total?: number | null; garantia_hasta?: string | null }
 type Regla = { dias: number; km: number }
 export function useReglaLlantas() {
   const [r, setR] = useState<Regla>({ dias: 180, km: 40000 })
@@ -149,13 +165,13 @@ const NIVEL_TXT = { revisar: 'Revisar llantas', pronto: 'Pronto', ok: 'Al día',
 const POSICIONES = ['Juego completo', 'Delanteras', 'Traseras', 'Delantera izquierda', 'Delantera derecha', 'Trasera izquierda', 'Trasera derecha', 'Refacción', 'Otra']
 
 export function NuevoCambioLlanta({ activoId, empresaId, kmActual, onCerrar, onListo }: { activoId: string; empresaId: string; kmActual?: number | null; onCerrar: () => void; onListo: () => void }) {
-  const [f, setF] = useState({ fecha: iso(new Date()), km: kmActual != null ? String(Math.round(kmActual)) : '', posicion: 'Juego completo', cantidad: '4', marca: '', medida: '', costo: '', proveedor: '', motivo: 'Desgaste', notas: '' })
+  const [f, setF] = useState({ fecha: iso(new Date()), km: kmActual != null ? String(Math.round(kmActual)) : '', posicion: 'Juego completo', cantidad: '4', marca: '', modelo: '', medida: '', unitario: '', servicio: '', tasa: 16 as number, garantia: '', proveedor: '', motivo: 'Desgaste', notas: '' })
   const [error, setError] = useState('')
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF(x => ({ ...x, [k]: e.target.value }))
   async function guardar() {
     setError('')
     const { error } = await supabase.from('llantas_cambios').insert({ activo_id: activoId, empresa_id: empresaId, fecha: f.fecha, km: f.km ? Number(f.km) : null, posicion: f.posicion || null, cantidad: Number(f.cantidad) || 1,
-      marca: f.marca.trim() || null, medida: f.medida.trim() || null, costo: f.costo ? Number(f.costo) : null, proveedor: f.proveedor.trim() || null, motivo: f.motivo || null, notas: f.notas.trim() || null })
+      marca: f.marca.trim() || null, modelo: f.modelo.trim() || null, medida: f.medida.trim() || null, costo_unitario: f.unitario ? Number(f.unitario) : null, costo_servicio: f.servicio ? Number(f.servicio) : null, iva_tasa: f.tasa, garantia_hasta: f.garantia || null, proveedor: f.proveedor.trim() || null, motivo: f.motivo || null, notas: f.notas.trim() || null })
     if (error) { setError(mensajeError(error)); return }
     if (f.km && (kmActual == null || Number(f.km) > kmActual)) await supabase.from('lecturas').insert({ activo_id: activoId, empresa_id: empresaId, tipo: 'km', valor: Number(f.km), origen: 'manual', nota: 'Cambio de llantas' })
     onListo()
@@ -170,7 +186,11 @@ export function NuevoCambioLlanta({ activoId, empresaId, kmActual, onCerrar, onL
           <Campo label="Cantidad"><input type="number" min="1" max="30" className="campo cifra" value={f.cantidad} onChange={set('cantidad')} /></Campo>
           <Campo label="Marca"><input className="campo" value={f.marca} onChange={set('marca')} placeholder="Michelin, BFGoodrich…" /></Campo>
           <Campo label="Medida"><input className="campo" value={f.medida} onChange={set('medida')} placeholder="265/70 R16" /></Campo>
-          <Campo label="Costo total ($)"><input type="number" min="0" step="0.01" className="campo cifra" value={f.costo} onChange={set('costo')} /></Campo>
+          <Campo label="Modelo"><input className="campo" value={f.modelo} onChange={set('modelo')} placeholder="LTX A/T2, Wrangler…" /></Campo>
+          <Campo label="Garantía hasta"><input type="date" className="campo" value={f.garantia} onChange={set('garantia')} /></Campo>
+          <Campo label="Costo por llanta (sin IVA)"><input type="number" min="0" step="0.01" className="campo cifra" value={f.unitario} onChange={set('unitario')} /></Campo>
+          <Campo label="Servicio: montaje, balanceo… (sin IVA)"><input type="number" min="0" step="0.01" className="campo cifra" value={f.servicio} onChange={set('servicio')} /></Campo>
+          <Desglose className="col-span-2" sub={(Number(f.cantidad) || 0) * (Number(f.unitario) || 0) + (Number(f.servicio) || 0)} tasa={f.tasa} onTasa={t => setF(x => ({ ...x, tasa: t }))} />
           <Campo label="Dónde se compró"><input className="campo" value={f.proveedor} onChange={set('proveedor')} /></Campo>
         </div>
         <Campo label="Motivo"><select className="campo" value={f.motivo} onChange={set('motivo')}>{['Desgaste', 'Ponchadura', 'Daño / corte', 'Rotación', 'Preventivo por tiempo', 'Otro'].map(m => <option key={m}>{m}</option>)}</select></Campo>
@@ -207,7 +227,7 @@ export function LlantasActivo({ activoId, empresaId }: { activoId: string; empre
         <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2">
           <span className="w-24 text-xs text-stone-500">{fechaCorta(c.fecha)}</span>
           <span className="min-w-0 flex-1">{c.cantidad} · {c.posicion ?? 'llantas'}{c.marca ? ` · ${c.marca}` : ''}{c.medida ? ` ${c.medida}` : ''} <span className="text-xs text-stone-500">{[c.motivo, c.km != null ? `${Math.round(c.km).toLocaleString('es-MX')} km` : null, c.proveedor].filter(Boolean).join(' · ')}</span></span>
-          <span className="cifra text-xs">{c.costo != null ? fmtPesos(c.costo) : ''}</span>
+          <span className="cifra text-right text-xs" title={c.costo != null ? `Subtotal ${fmtPesos(c.costo)} · IVA ${fmtPesos(c.iva ?? 0)}` : ''}>{c.costo != null ? <>{fmtPesos(c.total ?? c.costo)}<span className="block text-[10px] text-stone-400">con IVA</span></> : ''}</span>
           {puedeEditar && <button className="text-stone-300 hover:text-red-700" onClick={() => quitar(c.id)} aria-label="Quitar"><Trash2 size={14} /></button>}
         </li>))}</ul>}
       {nuevo && <NuevoCambioLlanta activoId={activoId} empresaId={empresaId} kmActual={km} onCerrar={() => setNuevo(false)} onListo={() => { setNuevo(false); cargar() }} />}
@@ -236,14 +256,14 @@ export function LlantasFlota({ q, ritmos }: { q: string; ritmos: Map<string, Rit
     .filter(f => !t || [f.v.codigo, f.v.numero_economico, f.v.descripcion, f.v.marca, f.v.modelo].some(x => x?.toLowerCase().includes(t)))
   const orden = { revisar: 0, pronto: 1, sin: 2, ok: 3 }
   const vis = filas.filter(f => filtro === 'todos' || (filtro === 'revisar' ? f.e.nivel === 'revisar' || f.e.nivel === 'pronto' : f.e.nivel === 'sin')).sort((a, b) => orden[a.e.nivel] - orden[b.e.nivel])
-  const gastoAnio = cambios.filter(c => c.fecha.slice(0, 4) === String(new Date().getFullYear())).reduce((s, c) => s + (c.costo ?? 0), 0)
+  const gastoAnio = cambios.filter(c => c.fecha.slice(0, 4) === String(new Date().getFullYear())).reduce((s, c) => s + (c.total ?? c.costo ?? 0), 0)
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Cifra titulo="Revisar llantas" valor={String(filas.filter(f => f.e.nivel === 'revisar').length)} nota={`${regla.dias} días o ${regla.km.toLocaleString('es-MX')} km`} tono="rojo" />
         <Cifra titulo="Pronto" valor={String(filas.filter(f => f.e.nivel === 'pronto').length)} tono="ambar" />
         <Cifra titulo="Sin registro" valor={String(filas.filter(f => f.e.nivel === 'sin').length)} />
-        <Cifra titulo={`Gasto en llantas ${new Date().getFullYear()}`} valor={fmtPesos(gastoAnio)} />
+        <Cifra titulo={`Gasto en llantas ${new Date().getFullYear()}`} valor={fmtPesos(gastoAnio)} nota="con IVA" />
       </div>
       <div className="flex gap-1">{([['todos', 'Todos'], ['revisar', 'Revisar y pronto'], ['sin', 'Sin registro']] as const).map(([k, txt]) => <button key={k} onClick={() => setFiltro(k)} className={`rounded-full px-3 py-1 text-xs ${filtro === k ? 'bg-marca text-[#120D04]' : 'bg-stone-100 text-stone-600'}`}>{txt}</button>)}</div>
       {vis.length === 0 ? <div className="tarjeta"><Vacio titulo="Nada aquí" texto="Cambia el filtro o la búsqueda." /></div> : (
@@ -282,7 +302,8 @@ export function Indicadores() {
   useEffect(() => { supabase.from('empresas').select('id,nombre,nombre_corto').order('nombre').then(({ data }) => setEmps((data as Emp[]) ?? [])) }, [])
   useEffect(() => {
     cargarPres()
-    supabase.from('llantas_cambios').select('empresa_id,fecha,costo').gte('fecha', `${anio}-01-01`).lte('fecha', `${anio}-12-31`).then(({ data }) => setLlantas((data as typeof llantas) ?? []))
+    Promise.all([supabase.from('llantas_cambios').select('empresa_id,fecha,costo').gte('fecha', `${anio}-01-01`).lte('fecha', `${anio}-12-31`), supabase.from('baterias_cambios').select('empresa_id,fecha,costo').gte('fecha', `${anio}-01-01`).lte('fecha', `${anio}-12-31`)])
+      .then(([l, b]) => setLlantas([...((l.data as typeof llantas) ?? []), ...((b.data as typeof llantas) ?? [])]))
   }, [anio]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const ids = [...new Set((ots ?? []).map(o => o.tecnico_id).filter(Boolean))] as string[]
@@ -316,7 +337,7 @@ export function Indicadores() {
         {puedeEditar && <button className="btn-sec ml-auto" onClick={() => setEditar(true)}>Capturar presupuesto</button>}
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Cifra titulo="Gasto real del año" valor={fmtPesos(totReal)} nota="Órdenes terminadas + llantas" />
+        <Cifra titulo="Gasto real del año (subtotal)" valor={fmtPesos(totReal)} nota={`Órdenes + llantas + baterías · con IVA ≈ ${fmtPesos(totReal * 1.16)}`} />
         <Cifra titulo="Presupuesto del año" valor={totPres ? fmtPesos(totPres) : '—'} nota={totPres ? `${Math.round((totReal / totPres) * 100)}% ejercido` : 'Captúralo por mes'} tono={totPres ? (totReal > totPres ? 'rojo' : 'verde') : undefined} />
         <Cifra titulo="Preventivo vs correctivo" valor={prev + corr ? `${Math.round((prev / (prev + corr)) * 100)}% / ${Math.round((corr / (prev + corr)) * 100)}%` : '—'} nota={`${prev} preventivos · ${corr} correctivos`} tono={corr > prev ? 'rojo' : 'verde'} />
         <Cifra titulo="Costo correctivo" valor={fmtPesos(costoCorr)} nota={`Preventivo ${fmtPesos(costoPrev)}`} tono={costoCorr > costoPrev ? 'ambar' : undefined} />

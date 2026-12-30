@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Search, FileSpreadsheet, CalendarDays, CalendarRange, GripVertical, X, Plus, Wrench, CalendarClock, FileWarning, CircleDot, AlertTriangle, Check, ExternalLink, ClipboardCheck } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search, FileSpreadsheet, CalendarDays, CalendarRange, GripVertical, X, Plus, Wrench, CalendarClock, FileWarning, CircleDot, AlertTriangle, Check, ExternalLink, ClipboardCheck, BatteryCharging } from 'lucide-react'
 import { supabase, mensajeError } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { libroExcel, descargar } from '../lib/excel'
@@ -8,6 +8,7 @@ import { Cargando, Modal, Aviso } from './ui'
 import { TIPOS_DOC } from './Documentos'
 import { proyectar, fechaEstimada, useReglaLlantas, type ProgMin, type Ritmo } from './MantenimientoExtra'
 import { tipoEquipo } from '../lib/mantenimiento'
+import { useReglaBaterias } from './Baterias'
 
 /* Calendario de vehículos y maquinaria: servicios del plan, órdenes de trabajo, vencimientos de documentos y llantas.
    Lo que se mueve aquí se refleja en Mantenimiento (y al revés): mover una orden cambia su fecha programada,
@@ -30,7 +31,7 @@ const pesos = (x: number | null | undefined) => x ? x.toLocaleString('es-MX', { 
 type Veh = { id: string; codigo: string; numero_economico: string | null; descripcion: string; marca: string | null; modelo: string | null; empresa_id: string; empresa: string; categoria: string; es_vehiculo: boolean; placa: string | null }
 type OT = { id: string; folio: string; activo_id: string; titulo: string; tipo: 'preventivo' | 'correctivo'; estatus: string; fecha_programada: string | null; fecha_fin: string | null; fecha_realizado: string | null; created_at: string; plan_id: string | null; costo: number | null; prioridad: string; revisiones: { sistema: string; resultado?: string | null; nota?: string; proxima_fecha?: string | null }[] | null }
 type Doc = { id: string; activo_id: string; tipo: string; numero: string | null; fecha_vencimiento: string; costo: number | null }
-type Clase = 'orden' | 'servicio' | 'revision' | 'documento' | 'llantas'
+type Clase = 'orden' | 'servicio' | 'revision' | 'documento' | 'llantas' | 'bateria'
 type Estado = 'hecho' | 'vencido' | 'pronto' | 'pendiente' | 'proyectado'
 type Evento = { k: string; clase: Clase; fecha: string; v: Veh; titulo: string; estado: Estado; monto?: number | null; ot?: OT; prog?: ProgMin & { tareas?: string[] }; doc?: Doc; nota?: string; movible: boolean }
 
@@ -40,6 +41,7 @@ const CLASE: Record<Clase, { t: string; i: typeof Wrench }> = {
   revision: { t: 'Revisión / rotación', i: ClipboardCheck },
   documento: { t: 'Vence documento', i: FileWarning },
   llantas: { t: 'Revisar llantas', i: CircleDot },
+  bateria: { t: 'Revisar batería', i: BatteryCharging },
 }
 const ESTILO: Record<Estado, { c: string; t: string }> = {
   hecho: { c: 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30', t: 'Hecho' },
@@ -62,6 +64,8 @@ export function CalendarioServicios({ prog, ritmos, abrirNueva }: { prog: (ProgM
   const [ots, setOts] = useState<OT[]>([])
   const [docs, setDocs] = useState<Doc[]>([])
   const [llantas, setLlantas] = useState<{ activo_id: string; fecha: string }[]>([])
+  const [baterias, setBaterias] = useState<{ activo_id: string; fecha: string; garantia_hasta: string | null }[]>([])
+  const mesesBat = useReglaBaterias()
   const [q, setQ] = useState('')
   const [empresa, setEmpresa] = useState('')
   const [clase, setClase] = useState<'' | Clase>('')
@@ -82,7 +86,8 @@ export function CalendarioServicios({ prog, ritmos, abrirNueva }: { prog: (ProgM
       supabase.from('ordenes_trabajo').select('id,folio,activo_id,titulo,tipo,estatus,fecha_programada,fecha_fin,fecha_realizado,created_at,plan_id,costo,prioridad,revisiones').neq('estatus', 'cancelada').gte('created_at', `${anio - 1}-01-01`).limit(10000),
       supabase.from('documentos').select('id,activo_id,tipo,numero,fecha_vencimiento,costo').eq('vigente', true).not('fecha_vencimiento', 'is', null).gte('fecha_vencimiento', `${anio}-01-01`).lte('fecha_vencimiento', `${anio}-12-31`).limit(10000),
       supabase.from('llantas_cambios').select('activo_id,fecha').order('fecha', { ascending: false }).limit(10000),
-    ]).then(([o, d, l]) => { setOts((o.data as OT[]) ?? []); setDocs((d.data as Doc[]) ?? []); setLlantas((l.data as { activo_id: string; fecha: string }[]) ?? []) })
+      supabase.from('baterias_cambios').select('activo_id,fecha,garantia_hasta').order('fecha', { ascending: false }).limit(10000),
+    ]).then(([o, d, l, b]) => { setBaterias((b.data as typeof baterias) ?? []); setOts((o.data as OT[]) ?? []); setDocs((d.data as Doc[]) ?? []); setLlantas((l.data as { activo_id: string; fecha: string }[]) ?? []) })
   }, [anio, n])
 
   const eventos = useMemo(() => {
@@ -132,8 +137,16 @@ export function CalendarioServicios({ prog, ritmos, abrirNueva }: { prog: (ProgM
       if (!enAnio(f)) continue
       ev.push({ k: 'l' + l.activo_id, clase: 'llantas', fecha: f, v, titulo: 'Revisar / cambiar llantas', estado: estadoFecha(f), movible: false, nota: `${regla.dias} días desde el cambio del ${l.fecha}` })
     }
+    const vistasB = new Set<string>()
+    for (const b of baterias) {
+      if (vistasB.has(b.activo_id)) continue; vistasB.add(b.activo_id)
+      const v = porId.get(b.activo_id); if (!v) continue
+      const f = sumarDias(b.fecha, Math.round(mesesBat * 30.4))
+      if (enAnio(f)) ev.push({ k: 'b' + b.activo_id, clase: 'bateria', fecha: f, v, titulo: 'Revisar / cambiar batería', estado: estadoFecha(f), movible: false, nota: `${mesesBat} meses desde el cambio del ${b.fecha}` })
+      if (b.garantia_hasta && enAnio(b.garantia_hasta)) ev.push({ k: 'bg' + b.activo_id, clase: 'bateria', fecha: b.garantia_hasta, v, titulo: 'Vence garantía de batería', estado: estadoFecha(b.garantia_hasta), movible: false, nota: `batería instalada el ${b.fecha}` })
+    }
     return ev
-  }, [vehs, ots, docs, llantas, prog, ritmos, anio, regla.dias])
+  }, [vehs, ots, docs, llantas, baterias, mesesBat, prog, ritmos, anio, regla.dias])
 
   const vis = useMemo(() => eventos.filter(e => (!empresa || e.v.empresa_id === empresa) && (!clase || e.clase === clase)
     && (!equipo || (tipoEquipo(e.v.categoria, e.v.es_vehiculo) === 'maquinaria' ? 'maquinaria' : 'vehiculo') === equipo)
@@ -334,6 +347,7 @@ function Opciones({ e, puede, onCerrar, onMover }: { e: Evento; puede: boolean; 
         )}
         {e.clase === 'documento' && <Aviso tipo="info">Para renovarlo, sube el documento nuevo en el expediente del vehículo; el calendario toma la nueva fecha de vencimiento.</Aviso>}
         {e.clase === 'revision' && puede && <Aviso tipo="info">Se pidió en la orden {e.ot?.folio}. Programa la orden de trabajo con el botón “Nueva orden” o desde el + del día.</Aviso>}
+        {e.clase === 'bateria' && <Aviso tipo="info">Cuando se cambie, regístralo en la ficha del vehículo (sección Batería) o en Mantenimiento → Baterías.</Aviso>}
         {e.clase === 'llantas' && <Aviso tipo="info">Cuando se cambien, regístralo en la ficha del vehículo (sección Llantas) o en Mantenimiento → Llantas.</Aviso>}
         <div className="flex flex-wrap justify-end gap-2">
           {e.ot && <Link className="btn-sec" to={`/mantenimiento/ot/${e.ot.id}`}><ExternalLink size={15} />Abrir orden</Link>}

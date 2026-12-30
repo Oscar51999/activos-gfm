@@ -12,9 +12,11 @@ import FotoActivo from '../components/FotoActivo'
 import { fechaCorta } from '../components/Prestamo'
 import ServicioVehiculos from '../components/ServicioVehiculos'
 import { CalendarioServicios } from '../components/CalendarioServicios'
+import { BateriasFlota } from '../components/Baterias'
+import ReporteCostos from '../components/ReporteCostos'
 import { nombresUsuarios } from '../lib/nombresUsuarios'
 import BitacoraMantenimiento from '../components/BitacoraMantenimiento'
-import { PlanAnual, LlantasFlota, Indicadores, useRitmos, fechaEstimada, Criticidad, LECTURA_VIEJA } from '../components/MantenimientoExtra'
+import { Desglose, PlanAnual, LlantasFlota, Indicadores, useRitmos, fechaEstimada, Criticidad, LECTURA_VIEJA } from '../components/MantenimientoExtra'
 
 type Prog = { plan_id: string; plan: string; disparo: Disparo; intervalo: number; avisar_antes: number; tareas: string[]; activo_id: string; codigo: string; descripcion: string; empresa_id: string; empresa: string
   estatus: Estatus; marca: string | null; modelo: string | null; modelo_foto: string | null; foto_principal: string | null; categoria: string; numero_economico: string | null
@@ -22,7 +24,7 @@ type Prog = { plan_id: string; plan: string; disparo: Disparo; intervalo: number
 type OT = { id: string; folio: string; activo_id: string; empresa_id: string; tipo: 'preventivo' | 'correctivo'; plan_id: string | null; reporte_id: string | null; titulo: string; descripcion: string | null
   prioridad: 'baja' | 'media' | 'alta'; estatus: EstatusOT; proveedor_id: string | null; responsable: string | null; fecha_programada: string | null; fecha_inicio: string | null; fecha_fin: string | null
   lectura: number | null; costo?: number | null; tecnico_id?: string | null; hh_estimadas?: number | null; hh_reales?: number | null; costo_mano_obra?: number | null; costo_refacciones?: number | null; costo_externo?: number | null; fecha_compromiso?: string | null; calificacion?: number | null
-  tecnico?: { nombres: string; apellidos: string | null; costo_hora: number | null } | null; checklist: { tarea: string; hecho: boolean }[]; fotos_antes: string[]; fotos_despues: string[]; refacciones: string | null; notas_cierre: string | null; created_at: string; dano_id?: string | null; causa_id?: string | null; accion_id?: string | null; paro?: boolean; origen?: string | null; sistemas?: string[]; revisiones?: Revision[]; piezas?: PiezaComprada[]; costo_piezas?: number | null; fecha_realizado?: string | null; cerrado_at?: string | null; cerrado_por?: string | null
+  tecnico?: { nombres: string; apellidos: string | null; costo_hora: number | null } | null; checklist: { tarea: string; hecho: boolean }[]; fotos_antes: string[]; fotos_despues: string[]; refacciones: string | null; notas_cierre: string | null; created_at: string; dano_id?: string | null; causa_id?: string | null; accion_id?: string | null; paro?: boolean; origen?: string | null; sistemas?: string[]; revisiones?: Revision[]; piezas?: PiezaComprada[]; costo_piezas?: number | null; iva_tasa?: number; iva?: number | null; total?: number | null; fecha_realizado?: string | null; cerrado_at?: string | null; cerrado_por?: string | null
   activos?: { codigo: string; numero_economico?: string | null; descripcion: string; estatus: Estatus; responsable_id: string | null; foto_principal: string | null; modelos: { nombre: string; foto_path: string | null } | null; marcas: { nombre: string } | null; categorias: { nombre: string } | null } | null
   proveedores?: { nombre: string } | null }
 type Plan = { id: string; nombre: string; modelo_id: string | null; activo_id: string | null; disparo: Disparo; intervalo: number; avisar_antes: number; tareas: string[]; activo: boolean
@@ -72,7 +74,7 @@ export default function Mantenimiento() {
   const t = q.trim().toLowerCase()
   const venc = prog.filter(p => p.estado === 'vencido'), prox = prog.filter(p => p.estado === 'proximo')
   const abiertas = ots.filter(o => ['abierta', 'en_proceso', 'espera_refaccion'].includes(o.estatus))
-  const TABS = [['programa', `Programa · ${venc.length + prox.length}`], ['calendario', 'Calendario'], ['anual', 'Plan anual'], ['vehiculos', 'Servicio de vehículos'], ['ordenes', `Órdenes · ${abiertas.length}`], ['llantas', 'Llantas'], ['bitacora', 'Bitácora'], ['indicadores', 'Indicadores'], ['planes', `Planes · ${planes.length}`]] as const
+  const TABS = [['programa', `Programa · ${venc.length + prox.length}`], ['calendario', 'Calendario'], ['anual', 'Plan anual'], ['vehiculos', 'Servicio de vehículos'], ['ordenes', `Órdenes · ${abiertas.length}`], ['llantas', 'Llantas'], ['baterias', 'Baterías'], ['costos', 'Costos por unidad'], ['bitacora', 'Bitácora'], ['indicadores', 'Indicadores'], ['planes', `Planes · ${planes.length}`]] as const
 
   return (
     <div>
@@ -94,7 +96,7 @@ export default function Mantenimiento() {
         {TABS.map(([k, txt]) => <button key={k} onClick={() => { if (k !== tab) setSp(k === 'programa' ? {} : { tab: k }) }} className={`flex-1 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition ${tab === k ? 'bg-marca text-[#120D04]' : 'text-stone-500 hover:text-tinta'}`}>{txt}</button>)}
       </nav>
 
-      {!['planes', 'indicadores'].includes(tab) && <div className="relative mb-4"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input className="campo pl-10" placeholder="Buscar código, equipo, No. económico…" value={q} onChange={e => setQ(e.target.value)} /></div>}
+      {!['planes', 'indicadores', 'costos'].includes(tab) && <div className="relative mb-4"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input className="campo pl-10" placeholder="Buscar código, equipo, No. económico…" value={q} onChange={e => setQ(e.target.value)} /></div>}
 
       <div key={tab} className="animate-entrar">
         {tab === 'programa' && (
@@ -129,6 +131,8 @@ export default function Mantenimiento() {
         {tab === 'llantas' && <LlantasFlota q={q} ritmos={ritmos} />}
         {tab === 'indicadores' && <Indicadores />}
         {tab === 'bitacora' && <BitacoraMantenimiento q={q} />}
+        {tab === 'baterias' && <BateriasFlota q={q} ritmos={ritmos} />}
+        {tab === 'costos' && <ReporteCostos />}
 
         {tab === 'ordenes' && (
           <div className="grid gap-4 lg:grid-cols-4">
@@ -149,7 +153,7 @@ export default function Mantenimiento() {
                           <div className="min-w-0"><p className="truncate text-sm font-medium">{o.titulo}</p><p className="truncate text-[11px] text-stone-500">{o.activos?.codigo} · {[o.activos?.marcas?.nombre, o.activos?.modelos?.nombre].filter(Boolean).join(' ') || o.activos?.descripcion}</p></div>
                         </div>
                         {o.checklist.length > 0 && <div className="mt-2 flex items-center gap-2 text-[10px] text-stone-500"><span className="block h-1 flex-1 overflow-hidden rounded-full bg-stone-100"><span className="block h-full bg-marca" style={{ width: `${(o.checklist.filter(c => c.hecho).length / o.checklist.length) * 100}%` }} /></span>{o.checklist.filter(c => c.hecho).length}/{o.checklist.length}</div>}
-                        <p className="mt-1.5 text-[10px] text-stone-400">{o.proveedores?.nombre ?? (o.tecnico ? [o.tecnico.nombres, o.tecnico.apellidos].filter(Boolean).join(' ') : null) ?? o.responsable ?? 'Sin asignar'}{o.fecha_programada ? ` · ${fechaCorta(o.fecha_programada)}` : ''}{o.fecha_compromiso && est !== 'terminada' && o.fecha_compromiso < new Date().toISOString().slice(0, 10) ? <b className="text-red-700"> · compromiso vencido</b> : ''}{o.costo ? ` · ${pesos(o.costo)}` : ''}</p>
+                        <p className="mt-1.5 text-[10px] text-stone-400">{o.proveedores?.nombre ?? (o.tecnico ? [o.tecnico.nombres, o.tecnico.apellidos].filter(Boolean).join(' ') : null) ?? o.responsable ?? 'Sin asignar'}{o.fecha_programada ? ` · ${fechaCorta(o.fecha_programada)}` : ''}{o.fecha_compromiso && est !== 'terminada' && o.fecha_compromiso < new Date().toISOString().slice(0, 10) ? <b className="text-red-700"> · compromiso vencido</b> : ''}{o.costo ? ` · ${pesos(o.total ?? o.costo)} c/IVA` : ''}</p>
                       </Link>
                     ))}
                   </div>
@@ -483,8 +487,8 @@ export function OrdenTrabajo() {
             <Campo label="Horas-hombre reales"><input type="number" min="0" step="0.25" className="campo cifra" placeholder={o.hh_reales != null ? String(o.hh_reales) : 'Ej. 3.5'} value={fc.hh} onChange={e => setFc({ ...fc, hh: e.target.value })} /></Campo>
             <Campo label="Servicio externo / otros ($)"><input className="campo cifra" inputMode="decimal" placeholder={o.costo_externo != null ? String(o.costo_externo) : 'Taller, grúa, viáticos…'} value={fc.externo} onChange={e => setFc({ ...fc, externo: e.target.value })} /></Campo>
           </div>
-          {(() => { const hh = fc.hh ? Number(fc.hh) : o.hh_reales ?? 0, ch = o.tecnico?.costo_hora ?? 0, mo = o.costo_mano_obra ?? hh * ch, ext = fc.externo ? Number(fc.externo.replace(/[$,\s]/g, '')) || 0 : o.costo_externo ?? 0, ref = o.costo_refacciones ?? 0
-            return <p className="rounded-xl bg-stone-50 px-3 py-2 text-xs text-stone-600">Mano de obra <b className="cifra">{pesos(mo)}</b>{!o.tecnico && ' (elige técnico con costo por hora en “Costos”)'} · refacciones <b className="cifra">{pesos(ref)}</b> · externo <b className="cifra">{pesos(ext)}</b> → total <b className="cifra text-tinta">{pesos(mo + ref + ext)}</b></p> })()}
+          {(() => { const hh = fc.hh ? Number(fc.hh) : o.hh_reales ?? 0, ch = o.tecnico?.costo_hora ?? 0, mo = o.costo_mano_obra ?? hh * ch, ext = fc.externo ? Number(fc.externo.replace(/[$,\s]/g, '')) || 0 : o.costo_externo ?? 0, ref = (o.costo_refacciones ?? 0) + (o.costo_piezas ?? 0)
+            return <p className="rounded-xl bg-stone-50 px-3 py-2 text-xs text-stone-600">Mano de obra <b className="cifra">{pesos(mo)}</b>{!o.tecnico && ' (elige técnico con costo por hora en “Costos”)'} · piezas <b className="cifra">{pesos(ref)}</b> · externo <b className="cifra">{pesos(ext)}</b> → subtotal <b className="cifra text-tinta">{pesos(mo + ref + ext)}</b> + IVA {o.iva_tasa ?? 16}% = total <b className="cifra text-tinta">{pesos((mo + ref + ext) * (1 + (o.iva_tasa ?? 16) / 100))}</b></p> })()}
           <div><span className="etiqueta">¿Cómo quedó el trabajo?</span><div className="flex gap-1">{[1, 2, 3, 4, 5].map(k => <button key={k} type="button" onClick={() => setFc({ ...fc, calificacion: fc.calificacion === k ? 0 : k })} className={`text-2xl leading-none ${k <= fc.calificacion ? 'text-amber-500' : 'text-stone-300'}`} aria-label={`${k} de 5`}>★</button>)}</div></div>
           <div className="grid gap-3 sm:grid-cols-3">
             {([['dano_id', 'dano', '¿Qué falló?'], ['causa_id', 'causa', '¿Por qué?'], ['accion_id', 'accion', '¿Qué se hizo?']] as const).map(([k, g, t]) => (
@@ -510,6 +514,7 @@ function CostosOT({ o, editable, onGuardar }: { o: OT; editable: boolean; onGuar
   const ini = () => ({ tecnico_id: o.tecnico_id ?? '', hh_estimadas: o.hh_estimadas?.toString() ?? '', hh_reales: o.hh_reales?.toString() ?? '', mo: o.costo_mano_obra?.toString() ?? '', externo: o.costo_externo?.toString() ?? '', fecha_compromiso: o.fecha_compromiso ?? '' })
   const [f, setF] = useState(ini)
   const [pz, setPz] = useState<PiezaComprada[]>(o.piezas ?? [])
+  const [tasa, setTasa] = useState<number>(o.iva_tasa ?? 16)
   useEffect(() => { if (ed && !tecs.length) supabase.from('empleados').select('id,nombres,apellidos,costo_hora,puesto').eq('activo', true).order('nombres').limit(3000).then(({ data }) => setTecs((data as Tec[]) ?? [])) }, [ed, tecs.length])
   const tec = tecs.find(t => t.id === f.tecnico_id)
   const ch = ed ? tec?.costo_hora ?? null : o.tecnico?.costo_hora ?? null
@@ -522,7 +527,7 @@ function CostosOT({ o, editable, onGuardar }: { o: OT; editable: boolean; onGuar
   const total = partes ? (mo ?? 0) + (ref ?? 0) + (compradas ?? 0) + (ext ?? 0) : o.costo ?? null
   async function guardarCostos() {
     const ok = await onGuardar({ tecnico_id: f.tecnico_id || null, hh_estimadas: f.hh_estimadas ? Number(f.hh_estimadas) : null, hh_reales: f.hh_reales ? Number(f.hh_reales) : null,
-      costo_mano_obra: f.mo !== '' ? Number(f.mo) : moAuto != null ? Math.round(moAuto * 100) / 100 : null, costo_externo: f.externo !== '' ? Number(f.externo) : null, fecha_compromiso: f.fecha_compromiso || null,
+      costo_mano_obra: f.mo !== '' ? Number(f.mo) : moAuto != null ? Math.round(moAuto * 100) / 100 : null, costo_externo: f.externo !== '' ? Number(f.externo) : null, fecha_compromiso: f.fecha_compromiso || null, iva_tasa: tasa,
       piezas: pz.filter(p => p.descripcion.trim()).map(p => ({ descripcion: p.descripcion.trim(), cantidad: Number(p.cantidad) || 1, costo_unitario: p.costo_unitario == null || (p.costo_unitario as unknown) === '' ? null : Number(p.costo_unitario), proveedor: p.proveedor?.trim() || undefined })) })
     if (ok) setEd(false)
   }
@@ -568,7 +573,7 @@ function CostosOT({ o, editable, onGuardar }: { o: OT; editable: boolean; onGuar
         {!ed && (o.piezas ?? []).length > 0 && <ul className="ml-2 border-l border-stone-200 pl-2 text-[11px] text-stone-500">{(o.piezas ?? []).map((p, i) => <li key={i} className="flex justify-between gap-2"><span className="truncate">{p.cantidad} × {p.descripcion}</span><span className="cifra">{p.costo_unitario != null ? pesos(p.cantidad * p.costo_unitario) : '—'}</span></li>)}</ul>}
         <p className="flex justify-between text-xs text-stone-500"><span>Total piezas</span><span className="cifra">{pesos((ref ?? 0) + (compradas ?? 0))}</span></p>
         {fila('Servicio externo', ext)}
-        <p className="flex justify-between border-t border-stone-100 pt-1.5 font-semibold"><span>Total</span><span className="cifra text-marca">{total != null ? pesos(total) : '—'}</span></p>
+        <Desglose className="mt-1.5" sub={total} tasa={ed ? tasa : o.iva_tasa ?? 16} onTasa={ed ? setTasa : undefined} />
       </div>
     </section>
   )

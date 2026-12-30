@@ -15,7 +15,7 @@ type V = { id: string; codigo: string; descripcion: string; serie: string | null
 type Veh = { anio: number | null; color: string | null; combustible: string | null; transmision: string | null; capacidad_tanque: number | null; kilometraje: number | null }
 type Doc = { tipo: string; numero: string | null; fecha_emision: string | null; fecha_vencimiento: string | null; avisar_dias: number | null; costo: number | null; vigente: boolean }
 type Plan = { plan: string; disparo: 'dias' | 'km' | 'horas'; intervalo: number; restante: number; estado: 'vencido' | 'proximo' | 'ok'; proxima_fecha: string | null; proxima_lectura: number | null; lectura_actual: number | null; fecha_ultimo: string | null }
-type OT = { id: string; folio: string; titulo: string; tipo: string; estatus: string; fecha_fin: string | null; costo: number | null; created_at: string }
+type OT = { id: string; folio: string; titulo: string; tipo: string; estatus: string; fecha_fin: string | null; fecha_realizado?: string | null; costo: number | null; total?: number | null; tipo_origen?: string; created_at: string }
 type Carga = { fecha: string; litros: number; lectura: number | null; lleno: boolean }
 type Chk = { created_at: string; operador: string; respuestas: { punto: string; ok: boolean; nota?: string }[]; golpes: { zona: string; nota?: string }[]; todo_ok: boolean; combustible: number | null }
 type Pieza = { cantidad_minima: number; consumible_id: string; consumibles: { nombre: string; unidad: string } | null }
@@ -55,7 +55,7 @@ type Callout = { id: string; titulo: string; nivel: Nivel; lineas: string[]; pun
 export default function ReporteVehiculo() {
   const { id } = useParams()
   const regla = useReglaLlantas()
-  const [d, setD] = useState<null | { v: V; veh: Veh | null; docs: Doc[]; planes: Plan[]; ots: OT[]; llantas: CambioLlanta[]; ritmo: Ritmo[]; cargas: Carga[]; chk: Chk | null; piezas: Pieza[]; exist: Map<string, number>; movs: Mov[]; criticidad: string | null }>(null)
+  const [d, setD] = useState<null | { baterias: { fecha: string; costo: number | null; total: number | null }[]; v: V; veh: Veh | null; docs: Doc[]; planes: Plan[]; ots: OT[]; llantas: CambioLlanta[]; ritmo: Ritmo[]; cargas: Carga[]; chk: Chk | null; piezas: Pieza[]; exist: Map<string, number>; movs: Mov[]; criticidad: string | null }>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -63,12 +63,13 @@ export default function ReporteVehiculo() {
       const { data: v, error } = await supabase.from('v_activos').select('*').eq('id', id!).single()
       if (error || !v) { setError('No se encontró el vehículo.'); return }
       const a = v as V
-      const [veh, docs, planes, ots, llantas, ritmo, cargas, chk, extra, movs] = await Promise.all([
+      const [veh, docs, planes, ots, llantas, bats, ritmo, cargas, chk, extra, movs] = await Promise.all([
         supabase.from('activo_vehiculo').select('*').eq('activo_id', a.id).maybeSingle(),
         supabase.from('documentos').select('tipo,numero,fecha_emision,fecha_vencimiento,avisar_dias,costo,vigente').eq('activo_id', a.id).order('fecha_emision', { ascending: false, nullsFirst: false }),
         supabase.from('v_mantenimiento').select('plan,disparo,intervalo,restante,estado,proxima_fecha,proxima_lectura,lectura_actual,fecha_ultimo').eq('activo_id', a.id).order('restante'),
-        supabase.from('ordenes_trabajo').select('id,folio,titulo,tipo,estatus,fecha_fin,costo,created_at').eq('activo_id', a.id).neq('estatus', 'cancelada').order('created_at', { ascending: false }).limit(60),
+        supabase.from('ordenes_trabajo').select('id,folio,titulo,tipo,estatus,fecha_fin,fecha_realizado,costo,total,created_at').eq('activo_id', a.id).neq('estatus', 'cancelada').order('created_at', { ascending: false }).limit(60),
         supabase.from('llantas_cambios').select('*').eq('activo_id', a.id).order('fecha', { ascending: false }),
+        supabase.from('baterias_cambios').select('fecha,costo,total,marca').eq('activo_id', a.id).order('fecha', { ascending: false }),
         supabase.from('v_ritmo_lecturas').select('*').eq('activo_id', a.id),
         supabase.from('cargas_combustible').select('fecha,litros,lectura,lleno').eq('activo_id', a.id).order('fecha', { ascending: false }).limit(30),
         supabase.from('checklists').select('created_at,operador,respuestas,golpes,todo_ok,combustible').eq('activo_id', a.id).order('created_at', { ascending: false }).limit(1),
@@ -82,7 +83,7 @@ export default function ReporteVehiculo() {
       ])
       const exist = new Map<string, number>()
       for (const e of (ex as { consumible_id: string; existencia: number }[] | null) ?? []) exist.set(e.consumible_id, (exist.get(e.consumible_id) ?? 0) + Number(e.existencia))
-      setD({ v: a, veh: (veh.data as Veh | null) ?? null, docs: (docs.data as Doc[]) ?? [], planes: (planes.data as Plan[]) ?? [], ots: (ots.data as OT[]) ?? [], llantas: (llantas.data as CambioLlanta[]) ?? [],
+      setD({ baterias: (bats.data as { fecha: string; costo: number | null; total: number | null }[]) ?? [], v: a, veh: (veh.data as Veh | null) ?? null, docs: (docs.data as Doc[]) ?? [], planes: (planes.data as Plan[]) ?? [], ots: (ots.data as OT[]) ?? [], llantas: (llantas.data as CambioLlanta[]) ?? [],
         ritmo: (ritmo.data as Ritmo[]) ?? [], cargas: (cargas.data as Carga[]) ?? [], chk: ((chk.data as Chk[] | null) ?? [])[0] ?? null, piezas: (piezas as unknown as Pieza[]) ?? [], exist,
         movs: (movs.data as unknown as Mov[]) ?? [], criticidad: (extra.data as { criticidad: string | null } | null)?.criticidad ?? null })
     })()
@@ -156,9 +157,11 @@ export default function ReporteVehiculo() {
     const salud = Math.round(call.reduce((s, c) => s + PUNTAJE[c.nivel], 0) / call.length)
     const anio = new Date().getFullYear()
     const gasto = {
-      mant: ots.filter(o => o.estatus === 'terminada' && o.fecha_fin?.startsWith(String(anio))).reduce((s, o) => s + (o.costo ?? 0), 0),
+      prev: ots.filter(o => o.tipo === 'preventivo' && o.estatus === 'terminada' && (o.fecha_realizado ?? o.fecha_fin)?.startsWith(String(anio))).reduce((s, o) => s + (o.total ?? o.costo ?? 0), 0),
+      corr: ots.filter(o => o.tipo === 'correctivo' && o.estatus === 'terminada' && (o.fecha_realizado ?? o.fecha_fin)?.startsWith(String(anio))).reduce((s, o) => s + (o.total ?? o.costo ?? 0), 0),
+      baterias: d.baterias.filter(x => x.fecha.startsWith(String(anio))).reduce((s, x) => s + (x.total ?? x.costo ?? 0), 0),
       docs: docs.filter(x => (x.fecha_emision ?? '').startsWith(String(anio))).reduce((s, x) => s + (x.costo ?? 0), 0),
-      llantas: llantas.filter(x => x.fecha.startsWith(String(anio))).reduce((s, x) => s + (x.costo ?? 0), 0),
+      llantas: llantas.filter(x => x.fecha.startsWith(String(anio))).reduce((s, x) => s + (x.total ?? x.costo ?? 0), 0),
     }
     return { tipo, maquina, P, call, salud, docsEst, unidad, lectura, otAbiertas, golpes, fallas, gasto, anio, rubro: rubroDe(`${v.categoria} ${v.descripcion} ${v.modelo ?? ''}`)?.nombre }
   }, [d, regla])
@@ -257,11 +260,11 @@ export default function ReporteVehiculo() {
               ))}
             </div>
           </Panel>
-          <Panel titulo={`Gasto ${r.anio}`}>
-            {(() => { const g = r.gasto, tot = g.mant + g.docs + g.llantas, max = Math.max(1, g.mant, g.docs, g.llantas)
+          <Panel titulo={`Gasto ${r.anio} · con IVA`}>
+            {(() => { const g = r.gasto, tot = g.prev + g.corr + g.docs + g.llantas + g.baterias, max = Math.max(1, g.prev, g.corr, g.docs, g.llantas, g.baterias)
               return <div className="space-y-2.5">
                 <p className="hud-mono text-3xl font-semibold text-[#F2FBFF]">{pesos(tot)}</p>
-                {([['Mantenimiento', g.mant], ['Documentos y permisos', g.docs], ['Llantas', g.llantas]] as const).map(([k, x]) => <div key={k}><div className="hud-mono flex justify-between text-[11px] text-[#7FB3CC]"><span>{k}</span><span>{pesos(x)}</span></div><div className="mt-1 h-1.5 rounded-full bg-[#0A2636]"><div className="h-full rounded-full bg-[#4FD8FF]" style={{ width: `${(x / max) * 100}%`, boxShadow: '0 0 8px #4FD8FF' }} /></div></div>)}
+                {([['Preventivo', g.prev], ['Correctivo', g.corr], ['Documentos y permisos', g.docs], ['Llantas', g.llantas], ['Baterías', g.baterias]] as const).map(([k, x]) => <div key={k}><div className="hud-mono flex justify-between text-[11px] text-[#7FB3CC]"><span>{k}</span><span>{pesos(x)}</span></div><div className="mt-1 h-1.5 rounded-full bg-[#0A2636]"><div className="h-full rounded-full bg-[#4FD8FF]" style={{ width: `${(x / max) * 100}%`, boxShadow: '0 0 8px #4FD8FF' }} /></div></div>)}
                 {v.valor_referencia ? <p className="hud-mono pt-1 text-[11px] text-[#4C7891]">Valor de referencia {pesos(v.valor_referencia)}</p> : null}
               </div> })()}
           </Panel>
