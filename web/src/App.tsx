@@ -12,6 +12,7 @@ import ActivoDetalle from './pages/ActivoDetalle'
 import { AbrirQR } from './pages/AbrirQR'
 const Etiquetas = lazy(() => import('./pages/Etiquetas'))
 const ReporteVehiculo = lazy(() => import('./pages/ReporteVehiculo'))
+const Vehiculos = lazy(() => import('./pages/Vehiculos'))
 const Escanear = lazy(() => import('./pages/Escanear'))
 const EtiquetasNfc = lazy(() => import('./pages/EtiquetasNfc'))
 const Avisos = lazy(() => import('./pages/Avisos'))
@@ -191,6 +192,7 @@ function Rutas() {
         <Route path="bajas-con-equipo" element={<BajasConEquipo />} />
         <Route path="costo-vehiculos" element={<CostoVehiculos />} />
         <Route path="documentos-vehiculos" element={<DocumentosVehiculos />} />
+        <Route path="vehiculos" element={<Suspense fallback={<Cargando />}><Vehiculos /></Suspense>} />
         <Route path="carga-documentos" element={<CargaDocumentos />} />
         <Route path="multas" element={<Multas />} />
         <Route path="reporte-mensual" element={<ReporteMensual />} />

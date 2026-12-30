@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useNavigationType, Link } from 'react-router-dom'
 import {
   LayoutDashboard, Boxes, ClipboardSignature, MapPin, Users, Tags, Building2, Truck, UserCog, ScanLine, LogOut,
-  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, Fuel, FileSignature, Hourglass, Route, Leaf, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff, ScanFace, ClipboardList, PackageOpen, Gavel, ArrowLeft, History,
+  X, Factory, CalendarCheck, Sun, Moon, UserRound, ShieldAlert, ChevronUp, BookOpenText, Briefcase, Search, PanelLeftClose, PanelLeftOpen, Menu, KeyRound, PackageSearch, PackagePlus, CalendarClock, Siren, ClipboardCheck, FileClock, ShieldCheck, Repeat, Package, Wrench, Warehouse, Inbox, Map as MapaIcono, Landmark, Sparkles, Download, Activity, Truck as Camion, ListTree, IdCard, Hash, RefreshCcw, Grid3x3, Car, Archive, BarChart3, Receipt, Nfc, MailCheck, Headset, FileSignature, Hourglass, UsersRound, RotateCw, ShoppingCart, Bell, CalendarOff, ScanFace, ClipboardList, PackageOpen, ArrowLeft, History,
   Lock,
 } from 'lucide-react'
 import { hayBiometria, esMovil, ofrecerCara, noOfrecerCara, activarCara } from '../lib/biometria'
@@ -45,21 +45,15 @@ const grupos: { titulo: string; items: Entrada[] }[] = [
     { to: '/etiquetas-nfc', icono: Nfc, texto: 'Etiquetas NFC' },
   ] },
   { titulo: 'Control', items: [
+    { to: '/vehiculos', icono: Car, texto: 'Vehículos y maquinaria' },
     { to: '/mantenimiento', icono: Wrench, texto: 'Mantenimiento', alerta: 'mantenimiento' },
-    { to: '/checklist-vehicular', icono: Car, texto: 'Checklist vehicular' },
     { to: '/confiabilidad', icono: Activity, texto: 'Confiabilidad' },
     { to: '/vales', icono: Camion, texto: 'Vales de salida' },
     { to: '/vigencias', icono: FileClock, texto: 'Vigencias', alerta: 'vigencias' },
     { to: '/prestamos', icono: CalendarClock, texto: 'Préstamos', alerta: 'prestamos' },
     { to: '/reportes', icono: Siren, texto: 'Reportes de falla', alerta: 'reportes' },
     { to: '/tickets', icono: Headset, texto: 'Mesa de ayuda' },
-    { to: '/combustible', icono: Fuel, texto: 'Combustible' },
-    { to: '/costo-vehiculos', icono: Receipt, texto: 'Costo por vehículo' },
-    { to: '/documentos-vehiculos', icono: FileSignature, texto: 'Expediente de vehículos' },
-    { to: '/multas', icono: Gavel, texto: 'Multas y siniestros' },
     { to: '/reporte-mensual', icono: BarChart3, texto: 'Reporte mensual' },
-    { to: '/viajes', icono: Route, texto: 'Bitácora de viajes' },
-    { to: '/huella-carbono', icono: Leaf, texto: 'Huella de carbono' },
     { to: '/licencias', icono: KeyRound, texto: 'Licencias y cuentas' },
     { to: '/contratos', icono: FileSignature, texto: 'Contratos y pólizas' },
     { to: '/renovacion', icono: Hourglass, texto: 'Renovación de equipo' },
@@ -330,6 +324,7 @@ export default function Layout() {
   [puedeEditar, esAdmin, esSuper, verCompras, verRH, verReq, modulos, puedeBoveda])
   const destinos = useMemo<Destino[]>(() => [
     ...todos.flatMap(g => g.items.map(i => ({ to: i.to, texto: i.texto, icono: i.icono, grupo: g.titulo }))),
+    ...([['/checklist-vehicular', 'Checklist vehicular'], ['/combustible', 'Combustible'], ['/costo-vehiculos', 'Costo por vehículo'], ['/documentos-vehiculos', 'Expediente de vehículos'], ['/multas', 'Multas y siniestros'], ['/viajes', 'Bitácora de viajes'], ['/huella-carbono', 'Huella de carbono']] as const).map(([to, texto]) => ({ to, texto, icono: Car, grupo: 'Vehículos y maquinaria' })),
     { to: '/alta', texto: 'Alta de activos', icono: PackagePlus, grupo: 'Acción' },
     { to: '/alta/inteligente', texto: 'Alta inteligente (factura o foto)', icono: Sparkles, grupo: 'Acción' },
     { to: '/resguardos/nuevo', texto: 'Nuevo resguardo', icono: ClipboardSignature, grupo: 'Acción' },
