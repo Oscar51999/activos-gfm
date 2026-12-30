@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Car, Wrench, CalendarDays, ClipboardCheck, Fuel, Receipt, FileSignature, Gavel, Route, Leaf, CircleDot, BatteryCharging, BarChart3, Search, Radar, AlertTriangle, Gauge, Tractor, FileSpreadsheet } from 'lucide-react'
+import { Car, Wrench, CalendarDays, ClipboardCheck, Fuel, Receipt, FileSignature, Gavel, Route, Leaf, CircleDot, BatteryCharging, BarChart3, Search, Radar, AlertTriangle, Gauge, Tractor, FileSpreadsheet, ChevronDown, History } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { libroExcel, descargar } from '../lib/excel'
@@ -48,6 +48,9 @@ export default function Vehiculos() {
   const [bats, setBats] = useState<CambioBateria[]>([])
   const [ritmos, setRitmos] = useState<Ritmo[]>([])
   const [ots, setOts] = useState<{ activo_id: string; folio: string; tipo: string }[]>([])
+  const [hechas, setHechas] = useState<OTh[]>([])
+  const [abierto, setAbierto] = useState<string | null>(null)
+  const vista = sp.get('vista') ?? 'unidades'
   const q = sp.get('q') ?? '', tipo = sp.get('tipo') ?? '', empresa = sp.get('empresa') ?? '', estado = sp.get('estado') ?? ''
   const setP = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }) }
 
@@ -59,6 +62,7 @@ export default function Vehiculos() {
     supabase.from('baterias_cambios').select('*').order('fecha', { ascending: false }).limit(10000).then(({ data }) => setBats((data as CambioBateria[]) ?? []))
     supabase.from('v_ritmo_lecturas').select('*').limit(10000).then(({ data }) => setRitmos((data as Ritmo[]) ?? []))
     supabase.from('ordenes_trabajo').select('activo_id,folio,tipo').in('estatus', ['abierta', 'en_proceso', 'espera_refaccion']).limit(5000).then(({ data }) => setOts((data as typeof ots) ?? []))
+    supabase.from('ordenes_trabajo').select(SEL_OTH).eq('estatus', 'terminada').order('fecha_fin', { ascending: false }).limit(5000).then(({ data }) => setHechas((data as unknown as OTh[]) ?? []))
   }, [])
 
   const filas = useMemo(() => {
@@ -138,6 +142,10 @@ export default function Vehiculos() {
         </div>
       </section>
 
+      <div className="mb-3 inline-flex rounded-2xl border border-stone-200 bg-stone-50 p-1" role="tablist">
+        {([['unidades', 'Unidades', Car], ['historial', 'Historial de registros', History]] as const).map(([k, txt, I]) => <button key={k} role="tab" aria-selected={vista === k} onClick={() => setP('vista', k === 'unidades' ? '' : k)} className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium ${vista === k ? 'bg-marca text-[#120D04]' : 'text-stone-500 hover:text-tinta'}`}><I size={15} />{txt}</button>)}
+      </div>
+      {vista === 'historial' ? <HistorialFlota unidades={filas.map(f => f.u)} llantas={llantas} bats={bats} ots={hechas} q={q} tipoEq={tipo} empresa={empresa} esMaq={id => filas.find(f => f.u.id === id)?.maq ?? false} setQ={v => setP('q', v)} /> : <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="relative min-w-[14rem] flex-1 sm:max-w-sm"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input className="campo !pl-9" value={q} onChange={e => setP('q', e.target.value)} placeholder="No. económico, placa, marca, responsable…" /></div>
         <div className="flex rounded-xl border border-stone-200 p-0.5 text-xs">
@@ -151,7 +159,9 @@ export default function Vehiculos() {
       {vis.length === 0 ? <div className="tarjeta"><Vacio titulo="Sin unidades" texto="Cambia la búsqueda o los filtros." /></div> : (
         <div className="tarjeta divide-y divide-stone-100 overflow-hidden">
           {vis.slice(0, 500).map(({ u, sem, abiertas, nivel, maq }) => (
-            <div key={u.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+            <Fragment key={u.id}>
+            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <button onClick={() => setAbierto(abierto === u.id ? null : u.id)} className="rounded-lg p-1 text-stone-400 hover:bg-stone-100 hover:text-marca" aria-label="Ver lo último registrado" aria-expanded={abierto === u.id}><ChevronDown size={16} className={`transition ${abierto === u.id ? '' : '-rotate-90'}`} /></button>
               <span className={`h-10 w-1.5 shrink-0 rounded-full ${PUNTO[nivel]}`} title="Estado general" />
               <FotoActivo foto={u.foto_principal} fotoModelo={u.modelo_foto} categoria={u.categoria} className="h-12 w-14 shrink-0 rounded-lg" icono={18} />
               <Link to={`/activos/${u.id}`} className="min-w-0 flex-1 basis-56">
@@ -168,10 +178,108 @@ export default function Vehiculos() {
                 {nivel === 'mal' && <span className="grid place-items-center text-red-600" title="Requiere atención"><AlertTriangle size={16} /></span>}
               </div>
             </div>
+            {abierto === u.id && <UltimoRegistrado u={u} maq={maq} bat={bats.find(b => b.activo_id === u.id)} ll={llantas.find(l => l.activo_id === u.id)} ot={hechas.find(o => o.activo_id === u.id)} sem={sem} />}
+            </Fragment>
           ))}
         </div>
       )}
-      <p className="mt-3 text-xs text-stone-500">Pasa el cursor por cada etiqueta para ver el detalle. Verde: bien · ámbar: pronto o atención · rojo: vencido o crítico · gris: sin datos todavía.</p>
+      <p className="mt-3 text-xs text-stone-500">Toca la flecha de una unidad para ver lo último registrado (batería, llantas, servicio). Pasa el cursor por cada etiqueta para ver el detalle. Verde: bien · ámbar: pronto o atención · rojo: vencido o crítico · gris: sin datos todavía.</p>
+      </>}
+    </div>
+  )
+}
+
+type OTh = { id: string; folio: string; activo_id: string; titulo: string; tipo: 'preventivo' | 'correctivo'; sistemas: string[] | null; fecha_realizado: string | null; fecha_fin: string | null; costo: number | null; iva: number | null; total: number | null; proveedores: { nombre: string } | null }
+const SEL_OTH = 'id,folio,activo_id,titulo,tipo,sistemas,fecha_realizado,fecha_fin,costo,iva,total,proveedores(nombre)'
+const pesos = (x: number | null | undefined) => x != null ? x.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' }) : '—'
+const fc = (f: string | null | undefined) => f ? new Date(f.slice(0, 10) + 'T12:00').toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
+
+/** Lo último que se registró de la unidad: batería, llantas y servicio, con marca, modelo y precio. */
+function UltimoRegistrado({ u, maq, bat, ll, ot, sem }: { u: U; maq: boolean; bat?: CambioBateria; ll?: CambioLlanta; ot?: OTh; sem: Sem[] }) {
+  const tarjeta = (titulo: string, I: typeof Car, hay: boolean, filas: [string, string | null | undefined][], pie?: string, link?: string) => (
+    <div className="rounded-xl border border-stone-200 bg-panel p-3">
+      <p className="mb-2 flex items-center gap-2 text-sm font-semibold"><I size={15} className="text-marca" />{titulo}</p>
+      {hay ? <dl className="space-y-0.5 text-xs">{filas.filter(f => f[1]).map(([k, v]) => <div key={k} className="flex justify-between gap-2"><dt className="text-stone-500">{k}</dt><dd className="cifra truncate text-right">{v}</dd></div>)}</dl> : <p className="text-xs text-stone-400">Sin registro todavía.</p>}
+      {pie && <p className="mt-2 text-[11px] text-stone-500">{pie}</p>}
+      {link && <Link to={link} className="mt-1 inline-block text-[11px] text-marca hover:underline">Registrar / ver más</Link>}
+    </div>
+  )
+  return (
+    <div className="grid gap-2 bg-stone-50/60 px-4 pb-4 pt-1 sm:grid-cols-2 lg:grid-cols-4">
+      {tarjeta('Batería', BatteryCharging, !!bat, bat ? [['Fecha', fc(bat.fecha)], ['Marca', bat.marca], ['Modelo', bat.modelo], ['Capacidad', [bat.capacidad, bat.voltaje ? `${bat.voltaje} V` : null].filter(Boolean).join(' · ')], ['Cantidad', String(bat.cantidad)], ['Precio c/u (sin IVA)', bat.costo_unitario != null ? pesos(bat.costo_unitario) : null], ['Servicio', bat.costo_servicio != null ? pesos(bat.costo_servicio) : null], ['Subtotal', pesos(bat.costo)], ['IVA', pesos(bat.iva)], ['Total', pesos(bat.total)], ['Garantía hasta', bat.garantia_hasta ? fc(bat.garantia_hasta) : null], ['Proveedor', bat.proveedor]] : [], sem.find(s => s.k === 'bat')?.d, `/activos/${u.id}`)}
+      {tarjeta('Llantas', CircleDot, !!ll, ll ? [['Fecha', fc(ll.fecha)], ['Cuáles', `${ll.cantidad} · ${ll.posicion ?? ''}`], ['Marca', ll.marca], ['Modelo', ll.modelo], ['Medida', ll.medida], ['Precio c/u (sin IVA)', ll.costo_unitario != null ? pesos(ll.costo_unitario) : null], ['Servicio', ll.costo_servicio != null ? pesos(ll.costo_servicio) : null], ['Subtotal', pesos(ll.costo)], ['IVA', pesos(ll.iva)], ['Total', pesos(ll.total ?? ll.costo)], ['Kilometraje', ll.km != null ? Math.round(ll.km).toLocaleString('es-MX') : null], ['Proveedor', ll.proveedor]] : [], sem.find(s => s.k === 'llantas')?.d, `/activos/${u.id}`)}
+      {tarjeta('Último servicio', Wrench, !!ot, ot ? [['Orden', ot.folio], ['Tipo', ot.tipo], ['Fecha', fc(ot.fecha_realizado ?? ot.fecha_fin)], ['Qué se atendió', (ot.sistemas ?? []).join(', ') || ot.titulo], ['Taller', ot.proveedores?.nombre], ['Subtotal', pesos(ot.costo)], ['IVA', pesos(ot.iva)], ['Total', pesos(ot.total ?? ot.costo)]] : [], sem.find(s => s.k === 'serv')?.d, ot ? `/mantenimiento/ot/${ot.id}` : '/mantenimiento')}
+      {tarjeta(maq ? 'Horómetro y documentos' : 'Kilometraje y documentos', Gauge, true, [[maq ? 'Horómetro' : 'Kilometraje', sem.find(s => s.k === 'lect')?.d], ['Documentos', sem.find(s => s.k === 'docs')?.d], ['Placa', u.placa], ['Responsable', u.responsable], ['Último uso', u.ultimo_uso ? fc(u.ultimo_uso) : null]], undefined, `/documentos-vehiculos?v=${u.id}`)}
+    </div>
+  )
+}
+
+type Reg = { k: string; fecha: string; activo_id: string; clase: string; detalle: string; marca: string | null; modelo: string | null; proveedor: string | null; cantidad: number | null; unitario: number | null; sub: number | null; iva: number | null; total: number | null; link: string }
+const CLASES = ['Batería', 'Llantas', 'Servicio preventivo', 'Servicio correctivo', 'Combustible', 'Documento']
+/** Todo lo que se registra de vehículos y maquinaria en una sola lista: baterías, llantas, servicios, combustible y documentos. */
+function HistorialFlota({ unidades, llantas, bats, ots, q, tipoEq, empresa, esMaq, setQ }: { unidades: U[]; llantas: CambioLlanta[]; bats: CambioBateria[]; ots: OTh[]; q: string; tipoEq: string; empresa: string; esMaq: (id: string) => boolean; setQ: (v: string) => void }) {
+  const [clase, setClase] = useState('')
+  const [anio, setAnio] = useState(String(new Date().getFullYear()))
+  const [comb, setComb] = useState<{ id: string; activo_id: string; fecha: string; litros: number; importe: number | null; estacion: string | null; combustible: string | null }[]>([])
+  const [docs, setDocs] = useState<{ id: string; activo_id: string; tipo: string; numero: string | null; emisor: string | null; fecha_emision: string | null; costo: number | null }[]>([])
+  useEffect(() => {
+    const ids = unidades.map(u => u.id)
+    if (!ids.length) return
+    supabase.from('cargas_combustible').select('id,activo_id,fecha,litros,importe,estacion,combustible').order('fecha', { ascending: false }).limit(10000).then(({ data }) => setComb((data as typeof comb) ?? []))
+    supabase.from('documentos').select('id,activo_id,tipo,numero,emisor,fecha_emision,costo').not('activo_id', 'is', null).order('fecha_emision', { ascending: false }).limit(10000).then(({ data }) => setDocs((data as typeof docs) ?? []))
+  }, [unidades.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  const porId = useMemo(() => new Map(unidades.map(u => [u.id, u])), [unidades])
+  const regs = useMemo<Reg[]>(() => [
+    ...bats.map(b => ({ k: 'b' + b.id, fecha: b.fecha, activo_id: b.activo_id, clase: 'Batería', detalle: [b.capacidad, b.voltaje ? `${b.voltaje} V` : null, b.motivo, b.garantia_hasta ? `garantía hasta ${fc(b.garantia_hasta)}` : null].filter(Boolean).join(' · '), marca: b.marca, modelo: b.modelo, proveedor: b.proveedor, cantidad: b.cantidad, unitario: b.costo_unitario, sub: b.costo, iva: b.iva, total: b.total, link: `/activos/${b.activo_id}` })),
+    ...llantas.map(l => ({ k: 'l' + l.id, fecha: l.fecha, activo_id: l.activo_id, clase: 'Llantas', detalle: [l.posicion, l.medida, l.motivo, l.km != null ? `${Math.round(l.km).toLocaleString('es-MX')} km` : null].filter(Boolean).join(' · '), marca: l.marca, modelo: l.modelo ?? null, proveedor: l.proveedor, cantidad: l.cantidad, unitario: l.costo_unitario ?? null, sub: l.costo, iva: l.iva ?? null, total: l.total ?? l.costo, link: `/activos/${l.activo_id}` })),
+    ...ots.map(o => ({ k: 'o' + o.id, fecha: (o.fecha_realizado ?? o.fecha_fin ?? '').slice(0, 10), activo_id: o.activo_id, clase: o.tipo === 'preventivo' ? 'Servicio preventivo' : 'Servicio correctivo', detalle: `${o.folio} · ${(o.sistemas ?? []).join(', ') || o.titulo}`, marca: null, modelo: null, proveedor: o.proveedores?.nombre ?? null, cantidad: null, unitario: null, sub: o.costo, iva: o.iva, total: o.total ?? o.costo, link: `/mantenimiento/ot/${o.id}` })),
+    ...comb.map(c => ({ k: 'c' + c.id, fecha: c.fecha.slice(0, 10), activo_id: c.activo_id, clase: 'Combustible', detalle: [`${Number(c.litros).toLocaleString('es-MX')} L`, c.combustible, c.estacion].filter(Boolean).join(' · '), marca: null, modelo: null, proveedor: c.estacion, cantidad: Number(c.litros), unitario: c.importe && c.litros ? c.importe / c.litros : null, sub: null, iva: null, total: c.importe, link: '/combustible' })),
+    ...docs.map(d => ({ k: 'd' + d.id, fecha: (d.fecha_emision ?? '').slice(0, 10), activo_id: d.activo_id, clase: 'Documento', detalle: `${TIPOS_DOC[d.tipo]?.texto ?? d.tipo}${d.numero ? ` · ${d.numero}` : ''}`, marca: null, modelo: null, proveedor: d.emisor, cantidad: null, unitario: null, sub: null, iva: null, total: d.costo, link: `/documentos-vehiculos?v=${d.activo_id}` })),
+  ].filter(r => r.fecha && porId.has(r.activo_id)).sort((a, b) => b.fecha.localeCompare(a.fecha)), [bats, llantas, ots, comb, docs, porId])
+  const t = q.trim().toLowerCase()
+  const vis = regs.filter(r => (!clase || r.clase === clase) && (!anio || r.fecha.startsWith(anio)) && (!empresa || porId.get(r.activo_id)?.empresa_id === empresa) && (!tipoEq || (tipoEq === 'maquinaria') === esMaq(r.activo_id))
+    && (!t || [r.detalle, r.marca, r.modelo, r.proveedor, porId.get(r.activo_id)?.codigo, porId.get(r.activo_id)?.numero_economico, porId.get(r.activo_id)?.placa, porId.get(r.activo_id)?.marca, porId.get(r.activo_id)?.modelo].some(x => x?.toLowerCase().includes(t))))
+  const nombre = (id: string) => { const u = porId.get(id); return u ? `${u.numero_economico || u.codigo} · ${[u.marca, u.modelo].filter(Boolean).join(' ') || u.descripcion}` : '' }
+  const suma = (k: 'sub' | 'iva' | 'total') => vis.reduce((s, r) => s + (r[k] ?? 0), 0)
+  const anios = [...new Set(regs.map(r => r.fecha.slice(0, 4)))].sort().reverse()
+  const excel = () => descargar(libroExcel<Reg>([{ nombre: 'Historial', titulo: `Historial de registros de vehículos y maquinaria${anio ? ` · ${anio}` : ''}${clase ? ` · ${clase}` : ''}`, filas: vis, columnas: [
+    { titulo: 'Fecha', valor: r => r.fecha, ancho: 11 }, { titulo: 'Unidad', valor: r => nombre(r.activo_id), ancho: 30 }, { titulo: 'Placa', valor: r => porId.get(r.activo_id)?.placa ?? '', ancho: 11 }, { titulo: 'Qué', valor: r => r.clase, ancho: 18 },
+    { titulo: 'Marca', valor: r => r.marca ?? '', ancho: 14 }, { titulo: 'Modelo', valor: r => r.modelo ?? '', ancho: 14 }, { titulo: 'Detalle', valor: r => r.detalle, ancho: 36 }, { titulo: 'Proveedor / taller', valor: r => r.proveedor ?? '', ancho: 20 },
+    { titulo: 'Cantidad', valor: r => r.cantidad ?? '', ancho: 9 }, { titulo: 'Precio unitario', valor: r => r.unitario != null ? Math.round(r.unitario * 100) / 100 : '', ancho: 12 }, { titulo: 'Subtotal', valor: r => r.sub ?? '', ancho: 12 }, { titulo: 'IVA', valor: r => r.iva ?? '', ancho: 11 }, { titulo: 'Total', valor: r => r.total ?? '', ancho: 12 },
+  ] }]), `historial-vehiculos-${anio || 'todo'}.xlsx`)
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[14rem] flex-1 sm:max-w-sm"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input className="campo !pl-9" value={q} onChange={e => setQ(e.target.value)} placeholder="Unidad, placa, marca, modelo, proveedor…" /></div>
+        <select className="campo !w-auto" value={clase} onChange={e => setClase(e.target.value)}><option value="">Todo lo registrado</option>{CLASES.map(c => <option key={c}>{c}</option>)}</select>
+        <select className="campo !w-auto" value={anio} onChange={e => setAnio(e.target.value)}><option value="">Todos los años</option>{(anios.includes(anio) || !anio ? anios : [anio, ...anios]).map(a => <option key={a}>{a}</option>)}</select>
+        <button className="btn-sec ml-auto" onClick={excel}><FileSpreadsheet size={16} />Excel</button>
+      </div>
+      <div className="mb-3 flex flex-wrap gap-1.5">{CLASES.map(c => { const n = regs.filter(r => r.clase === c && (!anio || r.fecha.startsWith(anio))).length; return <button key={c} onClick={() => setClase(clase === c ? '' : c)} className={`rounded-full px-3 py-1 text-xs ${clase === c ? 'bg-marca text-[#120D04]' : 'bg-stone-100 text-stone-600'}`}>{c} · {n}</button> })}</div>
+      <div className="tarjeta overflow-x-auto">
+        <table className="w-full min-w-[1050px] text-sm">
+          <thead><tr className="text-left text-[11px] uppercase tracking-wider text-stone-500"><th className="p-2 pl-4">Fecha</th><th className="p-2">Unidad</th><th className="p-2">Qué</th><th className="p-2">Marca · modelo</th><th className="p-2">Detalle</th><th className="p-2">Proveedor</th><th className="p-2 text-right">Cant.</th><th className="p-2 text-right">P. unitario</th><th className="p-2 text-right">Subtotal</th><th className="p-2 text-right">IVA</th><th className="p-2 pr-4 text-right">Total</th></tr></thead>
+          <tbody className="divide-y divide-stone-100">
+            {vis.length === 0 && <tr><td colSpan={11} className="p-6 text-center text-stone-500">No hay registros con estos filtros.</td></tr>}
+            {vis.slice(0, 800).map(r => (
+              <tr key={r.k} className="hover:bg-marca/5">
+                <td className="cifra whitespace-nowrap p-2 pl-4 text-xs">{fc(r.fecha)}</td>
+                <td className="max-w-[14rem] truncate p-2 text-xs"><Link to={`/activos/${r.activo_id}`} className="hover:text-marca">{nombre(r.activo_id)}</Link></td>
+                <td className="whitespace-nowrap p-2 text-xs"><Link to={r.link} className="text-marca hover:underline">{r.clase}</Link></td>
+                <td className="max-w-[10rem] truncate p-2 text-xs">{[r.marca, r.modelo].filter(Boolean).join(' · ') || '—'}</td>
+                <td className="max-w-[16rem] truncate p-2 text-xs text-stone-600" title={r.detalle}>{r.detalle}</td>
+                <td className="max-w-[9rem] truncate p-2 text-xs">{r.proveedor ?? '—'}</td>
+                <td className="cifra p-2 text-right text-xs">{r.cantidad ?? '—'}</td>
+                <td className="cifra p-2 text-right text-xs">{r.unitario != null ? pesos(r.unitario) : '—'}</td>
+                <td className="cifra p-2 text-right text-xs">{r.sub != null ? pesos(r.sub) : '—'}</td>
+                <td className="cifra p-2 text-right text-xs text-stone-500">{r.iva != null ? pesos(r.iva) : '—'}</td>
+                <td className="cifra p-2 pr-4 text-right text-xs font-semibold">{r.total != null ? pesos(r.total) : '—'}</td>
+              </tr>))}
+          </tbody>
+          <tfoot><tr className="border-t-2 border-stone-200 text-xs font-semibold"><td className="p-2 pl-4" colSpan={8}>{vis.length} registros</td><td className="cifra p-2 text-right">{pesos(suma('sub'))}</td><td className="cifra p-2 text-right">{pesos(suma('iva'))}</td><td className="cifra p-2 pr-4 text-right">{pesos(suma('total'))}</td></tr></tfoot>
+        </table>
+      </div>
+      <p className="mt-2 text-xs text-stone-500">Combustible y documentos se muestran con el importe que se capturó (total). Baterías, llantas y servicios llevan subtotal, IVA y total.</p>
     </div>
   )
 }
